@@ -61,6 +61,16 @@ import { lerErroDeIA, type MensagemDeErroDeIA } from "@/lib/erroDeIA";
 import { PipelineMetrics } from "@/components/pipeline/PipelineMetrics";
 import { OpportunityDrawer } from "@/components/pipeline/OpportunityDrawer";
 import { getOpportunityStageChecklistIssues } from "@/lib/opportunityStageChecklist";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { MissingInfoDialog, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import {
   StageProbabilitiesDialog,
@@ -1073,21 +1083,21 @@ export default function Pipeline() {
                 </Button>
               )}
               {!podeEditar && <div className="max-w-md"><SomenteLeitura module="vendas" /></div>}
-              {podeEditar && <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
-                <DialogTrigger asChild>
+              {podeEditar && <ResponsiveDialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
+                <ResponsiveDialogTrigger asChild>
                   <Button><Plus className="h-4 w-4 mr-2" />Nova oportunidade</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Nova oportunidade</DialogTitle>
-                    <DialogDescription>Cadastre uma oportunidade de patrocínio no pipeline.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-2">
+                </ResponsiveDialogTrigger>
+                <ResponsiveDialogContent className="max-w-lg">
+                  <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>Nova oportunidade</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>Cadastre uma oportunidade de patrocínio no pipeline.</ResponsiveDialogDescription>
+                  </ResponsiveDialogHeader>
+                  <ResponsiveDialogBody className="grid gap-4 py-2">
                     <div className="grid gap-2">
                       <Label htmlFor="brand">Marca *</Label>
                       <Input id="brand" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} placeholder="Ex.: Nike" />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="value">Valor (R$)</Label>
                         <CurrencyInput id="value" value={form.value} onValueChange={(v) => setForm({ ...form, value: v })} />
@@ -1102,7 +1112,7 @@ export default function Pipeline() {
                         </Select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="property">Projeto</Label>
                         <Select value={form.property_id} onValueChange={(v) => setForm({ ...form, property_id: v })}>
@@ -1122,13 +1132,13 @@ export default function Pipeline() {
                       <Label htmlFor="notes">Observações</Label>
                       <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                     </div>
-                  </div>
-                  <DialogFooter>
+                  </ResponsiveDialogBody>
+                  <ResponsiveDialogFooter>
                     <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
                     <Button onClick={handleCreate}>Criar</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>}
+                  </ResponsiveDialogFooter>
+                </ResponsiveDialogContent>
+              </ResponsiveDialog>}
             </div>
           </>
         }

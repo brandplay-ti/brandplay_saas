@@ -1,16 +1,22 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { OrganizationSwitcher } from "@/components/organization/OrganizationSwitcher";
-import { ClientSelector } from "@/components/admin/ClientSelector";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { useOrganization } from "@/hooks/useOrganization";
-import { usePlatformRole } from "@/hooks/usePlatformAdmin";
-import { gruposVisiveis, urlAtiva } from "@/lib/navegacao";
-import { cn } from "@/lib/utils";
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { OrganizationSwitcher } from '@/components/organization/OrganizationSwitcher';
+import { ClientSelector } from '@/components/admin/ClientSelector';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useOrganization } from '@/hooks/useOrganization';
+import { usePlatformRole } from '@/hooks/usePlatformAdmin';
+import { gruposVisiveis, urlAtiva } from '@/lib/navegacao';
+import { cn } from '@/lib/utils';
 
 interface MenuMobileProps {
   open: boolean;
@@ -30,15 +36,21 @@ export function MenuMobile({ open, onOpenChange }: MenuMobileProps) {
   const { can, clientType, isAdmin, loading } = useOrganization();
   const { isPlatformStaff } = usePlatformRole();
 
-  const grupos = gruposVisiveis({ can, clientType, isAdmin, loading, isPlatformAdmin: isPlatformStaff });
+  const grupos = gruposVisiveis({
+    can,
+    clientType,
+    isAdmin,
+    loading,
+    isPlatformAdmin: isPlatformStaff,
+  });
   const ativa = urlAtiva(grupos, pathname);
-  const nome = user?.user_metadata?.full_name || "Usuário";
+  const nome = user?.user_metadata?.full_name || 'Usuário';
 
   const sair = async () => {
     onOpenChange(false);
     await supabase.auth.signOut();
-    toast.success("Sessão encerrada");
-    navigate("/", { replace: true });
+    toast.success('Sessão encerrada');
+    navigate('/', { replace: true });
   };
 
   return (
@@ -49,7 +61,9 @@ export function MenuMobile({ open, onOpenChange }: MenuMobileProps) {
       >
         <SheetHeader className="space-y-1 border-b border-border px-4 py-3 text-left">
           <SheetTitle className="text-base">Menu</SheetTitle>
-          <SheetDescription className="sr-only">Todas as áreas do painel e a sua conta</SheetDescription>
+          <SheetDescription className="sr-only">
+            Todas as áreas do painel e a sua conta
+          </SheetDescription>
           <div className="flex flex-wrap items-center gap-2 pr-8">
             <OrganizationSwitcher mostrarNome />
             {isPlatformStaff && <ClientSelector className="max-w-full" />}
@@ -73,12 +87,12 @@ export function MenuMobile({ open, onOpenChange }: MenuMobileProps) {
                       <Link
                         to={item.url}
                         onClick={() => onOpenChange(false)}
-                        aria-current={atual ? "page" : undefined}
+                        aria-current={atual ? 'page' : undefined}
                         className={cn(
-                          "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           atual
-                            ? "border-primary bg-primary/10 font-semibold text-primary"
-                            : "border-border bg-background text-foreground hover:bg-muted",
+                            ? 'border-primary bg-primary/10 font-semibold text-primary'
+                            : 'border-border bg-background text-foreground hover:bg-muted',
                         )}
                       >
                         <item.icon className="h-4 w-4" aria-hidden />
