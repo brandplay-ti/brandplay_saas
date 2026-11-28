@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const estado = vi.hoisted(() => ({ escreve: new Set<string>(), isAdmin: false }));
+const estado = vi.hoisted(() => ({ escreve: new Set<string>(), isAdmin: false, celular: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => estado.celular }));
 
 vi.mock("@/integrations/supabase/client", () => {
   const ENTREGA = {
@@ -66,6 +67,7 @@ describe("Entregas — somente leitura (BP-29)", () => {
     armazenado.clear();
     estado.escreve = new Set();
     estado.isAdmin = false;
+    estado.celular = false;
   });
 
   it("no quadro, quem não edita Entregas nem CRM vê as entregas sem criar, arrastar nem editar", async () => {
@@ -95,5 +97,42 @@ describe("Entregas — somente leitura (BP-29)", () => {
     const detalhe = await screen.findByRole("dialog");
     expect(within(detalhe).getByRole("button", { name: /Aprovar/ })).toBeInTheDocument();
     expect(within(detalhe).queryByRole("button", { name: /Excluir/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Entregas no celular (MOB-12)", () => {
+  beforeEach(() => {
+    armazenado.clear();
+    estado.escreve = new Set(["operacional"]);
+    estado.isAdmin = false;
+    estado.celular = true;
+  });
+
+  it("mostra cartões no lugar do kanban e da tabela, com a ação de editar no menu", async () => {
+    tela();
+    const cartao = (await screen.findByText("Placa de LED")).closest("li");
+    expect(cartao).not.toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Arrastar" })).toBeNull();
+    expect(within(cartao as HTMLElement).getByRole("button", { name: "Ações de entrega" })).toBeInTheDocument();
+  });
+
+  it("os chips de status filtram e ficam salvos na mesma chave do desktop", async () => {
+    tela();
+    await screen.findByText("Placa de LED");
+    fireEvent.click(screen.getByRole("button", { name: "Em produção" }));
+    expect(await screen.findByText("Nenhuma entrega com esses filtros")).toBeInTheDocument();
+    expect(JSON.parse(armazenado.get("brandplay:filtros:org-1:entregas") ?? "{}")).toMatchObject({
+      filterStatus: "em_producao",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Em produção" }));
+    expect(await screen.findByText("Placa de LED")).toBeInTheDocument();
+  });
+
+  it("o cartão abre o detalhe", async () => {
+    tela();
+    fireEvent.click(await screen.findByText("Placa de LED"));
+    const detalhe = await screen.findByRole("dialog");
+    expect(within(detalhe).getByRole("button", { name: /Aprovar/ })).toBeInTheDocument();
   });
 });

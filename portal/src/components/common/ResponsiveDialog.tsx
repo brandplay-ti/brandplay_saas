@@ -1,4 +1,4 @@
-import * as React from 'react';
+import * as React from "react";
 import {
   Dialog,
   DialogClose,
@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Drawer,
   DrawerClose,
@@ -18,9 +18,9 @@ import {
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-} from '@/components/ui/drawer';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 /**
  * Diálogo que vira gaveta de baixo no celular (MOB-03, plano-versao-mobile.md).
@@ -71,7 +71,7 @@ export const ResponsiveDialogTrigger = React.forwardRef<
   const Trigger = useModoMobile() ? DrawerTrigger : DialogTrigger;
   return <Trigger ref={ref} {...props} />;
 });
-ResponsiveDialogTrigger.displayName = 'ResponsiveDialogTrigger';
+ResponsiveDialogTrigger.displayName = "ResponsiveDialogTrigger";
 
 export const ResponsiveDialogClose = React.forwardRef<
   HTMLButtonElement,
@@ -80,7 +80,7 @@ export const ResponsiveDialogClose = React.forwardRef<
   const Close = useModoMobile() ? DrawerClose : DialogClose;
   return <Close ref={ref} {...props} />;
 });
-ResponsiveDialogClose.displayName = 'ResponsiveDialogClose';
+ResponsiveDialogClose.displayName = "ResponsiveDialogClose";
 
 type ContentProps = React.ComponentPropsWithoutRef<typeof DialogContent>;
 
@@ -93,36 +93,25 @@ export const ResponsiveDialogContent = React.forwardRef<HTMLDivElement, ContentP
   ({ className, children, ...props }, ref) => {
     if (useModoMobile()) {
       return (
-        <DrawerContent
-          ref={ref}
-          className={cn('max-h-[96dvh] outline-none', className, 'max-w-none')}
-          {...props}
-        >
+        <DrawerContent ref={ref} className={cn("max-h-[96dvh] outline-none", className, "max-w-none")} {...props}>
           {children}
         </DrawerContent>
       );
     }
     return (
-      <DialogContent
-        ref={ref}
-        className={cn('flex max-h-[90dvh] flex-col gap-0 p-0', className)}
-        {...props}
-      >
+      <DialogContent ref={ref} className={cn("flex max-h-[90dvh] flex-col gap-0 p-0", className)} {...props}>
         {children}
       </DialogContent>
     );
   },
 );
-ResponsiveDialogContent.displayName = 'ResponsiveDialogContent';
+ResponsiveDialogContent.displayName = "ResponsiveDialogContent";
 
-export function ResponsiveDialogHeader({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function ResponsiveDialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return useModoMobile() ? (
-    <DrawerHeader className={cn('shrink-0 px-4 pb-3 pt-3 text-left', className)} {...props} />
+    <DrawerHeader className={cn("shrink-0 px-4 pb-3 pt-3 text-left", className)} {...props} />
   ) : (
-    <DialogHeader className={cn('shrink-0 px-6 pb-4 pr-12 pt-6', className)} {...props} />
+    <DialogHeader className={cn("shrink-0 px-6 pb-4 pr-12 pt-6", className)} {...props} />
   );
 }
 
@@ -133,7 +122,7 @@ export const ResponsiveDialogTitle = React.forwardRef<
   const Title = useModoMobile() ? DrawerTitle : DialogTitle;
   return <Title ref={ref} {...props} />;
 });
-ResponsiveDialogTitle.displayName = 'ResponsiveDialogTitle';
+ResponsiveDialogTitle.displayName = "ResponsiveDialogTitle";
 
 export const ResponsiveDialogDescription = React.forwardRef<
   HTMLParagraphElement,
@@ -142,22 +131,15 @@ export const ResponsiveDialogDescription = React.forwardRef<
   const Description = useModoMobile() ? DrawerDescription : DialogDescription;
   return <Description ref={ref} {...props} />;
 });
-ResponsiveDialogDescription.displayName = 'ResponsiveDialogDescription';
+ResponsiveDialogDescription.displayName = "ResponsiveDialogDescription";
 
 /** Corpo rolável entre o cabeçalho e o rodapé fixos. */
-export function ResponsiveDialogBody({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function ResponsiveDialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   const mobile = useModoMobile();
   return (
     <div
       data-responsive-dialog-body=""
-      className={cn(
-        'min-h-0 flex-1 overflow-y-auto',
-        mobile ? 'px-4 pb-2' : 'px-6 pb-2',
-        className,
-      )}
+      className={cn("min-h-0 flex-1 overflow-y-auto", mobile ? "px-4 pb-2" : "px-6 pb-2", className)}
       {...props}
     />
   );
@@ -167,21 +149,18 @@ export function ResponsiveDialogBody({
  * Rodapé fixo. No celular, as ações ocupam a largura toda, com a principal
  * por último (embaixo do polegar) e espaço para a área segura do iPhone.
  */
-export function ResponsiveDialogFooter({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function ResponsiveDialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return useModoMobile() ? (
     <DrawerFooter
       className={cn(
-        'mt-0 shrink-0 flex-row border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [&>*]:flex-1',
+        "mt-0 shrink-0 flex-row border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [&>*]:flex-1",
         className,
       )}
       {...props}
     />
   ) : (
     <DialogFooter
-      className={cn('shrink-0 gap-2 border-t border-border px-6 py-4 sm:space-x-0', className)}
+      className={cn("shrink-0 gap-2 border-t border-border px-6 py-4 sm:space-x-0", className)}
       {...props}
     />
   );
