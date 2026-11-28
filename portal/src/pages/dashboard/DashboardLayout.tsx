@@ -44,8 +44,9 @@ const Casca = () => {
       {!isMobile && <AppSidebar />}
       <div className="flex-1 flex flex-col min-w-0">
         {isMobile ? <MobileHeader /> : <DesktopHeader />}
-        {/* pb-24 no celular: o conteúdo não fica embaixo da barra inferior (64px + área segura). */}
-        <main className="flex-1 p-4 pb-24 md:p-8">
+        {/* No celular, o fim da página fica acima da barra inferior (64px + área
+            segura) e do botão do assistente (48px + 16px de folga), MOB-06. */}
+        <main className="flex-1 p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] md:p-8">
           <SupportSessionBanner />
           <BillingGate>
             <Suspense fallback={<PageLoader />}>

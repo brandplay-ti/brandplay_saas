@@ -202,3 +202,12 @@
     animation: none;
   }
 }
+
+/* Celular (MOB-06): com uma barra de ações fixa na página (BarraDeAcoes, MOB-13)
+   ou um botão de ação fixo acima da barra inferior, o assistente sobe para não
+   cobrir a ação. As páginas marcam esses rodapés com data-rodape-fixo. */
+@media (max-width: 767px) {
+  body:has([data-rodape-fixo]) [data-assistente-ia] {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+}
