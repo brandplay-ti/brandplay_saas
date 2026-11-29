@@ -6,13 +6,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Download, Upload, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { parseCSV, normalizeHeader, parseNumberBR } from "@/lib/csvParse";
 import { formatarNumero } from "@/lib/mascaras";
@@ -237,22 +238,24 @@ export default function AssetBulkImportDialog({
   };
 
   return (
-    <Dialog
+    <ResponsiveDialog
       open={open}
       onOpenChange={(o) => {
         if (!o) reset();
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+      <ResponsiveDialogContent className="max-w-3xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-primary" /> Importar ativos em massa
-          </DialogTitle>
-          <DialogDescription>
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             Envie um arquivo CSV ou cole o conteúdo. Colunas: nome, categoria, valor_unitario, quantidade, projeto, observacoes.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
           <div className="flex flex-wrap gap-2">
@@ -343,15 +346,17 @@ export default function AssetBulkImportDialog({
           {importing && <Progress value={progress} />}
         </div>
 
-        <DialogFooter>
+        </ResponsiveDialogBody>
+       
+        <ResponsiveDialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={importing}>
             Cancelar
           </Button>
           <Button onClick={runImport} disabled={importing || validRows.length === 0}>
             {importing ? `Importando… ${progress}%` : `Importar ${validRows.length} ativo(s)`}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

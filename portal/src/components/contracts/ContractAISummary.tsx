@@ -2,7 +2,15 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Input } from "@/components/ui/input";
 import { Sparkles, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -78,15 +86,16 @@ export function ContractAISummary({ contractId, initialSummary, onSummaryUpdated
             {summary ? "Regerar" : "Resumir"}
           </Button>
           {summary && (
-            <Dialog open={chatOpen} onOpenChange={setChatOpen}>
-              <DialogTrigger asChild>
+            <ResponsiveDialog open={chatOpen} onOpenChange={setChatOpen}>
+              <ResponsiveDialogTrigger asChild>
                 <Button size="sm" variant="outline">Perguntar</Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Perguntar sobre o contrato</DialogTitle>
-                  <DialogDescription>Faça perguntas baseadas no contrato e no resumo.</DialogDescription>
-                </DialogHeader>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent className="max-w-2xl">
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>Perguntar sobre o contrato</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>Faça perguntas baseadas no contrato e no resumo.</ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogBody>
                 <div className="space-y-3 max-h-[50vh] overflow-y-auto">
                   {answers.length === 0 && (
                     <p className="text-sm text-muted-foreground text-center py-4">Nenhuma pergunta ainda.</p>
@@ -110,8 +119,9 @@ export function ContractAISummary({ contractId, initialSummary, onSummaryUpdated
                     {asking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   </Button>
                 </div>
-              </DialogContent>
-            </Dialog>
+                </ResponsiveDialogBody>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>
           )}
         </div>
       </div>

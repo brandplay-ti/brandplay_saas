@@ -19,14 +19,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Table,
   TableBody,
@@ -381,17 +382,18 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
             <CardDescription>{members.filter((m) => m.status === "ativo").length} membro(s) ativo(s)</CardDescription>
           </div>
           <div className="flex gap-2">
-            <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-              <DialogTrigger asChild>
+            <ResponsiveDialog open={inviteOpen} onOpenChange={setInviteOpen}>
+              <ResponsiveDialogTrigger asChild>
                 <Button variant="outline">
                   <Mail className="h-4 w-4 mr-2" /> Enviar convite
                 </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Convidar por e-mail</DialogTitle>
-                  <DialogDescription>O membro receberá um link para criar a conta dele.</DialogDescription>
-                </DialogHeader>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent>
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>Convidar por e-mail</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>O membro receberá um link para criar a conta dele.</ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogBody>
                 <div className="space-y-3">
                   <div>
                     <Label>E-mail</Label>
@@ -422,26 +424,28 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
                   </div>
                   <EscolhaDeEquipes equipes={equipesAtivas} valor={inviteTeams} onChange={setInviteTeams} prefixo="convite-equipe" />
                 </div>
-                <DialogFooter>
+                </ResponsiveDialogBody>
+                <ResponsiveDialogFooter>
                   <Button onClick={handleInvite} disabled={busy}>
                     {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                     Enviar convite
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </ResponsiveDialogFooter>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-              <DialogTrigger asChild>
+            <ResponsiveDialog open={createOpen} onOpenChange={setCreateOpen}>
+              <ResponsiveDialogTrigger asChild>
                 <Button>
                   <UserPlus className="h-4 w-4 mr-2" /> Criar conta
                 </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Criar conta de membro</DialogTitle>
-                  <DialogDescription>Defina e-mail e senha temporária. O membro receberá por e-mail.</DialogDescription>
-                </DialogHeader>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent>
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>Criar conta de membro</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>Defina e-mail e senha temporária. O membro receberá por e-mail.</ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogBody>
                 <div className="space-y-3">
                   <div>
                     <Label>Nome</Label>
@@ -478,14 +482,15 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
                   </div>
                   <EscolhaDeEquipes equipes={equipesAtivas} valor={createTeams} onChange={setCreateTeams} prefixo="conta-equipe" />
                 </div>
-                <DialogFooter>
+                </ResponsiveDialogBody>
+                <ResponsiveDialogFooter>
                   <Button onClick={handleCreate} disabled={busy}>
                     {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                     Criar conta
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </ResponsiveDialogFooter>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">

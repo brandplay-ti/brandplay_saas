@@ -8,7 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
@@ -145,16 +153,17 @@ export default function RelatoriosDeResultado() {
         </ul>
       )}
 
-      <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-w-lg">
+      <ResponsiveDialog open={aberto} onOpenChange={setAberto}>
+        <ResponsiveDialogContent className="max-w-lg">
           <form onSubmit={enviar} className="space-y-5">
-            <DialogHeader>
-              <DialogTitle>Novo relatório</DialogTitle>
-              <DialogDescription>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>Novo relatório</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
                 Sem patrocinador, o relatório mostra a temporada do projeto. Com patrocinador, vira a prestação de contas
                 dele, com as contrapartidas.
-              </DialogDescription>
-            </DialogHeader>
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
             <div className="space-y-2">
               <Label>Projeto</Label>
               <Select
@@ -218,15 +227,16 @@ export default function RelatoriosDeResultado() {
                 </SelectContent>
               </Select>
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setAberto(false)}>Cancelar</Button>
               <Button type="submit" disabled={criar.isPending}>
                 {criar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar
               </Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

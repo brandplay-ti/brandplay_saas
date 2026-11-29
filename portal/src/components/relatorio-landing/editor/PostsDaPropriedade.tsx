@@ -10,7 +10,15 @@ import { NumberInput } from "@/components/NumberInput";
 import { DateInput } from "@/components/DateInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -316,16 +324,18 @@ export function PostsDaPropriedade({ propertyId, patrocinadores, momentos, podeE
         </CardContent>
       </Card>
 
-      <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <ResponsiveDialog open={aberto} onOpenChange={setAberto}>
+        <ResponsiveDialogContent className="max-w-2xl">
           <form onSubmit={enviar} className="space-y-5">
-            <DialogHeader>
-              <DialogTitle>{editando ? "Editar post" : "Adicionar link"}</DialogTitle>
-              <DialogDescription>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>{editando ? "Editar post" : "Adicionar link"}</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
                 Cole o link e clique em "Ler link": a rede e o tipo são reconhecidos e, no YouTube e no TikTok, o título vem
                 sozinho.
-              </DialogDescription>
-            </DialogHeader>
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+
+            <ResponsiveDialogBody>
 
             <div className="space-y-2">
               <Label htmlFor="post-url">Link</Label>
@@ -411,7 +421,7 @@ export function PostsDaPropriedade({ propertyId, patrocinadores, momentos, podeE
                   ? "Com a chave do YouTube configurada, estes números são substituídos pela busca automática."
                   : `${rotuloDaRede(form.rede)} só fornece métricas da conta conectada por OAuth. Por enquanto, informe os números do painel da rede.`}
               </p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:grid-cols-4">
                 {(
                   [
                     ["views", "Visualizações"],
@@ -437,17 +447,19 @@ export function PostsDaPropriedade({ propertyId, patrocinadores, momentos, podeE
               <Label htmlFor="post-destaque">Destaque (aparece primeiro; um vídeo destacado abre a página)</Label>
             </div>
 
-            <DialogFooter>
+            </ResponsiveDialogBody>
+           
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setAberto(false)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={salvar.isPending}>
                 {salvar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
               </Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

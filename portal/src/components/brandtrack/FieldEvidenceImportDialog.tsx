@@ -6,14 +6,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Smartphone, Loader2, Image as ImageIcon, Video, Package, Building2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -197,19 +198,21 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+      <ResponsiveDialogTrigger asChild>
         <Button variant="outline" className="gap-2">
           <Smartphone className="h-4 w-4" /> Importar do app de campo
         </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Fotos e vídeos dos ativos (app de campo)</DialogTitle>
-          <DialogDescription>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent className="max-w-2xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Fotos e vídeos dos ativos (app de campo)</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             Selecione as evidências enviadas nas entregas para analisar exposição de marcas.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <Input
           value={search}
@@ -283,7 +286,9 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
           </>
         )}
 
-        <DialogFooter>
+        </ResponsiveDialogBody>
+       
+        <ResponsiveDialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={importing}>
             Cancelar
           </Button>
@@ -291,9 +296,9 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
             {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Importar {selected.length > 0 ? `(${selected.length})` : ""}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 };
 

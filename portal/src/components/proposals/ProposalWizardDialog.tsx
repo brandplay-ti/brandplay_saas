@@ -3,7 +3,16 @@ import DOMPurify from "dompurify";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -304,27 +313,29 @@ export function ProposalWizardDialog({ sponsors = [], properties = [], proposta,
   if (!canWrite("vendas")) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger asChild>
+    <ResponsiveDialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
+      <ResponsiveDialogTrigger asChild>
         <Button>
           <Wand2 className="h-4 w-4 mr-1" /> Proposta Inteligente
         </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Wand2 className="h-5 w-5 text-primary" /> Proposta Inteligente</DialogTitle>
-          <DialogDescription>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent className="max-w-3xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="flex items-center gap-2"><Wand2 className="h-5 w-5 text-primary" /> Proposta Inteligente</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             {proposta
               ? (step === 1
                 ? "A IA gera conceito Scout, ativações, deck, WhatsApp e e-mail para esta proposta, a partir dos dados dela."
                 : "Revise e salve. As versões geradas substituem as exibidas na aba Versões IA; só as ativações marcadas entram nos itens da proposta.")
               : (step === 1 ? "Briefing → IA gera conceito Scout, ativações, deck, WhatsApp e e-mail." : "Revise e salve a proposta com versões multi-canal.")}
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         {step === 1 && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>Marca *</Label>
                 <Input placeholder="Ex: Pepsi Black" value={brand} onChange={(e) => setBrand(e.target.value)} />
@@ -498,7 +509,9 @@ export function ProposalWizardDialog({ sponsors = [], properties = [], proposta,
           </Tabs>
         )}
 
-        <DialogFooter className="gap-2">
+        </ResponsiveDialogBody>
+       
+        <ResponsiveDialogFooter className="gap-2">
           {step === 2 && (
             <Button variant="ghost" onClick={() => setStep(1)} disabled={loading}>
               <ChevronLeft className="h-4 w-4 mr-1" /> Voltar
@@ -515,14 +528,14 @@ export function ProposalWizardDialog({ sponsors = [], properties = [], proposta,
               {proposta ? "Salvar versões" : "Salvar proposta + versões"}
             </Button>
           )}
-        </DialogFooter>
+        </ResponsiveDialogFooter>
         <ConfirmarAtivacoesDialog
           inclusoes={confirmacao}
           onCancelar={() => setConfirmacao(null)}
           onConfirmar={save}
           rotuloConfirmar={proposta ? "Salvar e incluir" : "Salvar proposta e incluir"}
         />
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

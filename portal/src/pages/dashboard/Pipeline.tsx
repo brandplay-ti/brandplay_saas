@@ -17,14 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar as DatePickerCalendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select,
   SelectContent,
@@ -61,16 +62,6 @@ import { lerErroDeIA, type MensagemDeErroDeIA } from "@/lib/erroDeIA";
 import { PipelineMetrics } from "@/components/pipeline/PipelineMetrics";
 import { OpportunityDrawer } from "@/components/pipeline/OpportunityDrawer";
 import { getOpportunityStageChecklistIssues } from "@/lib/opportunityStageChecklist";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
-} from "@/components/common/ResponsiveDialog";
 import { MissingInfoDialog, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import {
   StageProbabilitiesDialog,
@@ -1197,17 +1188,18 @@ export default function Pipeline() {
               </SelectContent>
             </Select>
             {isAdmin && (
-              <Dialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
-                <DialogTrigger asChild>
+              <ResponsiveDialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
+                <ResponsiveDialogTrigger asChild>
                   <Button variant="outline" size="sm" className="h-9">
                     <Plus className="h-4 w-4 mr-1.5" /> Funil
                   </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Novo funil</DialogTitle>
-                    <DialogDescription>Crie um funil separado para organizar oportunidades.</DialogDescription>
-                  </DialogHeader>
+                </ResponsiveDialogTrigger>
+                <ResponsiveDialogContent className="max-w-md">
+                  <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>Novo funil</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>Crie um funil separado para organizar oportunidades.</ResponsiveDialogDescription>
+                  </ResponsiveDialogHeader>
+                  <ResponsiveDialogBody>
                   <div className="grid gap-4 py-2">
                     <div className="grid gap-2">
                       <Label htmlFor="funnel-name">Nome *</Label>
@@ -1218,12 +1210,13 @@ export default function Pipeline() {
                       <Textarea id="funnel-description" rows={3} value={funnelForm.description} onChange={(e) => setFunnelForm({ ...funnelForm, description: e.target.value })} />
                     </div>
                   </div>
-                  <DialogFooter>
+                  </ResponsiveDialogBody>
+                  <ResponsiveDialogFooter>
                     <Button variant="outline" onClick={() => setFunnelDialogOpen(false)}>Cancelar</Button>
                     <Button onClick={handleCreateFunnel}>Criar funil</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </ResponsiveDialogFooter>
+                </ResponsiveDialogContent>
+              </ResponsiveDialog>
             )}
             <div className="relative flex-1 min-w-[200px]">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -1486,12 +1479,13 @@ export default function Pipeline() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={!!pendingLossId} onOpenChange={(open) => { if (!open) { setPendingLossId(null); resetLossForm(); } }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Registrar oportunidade perdida</DialogTitle>
-            <DialogDescription>Informe os dados da perda antes de mover a oportunidade para Perdido.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={!!pendingLossId} onOpenChange={(open) => { if (!open) { setPendingLossId(null); resetLossForm(); } }}>
+        <ResponsiveDialogContent className="max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Registrar oportunidade perdida</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Informe os dados da perda antes de mover a oportunidade para Perdido.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <Label htmlFor="loss-reason">Motivo da perda *</Label>
@@ -1501,7 +1495,7 @@ export default function Pipeline() {
               <Label htmlFor="loss-comment">Comentário *</Label>
               <Textarea id="loss-comment" rows={3} maxLength={1000} value={lossForm.comment} onChange={(e) => setLossForm({ ...lossForm, comment: e.target.value })} placeholder="Contexto da decisão e próximos aprendizados" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="loss-competitor">Concorrente</Label>
                 <Input id="loss-competitor" maxLength={120} value={lossForm.competitor} onChange={(e) => setLossForm({ ...lossForm, competitor: e.target.value })} placeholder="Se houver" />
@@ -1512,12 +1506,13 @@ export default function Pipeline() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => { setPendingLossId(null); resetLossForm(); }}>Cancelar</Button>
             <Button onClick={handleConfirmLoss}>Registrar perda</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <MissingInfoDialog state={missingInfo} onOpenChange={(o) => !o && setMissingInfo(null)} />
 
@@ -1531,12 +1526,13 @@ export default function Pipeline() {
         onChanged={fetchData}
       />
 
-      <Dialog open={slaDialogOpen} onOpenChange={setSlaDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>SLAs por etapa</DialogTitle>
-            <DialogDescription>Defina o limite de dias que uma oportunidade pode ficar em cada etapa do funil selecionado.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={slaDialogOpen} onOpenChange={setSlaDialogOpen}>
+        <ResponsiveDialogContent className="max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>SLAs por etapa</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Defina o limite de dias que uma oportunidade pode ficar em cada etapa do funil selecionado.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="grid gap-3 py-2">
             {STAGES.map((stage) => (
               <div key={stage.id} className="grid grid-cols-[1fr_120px] items-center gap-3">
@@ -1554,12 +1550,13 @@ export default function Pipeline() {
               </div>
             ))}
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setSlaDialogOpen(false)}>Cancelar</Button>
             <Button onClick={handleSaveSlas} disabled={savingSlas}>{savingSlas && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Salvar SLAs</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <StageProbabilitiesDialog
         open={probDialogOpen}

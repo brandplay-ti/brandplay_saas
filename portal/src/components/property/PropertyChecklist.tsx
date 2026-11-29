@@ -21,12 +21,13 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
 import { Progress } from "@/components/ui/progress";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select,
   SelectContent,
@@ -386,12 +387,13 @@ export default function PropertyChecklist({ propertyId, ownerId }: Props) {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nova tarefa do checklist</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={save} className="space-y-3">
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Nova tarefa do checklist</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
+          <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
+          <ResponsiveDialogBody className="space-y-3">
             <div className="space-y-1.5">
               <Label>Título *</Label>
               <Input
@@ -410,7 +412,7 @@ export default function PropertyChecklist({ propertyId, ownerId }: Props) {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Responsável</Label>
                 <Input
@@ -449,7 +451,7 @@ export default function PropertyChecklist({ propertyId, ownerId }: Props) {
                 Concluir esta tarefa marcará a entrega como entregue.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Patrocinador</Label>
                 <Select
@@ -517,15 +519,16 @@ export default function PropertyChecklist({ propertyId, ownerId }: Props) {
                 </SelectContent>
               </Select>
             </div>
-            <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit">Adicionar</Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

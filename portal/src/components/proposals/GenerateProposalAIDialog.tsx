@@ -3,7 +3,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOrganization } from "@/hooks/useOrganization";
 import { avisarErroDeIA } from "@/lib/erroDeIA";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,22 +85,24 @@ export function GenerateProposalAIDialog({ sponsors, properties, onGenerated }: 
   if (!canWrite("vendas")) return null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+      <ResponsiveDialogTrigger asChild>
         <Button variant="outline">
           <Sparkles className="h-4 w-4 mr-1" /> Gerar com IA
         </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Gerar proposta com IA</DialogTitle>
-          <DialogDescription>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent className="max-w-2xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Gerar proposta com IA</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             A IA cria título, mensagem e itens. Você revisa antes de salvar.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <Tabs defaultValue="briefing">
-          <TabsList className="grid grid-cols-2">
+          <TabsList className="grid grid-cols-1 sm:grid-cols-2">
             <TabsTrigger value="briefing">Briefing livre</TabsTrigger>
             <TabsTrigger value="guided">Guiado</TabsTrigger>
           </TabsList>
@@ -106,7 +117,7 @@ export function GenerateProposalAIDialog({ sponsors, properties, onGenerated }: 
                 onChange={(e) => setBriefing(e.target.value)}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label className="text-xs">Patrocinador (opcional)</Label>
                 <Select value={sponsorId} onValueChange={setSponsorId}>
@@ -131,7 +142,7 @@ export function GenerateProposalAIDialog({ sponsors, properties, onGenerated }: 
           </TabsContent>
 
           <TabsContent value="guided" className="space-y-3 pt-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>Patrocinador</Label>
                 <Select value={sponsorId} onValueChange={setSponsorId}>
@@ -173,14 +184,16 @@ export function GenerateProposalAIDialog({ sponsors, properties, onGenerated }: 
           </TabsContent>
         </Tabs>
 
-        <DialogFooter>
+        </ResponsiveDialogBody>
+       
+        <ResponsiveDialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
           <Button onClick={handleGenerate} disabled={loading || !orgId}>
             {loading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1" />}
             Gerar
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

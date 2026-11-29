@@ -9,13 +9,14 @@ import { type StatusTone } from "@/lib/statusTone";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { CheckCircle2, Clock, FileCheck, FolderKanban, XCircle, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -280,14 +281,15 @@ export default function PortalDeliveries() {
         </CardContent>
       </Card>
 
-      <Dialog open={!!selected && !!decision} onOpenChange={(o) => !o && (setSelected(null), setDecision(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+      <ResponsiveDialog open={!!selected && !!decision} onOpenChange={(o) => !o && (setSelected(null), setDecision(null))}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>
               {decision === "aprovada" ? "Aprovar entrega" : "Reprovar entrega"}
-            </DialogTitle>
-            <DialogDescription>{selected?.title}</DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>{selected?.title}</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <Textarea
               placeholder={
@@ -320,7 +322,8 @@ export default function PortalDeliveries() {
               </div>
             )}
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => (setSelected(null), setDecision(null))}>
               Cancelar
             </Button>
@@ -331,9 +334,9 @@ export default function PortalDeliveries() {
             >
               {decision === "aprovada" ? "Confirmar aprovação" : "Confirmar reprovação"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }
