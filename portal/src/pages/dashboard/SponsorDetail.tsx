@@ -8,10 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
+import { BarraDeAcoes, type AcaoDaBarra } from "@/components/common/BarraDeAcoes";
+import { linksDeContato } from "@/lib/contato";
 import {
   Mail, Phone, Globe, Activity, ShieldCheck, Users as UsersIcon, Sparkles,
-  Handshake, FileText, Package, ListChecks, Tag, AlertTriangle, RefreshCw, FolderUp,
+  Handshake, FileText, Package, ListChecks, Tag, AlertTriangle, RefreshCw, FolderUp, MessageCircle, ListPlus,
 } from "lucide-react";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
 import { SponsorTimeline } from "@/components/sponsors/SponsorTimeline";
@@ -25,7 +28,15 @@ import { ExecutiveSummaryAI } from "@/components/sponsors/ExecutiveSummaryAI";
 import { MeetingPrepAI } from "@/components/sponsors/MeetingPrepAI";
 
 import { ROIWidget } from "@/components/dashboard/ROIWidget";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import {
   SponsorProfileFields, SponsorSocialDashboard, emptySponsorProfile,
   sponsorProfileFromRow, sponsorProfileToPayload, type SponsorProfileValue,
@@ -75,6 +86,7 @@ export default function SponsorDetail() {
   const [brandsCount, setBrandsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [aba, setAba] = useState("resumo");
   const [searchParams] = useSearchParams();
   useEffect(() => {
     if (searchParams.get("edit") === "1" && editable) setEditOpen(true);
@@ -177,6 +189,25 @@ export default function SponsorDetail() {
     : null;
   const daysNoContact = daysSince(sponsor.last_contact_at);
 
+  // Barra fixa do celular (MOB-13): ligar, WhatsApp e e-mail do contato
+  // principal (só os que existem) e a aba de tarefas.
+  const principal = contacts.find((c) => c.is_primary) ?? contacts[0];
+  const links = linksDeContato(principal);
+  const acoesDoCelular: AcaoDaBarra[] = [
+    ...(links.ligar ? [{ rotulo: "Ligar", icone: Phone, href: links.ligar }] : []),
+    ...(links.whatsapp ? [{ rotulo: "WhatsApp", icone: MessageCircle, href: links.whatsapp }] : []),
+    ...(links.email ? [{ rotulo: "E-mail", icone: Mail, href: links.email }] : []),
+    {
+      rotulo: "Tarefa",
+      icone: ListPlus,
+      principal: true,
+      onClick: () => {
+        setAba("relacionamento");
+        document.getElementById("abas-do-patrocinador")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -249,8 +280,8 @@ export default function SponsorDetail() {
         ))}
       </div>
 
-      <Tabs defaultValue="resumo">
-        <TabsList className="flex-wrap h-auto">
+      <Tabs id="abas-do-patrocinador" value={aba} onValueChange={setAba} className="scroll-mt-16">
+        <AbasRolaveis>
           <TabsTrigger value="resumo">Resumo</TabsTrigger>
           <TabsTrigger value="sobre">Sobre & Dados</TabsTrigger>
           <TabsTrigger value="relacionamento"><Activity className="h-4 w-4 mr-2" /> Relacionamento</TabsTrigger>
@@ -263,7 +294,7 @@ export default function SponsorDetail() {
           <TabsTrigger value="portal"><ShieldCheck className="h-4 w-4 mr-2" /> Portal</TabsTrigger>
           <TabsTrigger value="ia"><Sparkles className="h-4 w-4 mr-2" /> IA</TabsTrigger>
 
-        </TabsList>
+        </AbasRolaveis>
 
         <TabsContent value="sobre" className="pt-4 space-y-4">
           <Card>
@@ -493,19 +524,23 @@ export default function SponsorDetail() {
 
       </Tabs>
 
-      <Dialog open={editOpen} onOpenChange={(o) => { setEditOpen(o); if (!o) setProfile(sponsorProfileFromRow(sponsor)); }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Editar dados da conta</DialogTitle>
-            <DialogDescription>Sobre, redes sociais e principais dados do patrocinador.</DialogDescription>
-          </DialogHeader>
-          <SponsorProfileFields value={profile} onChange={setProfile} />
-          <DialogFooter>
+      <BarraDeAcoes rotulo="Ações do patrocinador" acoes={acoesDoCelular} />
+
+      <ResponsiveDialog open={editOpen} onOpenChange={(o) => { setEditOpen(o); if (!o) setProfile(sponsorProfileFromRow(sponsor)); }}>
+        <ResponsiveDialogContent className="max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Editar dados da conta</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Sobre, redes sociais e principais dados do patrocinador.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
+            <SponsorProfileFields value={profile} onChange={setProfile} />
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setEditOpen(false)}>Cancelar</Button>
             <Button onClick={saveProfile}>Salvar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
 
   );

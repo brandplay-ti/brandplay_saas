@@ -56,9 +56,9 @@ import { Progress } from "@/components/ui/progress";
 import {
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import {
   Dialog,
   DialogContent,
@@ -1472,7 +1472,7 @@ export default function PropertyDetail() {
         value={!temVendas && ["proposals", "public", "leads"].includes(activeTab) ? "dashboard" : activeTab}
         onValueChange={setActiveTab}
       >
-        <TabsList className="flex flex-wrap h-auto">
+        <AbasRolaveis>
           <TabsTrigger value="dashboard">Visão geral</TabsTrigger>
           <TabsTrigger value="tiers">Cotas</TabsTrigger>
           <TabsTrigger value="assets">Mapa de ativos</TabsTrigger>
@@ -1513,7 +1513,7 @@ export default function PropertyDetail() {
             </>
           )}
           <TabsTrigger value="about">Sobre &amp; Dados</TabsTrigger>
-        </TabsList>
+        </AbasRolaveis>
 
         {/* SOBRE & DADOS */}
         <TabsContent value="about" className="space-y-4 mt-4">

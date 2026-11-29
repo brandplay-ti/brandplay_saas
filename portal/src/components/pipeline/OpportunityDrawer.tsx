@@ -47,7 +47,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -1224,7 +1225,7 @@ export function OpportunityDrawer({
 
 
             <Tabs value={tab} onValueChange={setTab} className="mt-4">
-              <TabsList className="w-full">
+              <AbasRolaveis className="w-full">
                 <TabsTrigger value="jornada" className="flex-1">Jornada</TabsTrigger>
                 <TabsTrigger value="detalhes" className="flex-1">Detalhes</TabsTrigger>
                 <TabsTrigger value="atividades" className="flex-1">
@@ -1232,7 +1233,7 @@ export function OpportunityDrawer({
                 </TabsTrigger>
                 <TabsTrigger value="timeline" className="flex-1">Timeline</TabsTrigger>
                 <TabsTrigger value="acoes" className="flex-1">Ações</TabsTrigger>
-              </TabsList>
+              </AbasRolaveis>
 
               <TabsContent value="jornada" className="space-y-4 mt-4">
                 <JourneyPanel />

@@ -53,7 +53,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import {
   Table,
   TableBody,
@@ -1289,13 +1290,13 @@ function ContractDetail({
 
 
           <Tabs defaultValue="file">
-            <TabsList className="grid grid-cols-5">
+            <AbasRolaveis className="md:grid md:grid-cols-5">
               <TabsTrigger value="file">Arquivo</TabsTrigger>
               <TabsTrigger value="clauses">Cláusulas ({clauses.length})</TabsTrigger>
               <TabsTrigger value="assets">Ativos ({assets.length})</TabsTrigger>
               <TabsTrigger value="info">Detalhes</TabsTrigger>
               <TabsTrigger value="ia"><Sparkles className="h-3 w-3 mr-1" />IA</TabsTrigger>
-            </TabsList>
+            </AbasRolaveis>
 
             {/* Arquivo */}
             <TabsContent value="file" className="space-y-3 pt-4">
