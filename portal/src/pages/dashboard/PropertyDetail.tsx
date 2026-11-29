@@ -40,6 +40,7 @@ import {
 
 import PropertyMediaGallery from "@/components/property/PropertyMediaGallery";
 import PropertyChecklist from "@/components/property/PropertyChecklist";
+import { AdicionarAtivoNaCota } from "@/components/property/AdicionarAtivoNaCota";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -810,6 +811,17 @@ export default function PropertyDetail() {
     setTierTemplates(DEFAULT_TIER_TEMPLATES);
   };
 
+
+  // Ativo criado ou trazido do catálogo no diálogo da cota (BP-50): já entra
+  // marcado, com quantidade 1, e a lista do projeto recarrega sem perder a cota.
+  const incluirAtivoNaCota = async (assetId: string) => {
+    setTierForm((f) => ({
+      ...f,
+      selectedAssets: f.selectedAssets.includes(assetId) ? f.selectedAssets : [...f.selectedAssets, assetId],
+      assetQty: { ...f.assetQty, [assetId]: f.assetQty[assetId] || 1 },
+    }));
+    await loadAll();
+  };
 
   const saveTier = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2969,6 +2981,9 @@ export default function PropertyDetail() {
 
             <div className="space-y-1.5">
               <Label>Ativos inclusos ({tierForm.selectedAssets.length})</Label>
+              {podeEditarCotas && id && (
+                <AdicionarAtivoNaCota propertyId={id} alocados={assets} onAdicionado={incluirAtivoNaCota} />
+              )}
               <div className="flex flex-col sm:flex-row gap-2">
                 <Input
                   placeholder="Buscar ativo por nome ou categoria..."
@@ -3035,7 +3050,7 @@ export default function PropertyDetail() {
                   if (assets.length === 0)
                     return (
                       <p className="text-xs text-muted-foreground text-center py-4">
-                        Nenhum ativo alocado neste projeto.
+                        Nenhum ativo alocado neste projeto. Use Novo ativo ou Do catálogo.
                       </p>
                     );
                   if (list.length === 0)
