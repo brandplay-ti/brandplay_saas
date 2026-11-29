@@ -9,8 +9,11 @@ import {
   enviarArquivo,
   erroNoNomeDoArquivo,
   fatiar,
+  impressaoBase,
   impressaoDoArquivo,
+  mensagemDaSelecao,
   mimeAceito,
+  SUFIXO_DO_RELATORIO,
   tamanhoDaParte,
   tipoDaMidia,
   type ApiDeEnvio,
@@ -260,5 +263,18 @@ describe("validações do arquivo", () => {
 
   it("identifica o mesmo arquivo por nome, tamanho e data", () => {
     expect(impressaoDoArquivo({ name: "gol.mp4", size: 10, lastModified: 5 })).toBe("gol.mp4::10::5");
+  });
+
+  it("a versão de relatório aponta para a impressão do original", () => {
+    expect(impressaoBase(`capa.jpg::10::5${SUFIXO_DO_RELATORIO}`)).toBe("capa.jpg::10::5");
+    expect(impressaoBase("capa.jpg::10::5")).toBe("capa.jpg::10::5");
+  });
+});
+
+describe("mensagemDaSelecao", () => {
+  it("avisa as fotos que subiram sem versão leve", () => {
+    expect(mensagemDaSelecao({ adicionados: 2, retomados: 0, recusados: [], semVersaoDeRelatorio: 1 })?.texto).toBe(
+      "2 arquivos na fila. 1 foto sem versão leve para o relatório (o navegador não abre esse formato; ela será gerada no servidor).",
+    );
   });
 });
