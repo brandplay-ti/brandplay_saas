@@ -1,11 +1,12 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 
@@ -46,17 +47,19 @@ export function MissingInfoDialog({
   };
 
   return (
-    <Dialog open={!!state} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <ResponsiveDialog open={!!state} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-md">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-warning-strong" />
             {state?.title ?? "Faltam informações"}
-          </DialogTitle>
-          <DialogDescription>
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             {state?.description ?? "Complete os itens abaixo para seguir para o próximo passo."}
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <ul className="space-y-2 text-sm">
           {(state?.items ?? []).map((raw) => {
@@ -95,7 +98,8 @@ export function MissingInfoDialog({
           })}
         </ul>
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
@@ -111,8 +115,8 @@ export function MissingInfoDialog({
               <ArrowRight className="ml-1 h-4 w-4" />
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+       </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

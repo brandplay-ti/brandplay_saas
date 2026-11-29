@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import { withProfileNames } from "@/lib/profileNames";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +18,15 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Users, Plus, Search, LayoutGrid, Rows3, Download, Archive, ArchiveRestore, Merge, ArrowUpDown } from "lucide-react";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
 import { SponsorProfileFields, emptySponsorProfile, sponsorProfileToPayload, type SponsorProfileValue } from "@/components/sponsors/SponsorProfileFields";
@@ -65,7 +76,11 @@ const logoUrl = (p: string | null) =>
 
 export default function Sponsors() {
   const { user } = useAuth();
-  const { orgId, can, clientType, isAdmin } = useOrganization();
+  const { orgId, canWrite, clientType, isAdmin } = useOrganization();
+  // Criar, alterar em lote, arquivar e mesclar pedem escrita no CRM (BP-29).
+  const podeEditar = canWrite("crm");
+  // Arquivar e mesclar são de owner/admin pela própria RPC, mesmo com o CRM só leitura.
+  const podeSelecionar = podeEditar || isAdmin;
   const navigate = useNavigate();
 
   const [rows, setRows] = useState<SponsorRow[]>([]);
@@ -76,6 +91,7 @@ export default function Sponsors() {
     try { return JSON.parse(localStorage.getItem(VIEW_KEY) || "{}"); } catch { return {}; }
   })();
 
+  const isMobile = useIsMobile();
   const [layout, setLayout] = useState<"table" | "cards">(stored.layout === "cards" ? "cards" : "table");
   const [search, setSearch] = useFiltroSalvo("patrocinadores", "search", "");
   const [lifecycleFilter, setLifecycleFilter] = useFiltroSalvo("patrocinadores", "lifecycleFilter", "all");
@@ -212,7 +228,7 @@ export default function Sponsors() {
       trade_name: profile.trade_name.trim() || form.trade_name.trim() || null,
 
     }).select("id").single();
-    if (error) return toast.error("Erro", { description: error.message });
+    if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "crm") });
     await db.from("sponsor_crm_profiles").insert({
       sponsor_id: data.id, organization_id: orgId, owner_id: user.id,
       segment: form.segment.trim() || null, notes: form.notes.trim() || null,
@@ -227,9 +243,12 @@ export default function Sponsors() {
 
   const bulkUpdate = async (patch: Record<string, unknown>) => {
     if (selectedIds.length === 0) return;
-    const { error } = await db.from("sponsors").update(patch).in("id", selectedIds);
-    if (error) return toast.error("Erro", { description: error.message });
-    toast.success("Contas atualizadas", { description: `${selectedIds.length} registro(s).` });
+    // A RLS recusa o UPDATE sem erro (0 linhas): conta o que voltou.
+    const { data: alteradas, error } = await db.from("sponsors").update(patch).in("id", selectedIds).select("id");
+    if (error || !alteradas?.length) {
+      return toast.error("Erro", { description: error ? mensagemDeErroDeGravacao(error, "crm") : mensagemSemEdicao("crm") });
+    }
+    toast.success("Contas atualizadas", { description: `${alteradas.length} registro(s).` });
     setSelectedIds([]);
     load();
   };
@@ -238,7 +257,7 @@ export default function Sponsors() {
     for (const id of selectedIds) {
       const { error } = await db.rpc(archive ? "archive_sponsor" : "unarchive_sponsor",
         archive ? { _sponsor_id: id, _reason: "Arquivado em lote" } : { _sponsor_id: id });
-      if (error) return toast.error("Erro", { description: error.message });
+      if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "crm") });
     }
     toast.success(archive ? "Contas arquivadas" : "Contas restauradas");
     setSelectedIds([]);
@@ -249,7 +268,7 @@ export default function Sponsors() {
     if (!mergeTarget || selectedIds.length === 0) return;
     for (const id of selectedIds.filter((i) => i !== mergeTarget)) {
       const { error } = await db.rpc("merge_sponsors", { _target_id: mergeTarget, _duplicate_id: id });
-      if (error) return toast.error("Erro ao mesclar", { description: error.message });
+      if (error) return toast.error("Erro ao mesclar", { description: mensagemDeErroDeGravacao(error, "crm") });
     }
     toast.success("Contas mescladas", { description: "O histórico foi preservado e a duplicada foi arquivada." });
     setMergeOpen(false);
@@ -291,7 +310,11 @@ export default function Sponsors() {
         icon={Users}
         actions={
           <>
-            {can("crm") && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" /> Nova conta</Button>}
+            {podeEditar ? (
+              <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" /> Nova conta</Button>
+            ) : (
+              <div className="max-w-md"><SomenteLeitura module="crm" /></div>
+            )}
           </>
         }
       />
@@ -359,21 +382,25 @@ export default function Sponsors() {
             </div>
           </div>
 
-          {selectedIds.length > 0 && (
+          {podeSelecionar && selectedIds.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
               <span className="text-sm">{selectedIds.length} selecionada(s)</span>
-              <Select onValueChange={(v) => bulkUpdate({ lifecycle: v })}>
-                <SelectTrigger className="w-44 h-8"><SelectValue placeholder="Alterar ciclo" /></SelectTrigger>
-                <SelectContent>{LIFECYCLE_ORDER.filter((l) => l !== "arquivado").map((l) => <SelectItem key={l} value={l}>{LIFECYCLE_LABEL[l]}</SelectItem>)}</SelectContent>
-              </Select>
-              <Select onValueChange={(v) => bulkUpdate({ priority: v })}>
-                <SelectTrigger className="w-40 h-8"><SelectValue placeholder="Prioridade" /></SelectTrigger>
-                <SelectContent>{(["A", "B", "C"] as Priority[]).map((p) => <SelectItem key={p} value={p}>{PRIORITY_LABEL[p]}</SelectItem>)}</SelectContent>
-              </Select>
-              <Select onValueChange={(v) => bulkUpdate({ account_owner_id: v })}>
-                <SelectTrigger className="w-44 h-8"><SelectValue placeholder="Responsável" /></SelectTrigger>
-                <SelectContent>{members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
-              </Select>
+              {podeEditar && (
+                <>
+                  <Select onValueChange={(v) => bulkUpdate({ lifecycle: v })}>
+                    <SelectTrigger className="w-44 h-8"><SelectValue placeholder="Alterar ciclo" /></SelectTrigger>
+                    <SelectContent>{LIFECYCLE_ORDER.filter((l) => l !== "arquivado").map((l) => <SelectItem key={l} value={l}>{LIFECYCLE_LABEL[l]}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Select onValueChange={(v) => bulkUpdate({ priority: v })}>
+                    <SelectTrigger className="w-40 h-8"><SelectValue placeholder="Prioridade" /></SelectTrigger>
+                    <SelectContent>{(["A", "B", "C"] as Priority[]).map((p) => <SelectItem key={p} value={p}>{PRIORITY_LABEL[p]}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Select onValueChange={(v) => bulkUpdate({ account_owner_id: v })}>
+                    <SelectTrigger className="w-44 h-8"><SelectValue placeholder="Responsável" /></SelectTrigger>
+                    <SelectContent>{members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </>
+              )}
               {isAdmin && (
                 <>
                   {showArchived ? (
@@ -410,11 +437,12 @@ export default function Sponsors() {
                     ? "Cadastre a primeira marca do grupo para acompanhar contratos, entregas e resultados."
                     : "Cadastre o primeiro patrocinador para acompanhar relacionamento, negociações e contratos."
               }
-              action={rows.length === 0 && can("crm") && (
+              action={rows.length === 0 && podeEditar && (
                 <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" />Nova conta</Button>
               )}
             />
-          ) : layout === "cards" ? (
+          ) : layout === "cards" || isMobile ? (
+            // No celular, sempre cartões (MOB-18): a tabela tem 9 colunas.
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((s) => (
                 <button key={s.id} onClick={() => navigate(`/dashboard/patrocinadores/${s.id}`)} className="text-left rounded-lg border bg-card p-4 hover:shadow-md transition-shadow">
@@ -438,9 +466,11 @@ export default function Sponsors() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-8">
-                      <Checkbox checked={allSelected} onCheckedChange={(v) => setSelectedIds(v ? filtered.map((r) => r.id) : [])} />
-                    </TableHead>
+                    {podeSelecionar && (
+                      <TableHead className="w-8">
+                        <Checkbox aria-label="Selecionar todas" checked={allSelected} onCheckedChange={(v) => setSelectedIds(v ? filtered.map((r) => r.id) : [])} />
+                      </TableHead>
+                    )}
                     <TableHead className="cursor-pointer" onClick={() => toggleSort("name")}>Conta <ArrowUpDown className="inline h-3 w-3" /></TableHead>
                     <TableHead className="cursor-pointer" onClick={() => toggleSort("lifecycle")}>Ciclo</TableHead>
                     <TableHead className="cursor-pointer" onClick={() => toggleSort("priority")}>Prio.</TableHead>
@@ -457,12 +487,15 @@ export default function Sponsors() {
                     const d = daysSince(s.last_contact_at);
                     return (
                       <TableRow key={s.id} className={`cursor-pointer ${FOCO_CLICAVEL}`} {...clicavel(() => navigate(`/dashboard/patrocinadores/${s.id}`), { linha: true })}>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedIds.includes(s.id)}
-                            onCheckedChange={(v) => setSelectedIds((prev) => (v ? [...prev, s.id] : prev.filter((i) => i !== s.id)))}
-                          />
-                        </TableCell>
+                        {podeSelecionar && (
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              aria-label={`Selecionar ${s.name}`}
+                              checked={selectedIds.includes(s.id)}
+                              onCheckedChange={(v) => setSelectedIds((prev) => (v ? [...prev, s.id] : prev.filter((i) => i !== s.id)))}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <div className="flex items-center gap-2 min-w-0">
                             <LogoFrame src={logoUrl(s.logo_path)} alt={s.name} size="sm" fallback={<Users className={`${logoFrameIconClass("sm")} text-muted-foreground`} />} />
@@ -495,16 +528,17 @@ export default function Sponsors() {
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Nova conta</DialogTitle><DialogDescription>Cadastre um patrocinador no CRM.</DialogDescription></DialogHeader>
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent className="max-w-2xl">
+          <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova conta</ResponsiveDialogTitle><ResponsiveDialogDescription>Cadastre um patrocinador no CRM.</ResponsiveDialogDescription></ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div><Label>Razão social / nome *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Nome comercial</Label><Input value={form.trade_name} onChange={(e) => setForm({ ...form, trade_name: e.target.value })} /></div>
               <div><Label>Segmento</Label><Input value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} placeholder="Ex: Bebidas" /></div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Ciclo de vida</Label>
                 <Select value={form.lifecycle} onValueChange={(v: Lifecycle) => setForm({ ...form, lifecycle: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -518,36 +552,38 @@ export default function Sponsors() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Website</Label><Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://" /></div>
               <div><Label>Domínio</Label><Input value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="marca.com.br" /></div>
             </div>
             <div><Label>Notas internas</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
             <SponsorProfileFields value={profile} onChange={setProfile} />
           </div>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.name.trim()}>Criar</Button></ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-          <DialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.name.trim()}>Criar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={mergeOpen} onOpenChange={setMergeOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Mesclar contas</DialogTitle>
-            <DialogDescription>Escolha a conta que permanecerá. As demais serão arquivadas e todo o histórico será transferido — nada é excluído.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={mergeOpen} onOpenChange={setMergeOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Mesclar contas</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Escolha a conta que permanecerá. As demais serão arquivadas e todo o histórico será transferido — nada é excluído.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <Select value={mergeTarget} onValueChange={setMergeTarget}>
             <SelectTrigger><SelectValue placeholder="Conta principal" /></SelectTrigger>
             <SelectContent>
               {rows.filter((r) => selectedIds.includes(r.id)).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setMergeOpen(false)}>Cancelar</Button>
             <Button onClick={doMerge} disabled={!mergeTarget}>Mesclar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

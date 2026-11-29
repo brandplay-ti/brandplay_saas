@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
+import { mensagemDeErroDeGravacao } from "@/lib/permissoes";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,15 @@ import { NumberInput } from "@/components/NumberInput";
 import { DateInput } from "@/components/DateInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -19,7 +28,7 @@ import {
   useSalvarIndicador,
   type IndicadorDaPropriedade,
 } from "@/hooks/useRelatorios";
-import { formatarIndicador, type CategoriaDeIndicador, type FormatoDeIndicador } from "@/lib/relatorioLanding";
+import { formatarIndicador, MODULOS_DO_RELATORIO, type CategoriaDeIndicador, type FormatoDeIndicador } from "@/lib/relatorioLanding";
 
 const NENHUM = "nenhum";
 
@@ -127,7 +136,7 @@ export function IndicadoresDaPropriedade({ propertyId, patrocinadores, podeEdita
       toast.success(editando ? "Indicador atualizado" : "Indicador adicionado");
       setAberto(false);
     } catch (erro) {
-      toast.error("Não foi possível salvar", { description: (erro as Error).message });
+      toast.error("Não foi possível salvar", { description: mensagemDeErroDeGravacao(erro, MODULOS_DO_RELATORIO) });
     }
   };
 
@@ -138,7 +147,7 @@ export function IndicadoresDaPropriedade({ propertyId, patrocinadores, podeEdita
       await excluir.mutateAsync(i.id);
       toast.success("Indicador excluído");
     } catch (erro) {
-      toast.error("Não foi possível excluir", { description: (erro as Error).message });
+      toast.error("Não foi possível excluir", { description: mensagemDeErroDeGravacao(erro, MODULOS_DO_RELATORIO) });
     }
   };
 
@@ -204,15 +213,16 @@ export function IndicadoresDaPropriedade({ propertyId, patrocinadores, podeEdita
         })
       )}
 
-      <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <ResponsiveDialog open={aberto} onOpenChange={setAberto}>
+        <ResponsiveDialogContent className="max-w-xl">
           <form onSubmit={enviar} className="space-y-5">
-            <DialogHeader>
-              <DialogTitle>{editando ? "Editar indicador" : "Novo indicador"}</DialogTitle>
-              <DialogDescription>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>{editando ? "Editar indicador" : "Novo indicador"}</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
                 {CATEGORIAS.find((c) => c.key === form.category)?.ajuda}
-              </DialogDescription>
-            </DialogHeader>
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Categoria</Label>
@@ -282,15 +292,16 @@ export function IndicadoresDaPropriedade({ propertyId, patrocinadores, podeEdita
                 Na página: <strong>{formatarIndicador({ valor: previa.data.value, formato: previa.data.format, prefixo: previa.data.prefix, sufixo: previa.data.suffix })}</strong>
               </p>
             )}
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setAberto(false)}>Cancelar</Button>
               <Button type="submit" disabled={salvar.isPending}>
                 {salvar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
               </Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

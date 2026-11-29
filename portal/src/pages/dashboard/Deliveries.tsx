@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { MODULOS_DA_OPERACAO, mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,17 +13,26 @@ import { DateInput } from "@/components/DateInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
+import { ListaResponsiva, type ColunaDaLista } from "@/components/common/ListaResponsiva";
+import { FiltrosMobile } from "@/components/common/FiltrosMobile";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Select,
   SelectContent,
@@ -64,7 +75,7 @@ import {
   Table2,
   Rows3,
   Truck,
-
+  FileBarChart,
 } from "lucide-react";
 import { NextStepsAI } from "@/components/pipeline/NextStepsAI";
 import {
@@ -120,6 +131,9 @@ const STATUSES: { id: Status; label: string; color: string }[] = [
   { id: "atrasada", label: "Atrasada", color: "bg-destructive" },
 ];
 
+const FILTROS_DE_STATUS = ["all", ...STATUSES.map((s) => s.id)] as const;
+type FiltroDeStatus = (typeof FILTROS_DE_STATUS)[number];
+
 const ASSET_TYPES = ["Naming", "Placa de campo", "Post nas redes", "Camisa", "Backdrop", "LED", "Ativação", "Outro"];
 
 const formatDate = (d: string | null) =>
@@ -133,9 +147,15 @@ const isOverdue = (d: Delivery) => {
 
 export default function Deliveries() {
   const { user } = useAuth();
-  const { orgId, can } = useOrganization();
+  const { orgId, can, canWrite, isAdmin } = useOrganization();
+  // Criar, editar, mover e aprovar entrega pedem escrita em Entregas ou CRM
+  // (0017); excluir é de owner/admin (deliveries_admin_delete). BP-29.
+  const podeEditar = MODULOS_DA_OPERACAO.some((m) => canWrite(m));
   // Vínculo com oportunidade só existe com o funil (marca não tem).
   const temVendas = can("vendas");
+  // No celular (MOB-12): cartões no lugar da tabela e do kanban, chips de status
+  // e os demais filtros numa gaveta. O modo salvo do desktop não muda.
+  const isMobile = useIsMobile();
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -165,6 +185,9 @@ export default function Deliveries() {
   const [filterBrand, setFilterBrand] = useFiltroSalvo("entregas", "filterBrand", "all");
   const [filterAssetType, setFilterAssetType] = useFiltroSalvo("entregas", "filterAssetType", "all");
   const [filterApproval, setFilterApproval] = useFiltroSalvo("entregas", "filterApproval", "all");
+  const [filterStatus, setFilterStatus] = useFiltroSalvo<FiltroDeStatus>("entregas", "filterStatus", "all", {
+    permitidos: FILTROS_DE_STATUS,
+  });
   const [dueFrom, setDueFrom] = useFiltroSalvo("entregas", "dueFrom", "");
   const [dueTo, setDueTo] = useFiltroSalvo("entregas", "dueTo", "");
   const [showOverdueOnly, setShowOverdueOnly] = useFiltroSalvo("entregas", "showOverdueOnly", false);
@@ -211,7 +234,8 @@ export default function Deliveries() {
       }
       return d;
     });
-    if (toUpdate.length > 0) {
+    // Quem só lê vê o "atrasada" calculado, sem gravar (a RLS não aplicaria).
+    if (podeEditar && toUpdate.length > 0) {
       await supabase.from("deliveries").update({ status: "atrasada" }).in("id", toUpdate);
     }
 
@@ -258,17 +282,39 @@ export default function Deliveries() {
     if (filterBrand !== "all") count++;
     if (filterAssetType !== "all") count++;
     if (filterApproval !== "all") count++;
+    if (filterStatus !== "all") count++;
     if (dueFrom) count++;
     if (dueTo) count++;
     if (showOverdueOnly) count++;
     if (showNoDateOnly) count++;
     return count;
-  }, [filterBrand, filterAssetType, filterApproval, dueFrom, dueTo, showOverdueOnly, showNoDateOnly]);
+  }, [filterBrand, filterAssetType, filterApproval, filterStatus, dueFrom, dueTo, showOverdueOnly, showNoDateOnly]);
+
+  // No celular, projeto e oportunidade também ficam na gaveta; status e
+  // "Atrasadas" são chips e não contam no botão "Filtros (n)".
+  const filtrosNaGaveta =
+    activeAdvancedFilters -
+    (filterStatus !== "all" ? 1 : 0) -
+    (showOverdueOnly ? 1 : 0) +
+    (filterProperty !== "all" ? 1 : 0) +
+    (temVendas && filterOpportunity !== "all" ? 1 : 0);
+
+  const limparFiltrosDaGaveta = () => {
+    setFilterProperty("all");
+    setFilterOpportunity("all");
+    setFilterBrand("all");
+    setFilterAssetType("all");
+    setFilterApproval("all");
+    setDueFrom("");
+    setDueTo("");
+    setShowNoDateOnly(false);
+  };
 
   const resetAdvancedFilters = () => {
     setFilterBrand("all");
     setFilterAssetType("all");
     setFilterApproval("all");
+    setFilterStatus("all");
     setDueFrom("");
     setDueTo("");
     setShowOverdueOnly(false);
@@ -303,13 +349,14 @@ export default function Deliveries() {
       if (filterBrand !== "all" && d.brand !== filterBrand) return false;
       if (filterAssetType !== "all" && (d.asset_type ?? "") !== filterAssetType) return false;
       if (filterApproval !== "all" && d.approval !== filterApproval) return false;
+      if (filterStatus !== "all" && d.status !== filterStatus) return false;
       if (dueFrom && (!d.due_date || d.due_date < dueFrom)) return false;
       if (dueTo && (!d.due_date || d.due_date > dueTo)) return false;
       if (showOverdueOnly && !isOverdue(d)) return false;
       if (showNoDateOnly && d.due_date) return false;
       return true;
     });
-  }, [deliveries, search, filterProperty, filterOpportunity, filterBrand, filterAssetType, filterApproval, dueFrom, dueTo, showOverdueOnly, showNoDateOnly, propertyNameById]);
+  }, [deliveries, search, filterProperty, filterOpportunity, filterBrand, filterAssetType, filterApproval, filterStatus, dueFrom, dueTo, showOverdueOnly, showNoDateOnly, propertyNameById]);
 
   const grouped = useMemo(() => {
     const map: Record<Status, Delivery[]> = {
@@ -613,7 +660,7 @@ export default function Deliveries() {
       : await supabase.from("deliveries").insert({ owner_id: user.id, organization_id: orgId, ...payload });
 
     if (error) {
-      toast.error(editId ? "Erro ao salvar entrega" : "Erro ao criar entrega");
+      toast.error(editId ? "Erro ao salvar entrega" : "Erro ao criar entrega", { description: mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) });
       return;
     }
     toast.success(editId ? "Entrega atualizada" : "Entrega criada");
@@ -625,9 +672,10 @@ export default function Deliveries() {
 
   const handleDelete = async () => {
     if (!deleteId || !orgId) return;
-    const { error } = await supabase.from("deliveries").delete().eq("id", deleteId).eq("organization_id", orgId);
-    if (error) {
-      toast.error("Erro ao excluir");
+    // A RLS recusa o DELETE de quem não é owner/admin sem erro (0 linhas).
+    const { data: apagadas, error } = await supabase.from("deliveries").delete().eq("id", deleteId).eq("organization_id", orgId).select("id");
+    if (error || !apagadas?.length) {
+      toast.error("Erro ao excluir", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : "Só o proprietário ou um administrador exclui entregas." });
       return;
     }
     toast.success("Entrega removida");
@@ -641,7 +689,7 @@ export default function Deliveries() {
   const handleDragEnd = async (e: DragEndEvent) => {
     setActiveId(null);
     const { active, over } = e;
-    if (!over) return;
+    if (!over || !podeEditar) return;
     const id = String(active.id);
     const newStatus = String(over.id) as Status;
     const item = deliveries.find((d) => d.id === id);
@@ -653,9 +701,9 @@ export default function Deliveries() {
     }
 
     setDeliveries((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
-    const { error } = await supabase.from("deliveries").update(patch).eq("id", id).eq("organization_id", orgId);
-    if (error) {
-      toast.error("Erro ao mover entrega");
+    const { data: movidas, error } = await supabase.from("deliveries").update(patch).eq("id", id).eq("organization_id", orgId).select("id");
+    if (error || !movidas?.length) {
+      toast.error("Erro ao mover entrega", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : mensagemSemEdicao(MODULOS_DA_OPERACAO) });
       fetchData();
     }
   };
@@ -664,9 +712,9 @@ export default function Deliveries() {
     const patch: Partial<Delivery> = { approval };
     if (comment !== undefined) patch.approval_comment = comment;
     if (approval === "aprovada") patch.status = "aprovada";
-    const { error } = await supabase.from("deliveries").update(patch).eq("id", id);
-    if (error) {
-      toast.error("Erro ao atualizar aprovação");
+    const { data: alteradas, error } = await supabase.from("deliveries").update(patch).eq("id", id).select("id");
+    if (error || !alteradas?.length) {
+      toast.error("Erro ao atualizar aprovação", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : mensagemSemEdicao(MODULOS_DA_OPERACAO) });
       return;
     }
     toast.success(approval === "aprovada" ? "Entrega aprovada" : approval === "reprovada" ? "Entrega reprovada" : "Aprovação resetada");
@@ -676,6 +724,65 @@ export default function Deliveries() {
 
   const propertiesById = Object.fromEntries(properties.map((p) => [p.id, p.name]));
   const opportunitiesById = Object.fromEntries(opportunities.map((o) => [o.id, o.brand]));
+  // Campos dos filtros avançados: no painel do desktop e na gaveta do celular (MOB-12).
+  const camposAvancados = (
+    <>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Marca</Label>
+        <Select value={filterBrand} onValueChange={setFilterBrand}>
+          <SelectTrigger className="h-9"><SelectValue placeholder="Todas marcas" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas marcas</SelectItem>
+            {brands.map((b) => (<SelectItem key={b} value={b}>{b}</SelectItem>))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-xs">Tipo de ativo</Label>
+        <Select value={filterAssetType} onValueChange={setFilterAssetType}>
+          <SelectTrigger className="h-9"><SelectValue placeholder="Todos tipos" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos tipos</SelectItem>
+            {assetTypes.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-xs">Aprovação</Label>
+        <Select value={filterApproval} onValueChange={setFilterApproval}>
+          <SelectTrigger className="h-9"><SelectValue placeholder="Todas" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas</SelectItem>
+            <SelectItem value="pendente">Pendente</SelectItem>
+            <SelectItem value="aprovada">Aprovada</SelectItem>
+            <SelectItem value="reprovada">Reprovada</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-xs">Status</Label>
+        <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as FiltroDeStatus)}>
+          <SelectTrigger className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+            {STATUSES.map((st) => (<SelectItem key={st.id} value={st.id}>{st.label}</SelectItem>))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-xs">Data prevista</Label>
+        <div className="grid grid-cols-2 gap-2">
+          <DateInput value={dueFrom} onValueChange={setDueFrom} className="h-9" aria-label="Data prevista a partir de" />
+          <DateInput value={dueTo} onValueChange={setDueTo} className="h-9" aria-label="Data prevista até" />
+        </div>
+      </div>
+    </>
+  );
+
   const activeItem = activeId ? deliveries.find((d) => d.id === activeId) : null;
 
   return (
@@ -686,37 +793,40 @@ export default function Deliveries() {
         actions={
           <>
             <div className="flex gap-2">
-              <Dialog>
-                <DialogTrigger asChild>
+              <ResponsiveDialog>
+                <ResponsiveDialogTrigger asChild>
                   <Button variant="outline"><Sparkles className="h-4 w-4 mr-2" />Sugestões IA</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>Próximos passos sugeridos por IA</DialogTitle>
-                    <DialogDescription>
+                </ResponsiveDialogTrigger>
+                <ResponsiveDialogContent className="max-w-2xl">
+                  <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>Próximos passos sugeridos por IA</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>
                       Para entregas atrasadas e próximas do prazo: como destravar (cobrar arte, agendar produção, alinhar com patrocinador).
-                    </DialogDescription>
-                  </DialogHeader>
-                  <NextStepsAI context="delivery" />
-                </DialogContent>
-              </Dialog>
-              <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
-                <DialogTrigger asChild>
+                    </ResponsiveDialogDescription>
+                  </ResponsiveDialogHeader>
+                  <ResponsiveDialogBody className="pb-6">
+                    <NextStepsAI context="delivery" />
+                  </ResponsiveDialogBody>
+                </ResponsiveDialogContent>
+              </ResponsiveDialog>
+              {!podeEditar && <div className="max-w-md"><SomenteLeitura module={MODULOS_DA_OPERACAO} /></div>}
+              {podeEditar && <ResponsiveDialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
+                <ResponsiveDialogTrigger asChild>
                   <Button onClick={() => resetForm()}><Plus className="h-4 w-4 mr-2" />Nova entrega</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{editId ? "Editar entrega" : "Nova entrega"}</DialogTitle>
-                  <DialogDescription>
+                </ResponsiveDialogTrigger>
+                <ResponsiveDialogContent className="max-w-lg">
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>{editId ? "Editar entrega" : "Nova entrega"}</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>
                     {editId ? "Atualize os dados desta entrega." : "Cadastre um ativo a ser executado para o patrocinador."}
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-2">
+                  </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogBody className="grid gap-4 py-2">
                   <div className="grid gap-2">
                     <Label htmlFor="title">Título *</Label>
                     <Input id="title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Ex.: Placa de campo - rodada 1" />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="brand">Marca *</Label>
                       <Input id="brand" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} placeholder="Nike" />
@@ -731,7 +841,7 @@ export default function Deliveries() {
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="qty">Quantidade</Label>
                       <NumberInput id="qty" min="1" value={form.quantity} onValueChange={(v) => setForm({ ...form, quantity: v })} />
@@ -750,7 +860,7 @@ export default function Deliveries() {
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="prop">Projeto</Label>
                       <Select value={form.property_id} onValueChange={(v) => setForm({ ...form, property_id: v })}>
@@ -782,169 +892,210 @@ export default function Deliveries() {
                     <Label htmlFor="desc">Descrição</Label>
                     <Textarea id="desc" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
                   </div>
-                </div>
-                <DialogFooter>
+                </ResponsiveDialogBody>
+                <ResponsiveDialogFooter>
                   <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
                   <Button onClick={handleSave}>{editId ? "Salvar" : "Criar"}</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </ResponsiveDialogFooter>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>}
             </div>
           </>
         }
       />
 
-      <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFiltersCollapsed((c) => !c)}
-              aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
-              title={filtersCollapsed ? "Expandir" : "Recolher"}
-            >
-              {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
-              Filtros
-            </Button>
+      {isMobile ? (
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              placeholder="Buscar entregas..."
+              aria-label="Buscar entregas"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <FiltrosMobile
+            chips={[
+              { id: "atrasadas", rotulo: "Atrasadas", ativo: showOverdueOnly, contagem: overdueCount, onToggle: () => setShowOverdueOnly((v) => !v) },
+              { id: "em_producao", rotulo: "Em produção", ativo: filterStatus === "em_producao", onToggle: () => setFilterStatus((v) => (v === "em_producao" ? "all" : "em_producao")) },
+              { id: "a_aprovar", rotulo: "A aprovar", ativo: filterStatus === "entregue", onToggle: () => setFilterStatus((v) => (v === "entregue" ? "all" : "entregue")) },
+            ]}
+            ativosAvancados={filtrosNaGaveta}
+            onLimparAvancados={limparFiltrosDaGaveta}
+            avancados={
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Projeto</Label>
+                  <Select value={filterProperty} onValueChange={setFilterProperty}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os projetos</SelectItem>
+                      <SelectItem value="none">Sem projeto</SelectItem>
+                      {properties.map((pr) => (<SelectItem key={pr.id} value={pr.id}>{pr.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {temVendas && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Oportunidade</Label>
+                    <Select value={filterOpportunity} onValueChange={setFilterOpportunity}>
+                      <SelectTrigger className="h-9"><SelectValue placeholder="Oportunidade" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Todas oportunidades</SelectItem>
+                        <SelectItem value="none">Sem oportunidade</SelectItem>
+                        {opportunities.map((o) => (<SelectItem key={o.id} value={o.id}>{o.brand}</SelectItem>))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {camposAvancados}
+                <Button
+                  variant={showNoDateOnly ? "default" : "outline"}
+                  onClick={() => setShowNoDateOnly((v) => !v)}
+                  aria-pressed={showNoDateOnly}
+                  className="w-full"
+                >
+                  <Clock className="h-4 w-4 mr-1.5" />
+                  Sem data prevista
+                </Button>
+              </>
+            }
+          />
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {filtered.length} de {deliveries.length} entregas
             </span>
-          </div>
-          <div className="flex gap-2 items-center">
-            <DeliveriesViewToggle value={viewMode} onChange={setViewMode} />
-            <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={filtered.length === 0}>
-              <FileDown className="h-4 w-4 mr-1.5" /> Relatório Analítico
-            </Button>
-            <Button size="sm" className="h-9" onClick={handleFieldReport} disabled={filtered.length === 0 || fieldReportLoading}>
-              <Camera className="h-4 w-4 mr-1.5" /> {fieldReportLoading ? "Gerando..." : "Relatório de Entregas"}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" disabled={filtered.length === 0}>
+                  <FileBarChart className="h-4 w-4 mr-1.5" /> Relatórios
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={handleExportPDF}>
+                  <FileDown className="h-4 w-4 mr-2" /> Relatório Analítico
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleFieldReport} disabled={fieldReportLoading}>
+                  <Camera className="h-4 w-4 mr-2" /> {fieldReportLoading ? "Gerando..." : "Relatório de Entregas"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-
-
-        {!filtersCollapsed && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por título, marca, tipo, projeto ou notas..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-9"
-              />
+      ) : (
+        <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFiltersCollapsed((c) => !c)}
+                aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
+                title={filtersCollapsed ? "Expandir" : "Recolher"}
+              >
+                {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
+                Filtros
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {filtered.length} de {deliveries.length} entregas
+              </span>
             </div>
-            <Select value={filterProperty} onValueChange={setFilterProperty}>
-              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os projetos</SelectItem>
-                <SelectItem value="none">Sem projeto</SelectItem>
-                {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
-              </SelectContent>
-            </Select>
-            {temVendas && (
-              <Select value={filterOpportunity} onValueChange={setFilterOpportunity}>
-                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Oportunidade" /></SelectTrigger>
+            <div className="flex gap-2 items-center">
+              <DeliveriesViewToggle value={viewMode} onChange={setViewMode} />
+              <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={filtered.length === 0}>
+                <FileDown className="h-4 w-4 mr-1.5" /> Relatório Analítico
+              </Button>
+              <Button size="sm" className="h-9" onClick={handleFieldReport} disabled={filtered.length === 0 || fieldReportLoading}>
+                <Camera className="h-4 w-4 mr-1.5" /> {fieldReportLoading ? "Gerando..." : "Relatório de Entregas"}
+              </Button>
+            </div>
+          </div>
+  
+  
+          {!filtersCollapsed && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por título, marca, tipo, projeto ou notas..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9"
+                />
+              </div>
+              <Select value={filterProperty} onValueChange={setFilterProperty}>
+                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todas oportunidades</SelectItem>
-                  <SelectItem value="none">Sem oportunidade</SelectItem>
-                  {opportunities.map((o) => (<SelectItem key={o.id} value={o.id}>{o.brand}</SelectItem>))}
+                  <SelectItem value="all">Todos os projetos</SelectItem>
+                  <SelectItem value="none">Sem projeto</SelectItem>
+                  {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
                 </SelectContent>
               </Select>
-            )}
-            <Button
-              variant={showOverdueOnly ? "default" : "outline"}
-              size="sm"
-              onClick={() => setShowOverdueOnly((s) => !s)}
-              className="h-9"
-            >
-              <AlertTriangle className="h-4 w-4 mr-1.5" />
-              Atrasadas {overdueCount > 0 && `(${overdueCount})`}
-            </Button>
-            <Button
-              variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
-              size="sm"
-              onClick={() => setAdvancedOpen((open) => !open)}
-              className="h-9"
-            >
-              <Filter className="h-4 w-4 mr-1.5" />
-              Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
-            </Button>
-          </div>
-        )}
-
-        {!filtersCollapsed && advancedOpen && (
-          <div className="border-t border-border pt-3 space-y-3">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Marca</Label>
-                <Select value={filterBrand} onValueChange={setFilterBrand}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todas marcas" /></SelectTrigger>
+              {temVendas && (
+                <Select value={filterOpportunity} onValueChange={setFilterOpportunity}>
+                  <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Oportunidade" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Todas marcas</SelectItem>
-                    {brands.map((b) => (<SelectItem key={b} value={b}>{b}</SelectItem>))}
+                    <SelectItem value="all">Todas oportunidades</SelectItem>
+                    <SelectItem value="none">Sem oportunidade</SelectItem>
+                    {opportunities.map((o) => (<SelectItem key={o.id} value={o.id}>{o.brand}</SelectItem>))}
                   </SelectContent>
                 </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Tipo de ativo</Label>
-                <Select value={filterAssetType} onValueChange={setFilterAssetType}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos tipos" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todos tipos</SelectItem>
-                    {assetTypes.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Aprovação</Label>
-                <Select value={filterApproval} onValueChange={setFilterApproval}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todas" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas</SelectItem>
-                    <SelectItem value="pendente">Pendente</SelectItem>
-                    <SelectItem value="aprovada">Aprovada</SelectItem>
-                    <SelectItem value="reprovada">Reprovada</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Data prevista</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <DateInput value={dueFrom} onValueChange={setDueFrom} className="h-9" />
-                  <DateInput value={dueTo} onValueChange={setDueTo} className="h-9" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
+              )}
               <Button
-                variant={showNoDateOnly ? "default" : "outline"}
+                variant={showOverdueOnly ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowNoDateOnly((v) => !v)}
+                onClick={() => setShowOverdueOnly((s) => !s)}
                 className="h-9"
               >
-                <Clock className="h-4 w-4 mr-1.5" />
-                Sem data prevista
+                <AlertTriangle className="h-4 w-4 mr-1.5" />
+                Atrasadas {overdueCount > 0 && `(${overdueCount})`}
               </Button>
-              {activeAdvancedFilters > 0 && (
-                <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
-                  <X className="h-4 w-4 mr-1.5" />
-                  Limpar avançados
-                </Button>
-              )}
+              <Button
+                variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
+                size="sm"
+                onClick={() => setAdvancedOpen((open) => !open)}
+                className="h-9"
+              >
+                <Filter className="h-4 w-4 mr-1.5" />
+                Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
+              </Button>
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+  
+          {!filtersCollapsed && advancedOpen && (
+            <div className="border-t border-border pt-3 space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {camposAvancados}
+              </div>
+  
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant={showNoDateOnly ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowNoDateOnly((v) => !v)}
+                  className="h-9"
+                >
+                  <Clock className="h-4 w-4 mr-1.5" />
+                  Sem data prevista
+                </Button>
+                {activeAdvancedFilters > 0 && (
+                  <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
+                    <X className="h-4 w-4 mr-1.5" />
+                    Limpar avançados
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
 
       {loading ? (
         <LoadingSkeleton />
-      ) : filtered.length === 0 && viewMode !== "kanban" ? (
+      ) : filtered.length === 0 && (isMobile || viewMode !== "kanban") ? (
         // No kanban as colunas vazias continuam visíveis: é para onde a entrega é arrastada.
         <EmptyState
           icon={Truck}
@@ -955,20 +1106,20 @@ export default function Deliveries() {
               : "Ajuste a busca ou os filtros."
           }
         />
-      ) : viewMode === "list" ? (
+      ) : isMobile || viewMode === "list" ? (
         <DeliveriesTableView
           items={filtered}
           propertiesById={propertiesById}
           opportunitiesById={opportunitiesById}
           onOpen={(d) => setDetail(d)}
-          onEdit={openEdit}
+          onEdit={podeEditar ? openEdit : undefined}
         />
       ) : viewMode === "compact" ? (
         <DeliveriesCompactView
           items={filtered}
           propertiesById={propertiesById}
           onOpen={(d) => setDetail(d)}
-          onEdit={openEdit}
+          onEdit={podeEditar ? openEdit : undefined}
         />
       ) : (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -979,7 +1130,8 @@ export default function Deliveries() {
                 status={status}
                 items={grouped[status.id]}
                 onOpen={(d) => setDetail(d)}
-                onEdit={openEdit}
+                onEdit={podeEditar ? openEdit : undefined}
+                editavel={podeEditar}
                 propertiesById={propertiesById}
               />
             ))}
@@ -997,9 +1149,9 @@ export default function Deliveries() {
         propertiesById={propertiesById}
         opportunitiesById={opportunitiesById}
         onClose={() => setDetail(null)}
-        onDelete={(id) => setDeleteId(id)}
-        onApproval={updateApproval}
-        onEdit={openEdit}
+        onDelete={isAdmin ? (id) => setDeleteId(id) : undefined}
+        onApproval={podeEditar ? updateApproval : undefined}
+        onEdit={podeEditar ? openEdit : undefined}
       />
 
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
@@ -1067,59 +1219,76 @@ function DeliveriesTableView({
   propertiesById: Record<string, string>;
   opportunitiesById: Record<string, string>;
   onOpen: (d: Delivery) => void;
-  onEdit: (d: Delivery) => void;
+  onEdit?: (d: Delivery) => void;
 }) {
   const { can } = useOrganization();
   const temVendas = can("vendas");
+  const nomeDoProjeto = (d: Delivery) => (d.property_id ? propertiesById[d.property_id] ?? "—" : "—");
+  // Tabela no desktop, cartões no celular (MOB-04/MOB-12). No cartão: título,
+  // status, marca e tipo, projeto e data prevista; o resto fica no detalhe.
+  const colunas: ColunaDaLista<Delivery>[] = [
+    {
+      id: "entrega",
+      cabecalho: "Entrega",
+      papel: "titulo",
+      className: "font-medium",
+      celula: (d) => (
+        <>
+          {d.title}
+          {d.quantity > 1 && <span className="text-muted-foreground text-xs"> ×{formatarNumero(d.quantity)}</span>}
+        </>
+      ),
+    },
+    {
+      id: "marca",
+      cabecalho: "Marca",
+      className: "text-sm",
+      celula: (d) => d.brand,
+      celulaNoCartao: (d) => (d.asset_type ? `${d.brand} · ${d.asset_type}` : d.brand),
+    },
+    { id: "tipo", cabecalho: "Tipo", papel: "oculta", className: "text-sm text-muted-foreground", celula: (d) => d.asset_type ?? "—" },
+    {
+      id: "projeto",
+      cabecalho: "Projeto",
+      rotulo: "Projeto",
+      className: "text-sm text-muted-foreground",
+      celula: nomeDoProjeto,
+      celulaNoCartao: (d) => (d.property_id ? propertiesById[d.property_id] ?? null : null),
+    },
+    ...(temVendas
+      ? [
+          {
+            id: "oportunidade",
+            cabecalho: "Oportunidade",
+            papel: "oculta" as const,
+            className: "text-sm text-muted-foreground",
+            celula: (d: Delivery) => (d.opportunity_id ? opportunitiesById[d.opportunity_id] ?? "—" : "—"),
+          },
+        ]
+      : []),
+    { id: "status", cabecalho: "Status", papel: "status", celula: (d) => <StatusBadge status={d.status} /> },
+    { id: "aprovacao", cabecalho: "Aprovação", papel: "oculta", className: "text-sm capitalize text-muted-foreground", celula: (d) => d.approval },
+    {
+      id: "prevista",
+      cabecalho: "Prevista",
+      rotulo: "Prevista",
+      className: "text-sm",
+      celula: (d) => (
+        <span className={`${isOverdue(d) ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+          {formatDate(d.due_date) ?? "—"}
+        </span>
+      ),
+    },
+  ];
   return (
-    <Card className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Entrega</TableHead>
-            <TableHead>Marca</TableHead>
-            <TableHead>Tipo</TableHead>
-            <TableHead>Projeto</TableHead>
-            {temVendas && <TableHead>Oportunidade</TableHead>}
-            <TableHead>Status</TableHead>
-            <TableHead>Aprovação</TableHead>
-            <TableHead>Prevista</TableHead>
-            <TableHead className="text-right">Ações</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((d) => (
-            <TableRow key={d.id} className={`cursor-pointer ${FOCO_CLICAVEL}`} {...clicavel(() => onOpen(d), { linha: true })}>
-              <TableCell className="font-medium">
-                {d.title}
-                {d.quantity > 1 && <span className="text-muted-foreground text-xs"> ×{formatarNumero(d.quantity)}</span>}
-              </TableCell>
-              <TableCell className="text-sm">{d.brand}</TableCell>
-              <TableCell className="text-sm text-muted-foreground">{d.asset_type ?? "—"}</TableCell>
-              <TableCell className="text-sm text-muted-foreground">{d.property_id ? propertiesById[d.property_id] ?? "—" : "—"}</TableCell>
-              {temVendas && (
-                <TableCell className="text-sm text-muted-foreground">{d.opportunity_id ? opportunitiesById[d.opportunity_id] ?? "—" : "—"}</TableCell>
-              )}
-              <TableCell><StatusBadge status={d.status} /></TableCell>
-              <TableCell className="text-sm capitalize text-muted-foreground">{d.approval}</TableCell>
-              <TableCell className={`text-sm ${isOverdue(d) ? "text-destructive font-medium" : "text-muted-foreground"}`}>
-                {formatDate(d.due_date) ?? "—"}
-              </TableCell>
-              <TableCell className="text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => { e.stopPropagation(); onEdit(d); }}
-                  aria-label="Editar entrega"
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Card>
+    <ListaResponsiva
+      itens={items}
+      colunas={colunas}
+      chave={(d) => d.id}
+      onAbrir={onOpen}
+      nomeDoItem="entrega"
+      acoes={onEdit ? [{ rotulo: "Editar", icone: Pencil, onSelect: onEdit }] : []}
+    />
   );
 }
 
@@ -1132,7 +1301,7 @@ function DeliveriesCompactView({
   items: Delivery[];
   propertiesById: Record<string, string>;
   onOpen: (d: Delivery) => void;
-  onEdit: (d: Delivery) => void;
+  onEdit?: (d: Delivery) => void;
 }) {
   return (
     <Card className="divide-y divide-border">
@@ -1151,9 +1320,11 @@ function DeliveriesCompactView({
           <span className={`text-xs ${isOverdue(d) ? "text-destructive font-medium" : "text-muted-foreground"}`}>
             {formatDate(d.due_date) ?? "—"}
           </span>
-          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); onEdit(d); }} aria-label="Editar entrega">
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
+          {onEdit && (
+            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={(e) => { e.stopPropagation(); onEdit(d); }} aria-label="Editar entrega">
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       ))}
     </Card>
@@ -1165,15 +1336,18 @@ function KanbanColumn({
   items,
   onOpen,
   onEdit,
+  editavel,
   propertiesById,
 }: {
   status: { id: Status; label: string; color: string };
   items: Delivery[];
   onOpen: (d: Delivery) => void;
-  onEdit: (d: Delivery) => void;
+  onEdit?: (d: Delivery) => void;
+  /** Sem escrita, os cards não arrastam (BP-29). */
+  editavel: boolean;
   propertiesById: Record<string, string>;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: status.id });
+  const { setNodeRef, isOver } = useDroppable({ id: status.id, disabled: !editavel });
   return (
     <div
       ref={setNodeRef}
@@ -1196,11 +1370,12 @@ function KanbanColumn({
             propertyName={d.property_id ? propertiesById[d.property_id] ?? null : null}
             onOpen={onOpen}
             onEdit={onEdit}
+            editavel={editavel}
           />
         ))}
         {items.length === 0 && (
           <div className="text-xs text-muted-foreground text-center py-6 border border-dashed rounded-md">
-            Solte aqui
+            {editavel ? "Solte aqui" : "Nenhuma entrega"}
           </div>
         )}
       </div>
@@ -1213,16 +1388,18 @@ function DraggableCard({
   propertyName,
   onOpen,
   onEdit,
+  editavel,
 }: {
   item: Delivery;
   propertyName: string | null;
   onOpen: (d: Delivery) => void;
-  onEdit: (d: Delivery) => void;
+  onEdit?: (d: Delivery) => void;
+  editavel: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id, disabled: !editavel });
   return (
     <div ref={setNodeRef} {...attributes} className={isDragging ? "opacity-40" : ""}>
-      <DeliveryCard item={item} propertyName={propertyName} dragHandleProps={listeners} onOpen={onOpen} onEdit={onEdit} />
+      <DeliveryCard item={item} propertyName={propertyName} dragHandleProps={editavel ? listeners : undefined} onOpen={onOpen} onEdit={onEdit} />
     </div>
   );
 }
@@ -1260,13 +1437,15 @@ function DeliveryCard({
   return (
     <Card className={`p-3 group hover:shadow-md transition-shadow ${dragging ? "shadow-lg rotate-2" : ""}`}>
       <div className="flex items-start gap-2">
-        <button
-          {...dragHandleProps}
-          className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing pt-0.5"
-          aria-label="Arrastar"
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        {(dragHandleProps || dragging) && (
+          <button
+            {...dragHandleProps}
+            className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing pt-0.5"
+            aria-label="Arrastar"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        )}
         <div
           className={`flex-1 min-w-0 cursor-pointer ${FOCO_CLICAVEL}`}
           {...clicavel(() => onOpen?.(item))}
@@ -1320,9 +1499,9 @@ function DetailSheet({
   propertiesById: Record<string, string>;
   opportunitiesById: Record<string, string>;
   onClose: () => void;
-  onDelete: (id: string) => void;
-  onApproval: (id: string, approval: Approval, comment?: string) => void;
-  onEdit: (d: Delivery) => void;
+  onDelete?: (id: string) => void;
+  onApproval?: (id: string, approval: Approval, comment?: string) => void;
+  onEdit?: (d: Delivery) => void;
 }) {
   const [comment, setComment] = useState("");
   type FieldAtt = {
@@ -1372,18 +1551,18 @@ function DetailSheet({
   const oppBrand = delivery.opportunity_id ? opportunitiesById[delivery.opportunity_id] : null;
 
   return (
-    <Dialog open={!!delivery} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{delivery.title}</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={!!delivery} onOpenChange={(o) => !o && onClose()}>
+      <ResponsiveDialogContent className="max-w-lg">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>{delivery.title}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             {delivery.brand}
             {delivery.asset_type && ` · ${delivery.asset_type}`}
             {delivery.quantity > 1 && ` · ${formatarNumero(delivery.quantity)} un.`}
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
-        <div className="space-y-4 py-2">
+        <ResponsiveDialogBody className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-xs text-muted-foreground">Data prevista</p>
@@ -1484,7 +1663,7 @@ function DetailSheet({
 
 
 
-          <div className="border-t pt-4">
+          {onApproval ? <div className="border-t pt-4">
             <p className="text-sm font-semibold mb-2">Aprovação do patrocinador</p>
             <Textarea
               placeholder="Comentário do patrocinador..."
@@ -1511,19 +1690,23 @@ function DetailSheet({
                 <XCircle className="h-4 w-4 mr-1" />Reprovar
               </Button>
             </div>
-          </div>
-        </div>
+          </div> : (
+            <div className="border-t pt-4"><SomenteLeitura module={MODULOS_DA_OPERACAO} /></div>
+          )}
+        </ResponsiveDialogBody>
 
-        <DialogFooter className="flex-row justify-between sm:justify-between">
-          <Button variant="ghost" size="sm" onClick={() => onDelete(delivery.id)} className="text-destructive">
-            <Trash2 className="h-4 w-4 mr-1" />Excluir
-          </Button>
+        <ResponsiveDialogFooter className="flex-row justify-between sm:justify-between [&>*]:flex-none">
+          {onDelete ? (
+            <Button variant="ghost" size="sm" onClick={() => onDelete(delivery.id)} className="text-destructive">
+              <Trash2 className="h-4 w-4 mr-1" />Excluir
+            </Button>
+          ) : <span />}
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
-            <Button onClick={() => onEdit(delivery)}><Pencil className="h-4 w-4 mr-1" />Editar</Button>
+            {onEdit && <Button onClick={() => onEdit(delivery)}><Pencil className="h-4 w-4 mr-1" />Editar</Button>}
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

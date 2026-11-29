@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { Briefcase, FileText, FolderKanban, LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 const navItems = [
   { to: "/portal", end: true, label: "Entregas", icon: FolderKanban },
@@ -20,6 +22,8 @@ export default function PortalLayout() {
   const { user, loading } = useAuth();
   const { accesses, loading: accessLoading, hasAccess } = useSponsorAccess();
   const navigate = useNavigate();
+  // No celular (MOB-17) as três abas viram barra inferior, perto do polegar.
+  const isMobile = useIsMobile();
 
   if (loading || accessLoading) {
     return (
@@ -88,6 +92,7 @@ export default function PortalLayout() {
             </Button>
           </div>
         </div>
+        {!isMobile && (
         <nav className="container mx-auto px-4 flex gap-1 overflow-x-auto">
           {navItems.map((item) => (
             <NavLink
@@ -107,12 +112,39 @@ export default function PortalLayout() {
             </NavLink>
           ))}
         </nav>
+        )}
       </header>
-      <main className="flex-1 container mx-auto px-4 py-6">
+      <main className={cn("flex-1 container mx-auto px-4 py-6", isMobile && "pb-[calc(6rem+env(safe-area-inset-bottom))]")}>
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>
       </main>
+      {isMobile && (
+        <nav
+          aria-label="Navegação do portal"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+        >
+          <ul className="grid h-16 grid-cols-3">
+            {navItems.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      isActive ? "font-semibold text-primary" : "font-medium text-muted-foreground",
+                    )
+                  }
+                >
+                  <item.icon className="h-5 w-5" aria-hidden />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
   );
 }

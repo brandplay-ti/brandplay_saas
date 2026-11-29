@@ -19,8 +19,17 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { MissingInfoDialog, focusMissingField, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import { Switch } from "@/components/ui/switch";
 import { FileText, Plus, Search, Trash2, Send, FileDown, CheckCircle2, XCircle, RefreshCw, Briefcase, FileSignature, List, LayoutGrid, Rows3, Pencil, Lock, SlidersHorizontal } from "lucide-react";
@@ -35,6 +44,8 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { ativarComTeclado } from "@/lib/clicavel";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { MODULOS_DO_CONTRATO, mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 
 
 type Status = "rascunho" | "enviada" | "aceita" | "recusada" | "expirada";
@@ -92,7 +103,11 @@ type ProposalSort = (typeof PROPOSAL_SORTS)[number];
 export default function Proposals() {
   const confirm = useConfirm();
   const { user } = useAuth();
-  const { orgId } = useOrganization();
+  const { orgId, canWrite } = useOrganization();
+  // Quem só lê o funil vê as propostas, mas não cria nem altera (BP-2). A RLS é a fronteira.
+  const podeEditar = canWrite("vendas");
+  // Converter em contrato também grava o contrato: escrita em CRM ou Financeiro (BP-29).
+  const podeCriarContrato = podeEditar && MODULOS_DO_CONTRATO.some((m) => canWrite(m));
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -272,14 +287,14 @@ export default function Proposals() {
   };
 
   const create = async () => {
-    if (!user || !orgId || !form.title) return;
+    if (!podeEditar || !user || !orgId || !form.title) return;
     const { data, error } = await supabase.from("proposals").insert({
       owner_id: user.id, organization_id: orgId, title: form.title,
       brand: form.brand || null, sponsor_id: form.sponsor_id || null,
       property_id: form.property_id || null, valid_until: form.valid_until || null,
       message: form.message || null,
     }).select().single();
-    if (error) return toast.error("Erro", { description: error.message });
+    if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "vendas") });
     const sponsor = sponsors.find((s) => s.id === form.sponsor_id);
     const property = properties.find((p) => p.id === form.property_id);
     const brand = form.brand || sponsor?.name || "Marca";
@@ -332,6 +347,23 @@ export default function Proposals() {
     next.delete("proposal");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, orgId, loadedOrgId, loading, proposals]);
+
+  // Ativações da aba Versões IA viraram itens: recarrega a lista e grava o total
+  // (fora do valor geral), porque esses itens já entram com valor (BP-9).
+  const recarregarItensDasAtivacoes = async () => {
+    if (!selected) return;
+    const { data } = await supabase.from("proposal_items").select("*").eq("proposal_id", selected.id).order("position");
+    const lista = (data ?? []) as Item[];
+    setItems(lista);
+    if (selected.use_flat_value) return;
+    const novoTotal = lista.reduce((s, i) => s + i.quantity * Number(i.unit_value), 0);
+    const id = selected.id;
+    const { error } = await supabase.from("proposals").update({ total_value: novoTotal }).eq("id", id);
+    if (error) return;
+    // Atualização funcional: o assistente recarrega a proposta ao mesmo tempo.
+    setSelected((prev) => (prev && prev.id === id ? { ...prev, total_value: novoTotal } : prev));
+    setProposals((prev) => prev.map((p) => (p.id === id ? { ...p, total_value: novoTotal } : p)));
+  };
 
   // O assistente da aba Versões IA pode preencher a mensagem da proposta aberta.
   const recarregarSelecionada = async () => {
@@ -545,11 +577,11 @@ export default function Proposals() {
       .select()
       .maybeSingle();
     if (error) {
-      toast.error("Não foi possível salvar o status", { description: error.message });
+      toast.error("Não foi possível salvar o status", { description: mensagemDeErroDeGravacao(error, "vendas") });
       return;
     }
     if (!data) {
-      toast.error("Sem permissão para alterar esta proposta", { description: "Você precisa de acesso de escrita ao CRM desta organização." });
+      toast.error("Sem permissão para alterar esta proposta", { description: mensagemSemEdicao("vendas") });
       return;
     }
     setSelected({ ...selected, ...(data as any) });
@@ -628,7 +660,7 @@ export default function Proposals() {
       setFunnelTarget(null);
       load();
     } catch (e: any) {
-      toast.error("Erro", { description: e.message });
+      toast.error("Erro", { description: mensagemDeErroDeGravacao(e, "vendas") });
     } finally {
       setSendingFunnel(false);
     }
@@ -647,7 +679,7 @@ export default function Proposals() {
       value: total,
       stage: "proposta_enviada",
     }).select().single();
-    if (error) return toast.error("Erro", { description: error.message });
+    if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "vendas") });
     await supabase.from("proposals").update({ converted_opportunity_id: data!.id }).eq("id", selected.id);
     toast.success("Oportunidade criada", { description: "Disponível em /dashboard/pipeline" });
     setSelected({ ...selected, converted_opportunity_id: data!.id });
@@ -658,7 +690,7 @@ export default function Proposals() {
     if (!selected) return;
     const id = selected.id;
     const { error } = await supabase.from("proposals").update({ [field]: value } as any).eq("id", id);
-    if (error) return toast.error("Erro", { description: error.message });
+    if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "vendas") });
     // Atualização funcional: dois campos gravados em sequência (sair da
     // mensagem e trocar o patrocinador) não desfazem um ao outro.
     setSelected((atual) => (atual && atual.id === id ? { ...atual, [field]: value } : atual));
@@ -728,7 +760,7 @@ export default function Proposals() {
       flat_value: useFlat ? total : 0,
       status: "rascunho",
     }).select().single();
-    if (error) return toast.error("Erro", { description: error.message });
+    if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, MODULOS_DO_CONTRATO) });
     if (items.length > 0) {
       const { error: copyError } = await supabase.rpc("copy_proposal_items_to_contract", {
         _contract_id: c!.id,
@@ -749,9 +781,12 @@ export default function Proposals() {
     load();
   };
 
+  // O editor do item grava ao salvar: quem só lê não o abre.
+  const abrirItem = (it: Item) => { if (podeEditar) setEditingItem({ ...it }); };
+
   const deleteProposal = async (p?: Proposal) => {
     const target = p ?? selected;
-    if (!target) return;
+    if (!target || !podeEditar) return;
     const confirmado = await confirm({
       title: "Excluir esta proposta?",
       description: "Esta ação não pode ser desfeita.",
@@ -771,7 +806,7 @@ export default function Proposals() {
         description="Builder a partir de ativos, com PDF e conversão para pipeline/contrato."
         icon={FileText}
         actions={
-          <>
+          podeEditar ? (
             <div className="flex gap-2">
               <GenerateProposalAIDialog
                 sponsors={sponsors}
@@ -790,7 +825,7 @@ export default function Proposals() {
                     message: g.message,
                     total_value: total,
                   }).select().single();
-                  if (error) return toast.error("Erro", { description: error.message });
+                  if (error) return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, "vendas") });
                   if (data && g.items.length > 0) {
                     await supabase.from("proposal_items").insert(
                       g.items.map((it, idx) => ({
@@ -810,7 +845,9 @@ export default function Proposals() {
               <ProposalWizardDialog sponsors={sponsors} properties={properties} onSaved={load} />
               <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" /> Nova proposta</Button>
             </div>
-          </>
+          ) : (
+            <div className="max-w-md"><SomenteLeitura module="vendas" /></div>
+          )
         }
       />
 
@@ -940,7 +977,7 @@ export default function Proposals() {
                   ? <>Monte uma proposta a partir dos seus ativos, ou gere uma com a <strong>Proposta Inteligente</strong>.</>
                   : "Ajuste a busca ou os filtros."
               }
-              action={proposals.length === 0 && (
+              action={proposals.length === 0 && podeEditar && (
                 <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" />Nova proposta</Button>
               )}
             />
@@ -965,6 +1002,7 @@ export default function Proposals() {
                           {p.valid_until && <div className="text-[10px] text-muted-foreground">até {isoParaData(p.valid_until)}</div>}
                         </div>
                         <StatusBadge tone={statusUI[p.status].tone}>{statusUI[p.status].label}</StatusBadge>
+                        {podeEditar && (<>
                         <span
                           role="button"
                           tabIndex={0}
@@ -985,6 +1023,7 @@ export default function Proposals() {
                         >
                           <Trash2 className="h-3.5 w-3.5" /> Excluir
                         </span>
+                        </>)}
                       </div>
                     </div>
                   </button>
@@ -996,16 +1035,17 @@ export default function Proposals() {
       </Card>
 
       {/* Enviar para funil */}
-      <Dialog open={!!funnelTarget} onOpenChange={(o) => { if (!o && !funnelMandatory) { setFunnelTarget(null); } }}>
-        <DialogContent onInteractOutside={(e) => { if (funnelMandatory) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (funnelMandatory) e.preventDefault(); }}>
-          <DialogHeader>
-            <DialogTitle>{funnelMandatory ? "Escolha um novo funil" : "Enviar para funil"}</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={!!funnelTarget} onOpenChange={(o) => { if (!o && !funnelMandatory) { setFunnelTarget(null); } }}>
+        <ResponsiveDialogContent onInteractOutside={(e) => { if (funnelMandatory) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (funnelMandatory) e.preventDefault(); }}>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>{funnelMandatory ? "Escolha um novo funil" : "Enviar para funil"}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               {funnelMandatory
                 ? "A proposta foi recusada. Selecione obrigatoriamente o funil para onde esta oportunidade deve seguir."
                 : "Escolha o funil onde esta proposta deve aparecer no pipeline."}
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           {funnels.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum funil cadastrado. Crie um funil no Pipeline.</p>
           ) : (
@@ -1024,19 +1064,21 @@ export default function Proposals() {
               )}
             </div>
           )}
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             {!funnelMandatory && <Button variant="outline" onClick={() => setFunnelTarget(null)}>Cancelar</Button>}
             <Button onClick={sendToFunnel} disabled={!funnelChoice || sendingFunnel}>
               {sendingFunnel ? "Enviando…" : funnelMandatory ? "Confirmar funil" : "Enviar"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Nova proposta */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Nova proposta</DialogTitle><DialogDescription>Use um template para gerar um rascunho pronto para envio.</DialogDescription></DialogHeader>
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova proposta</ResponsiveDialogTitle><ResponsiveDialogDescription>Use um template para gerar um rascunho pronto para envio.</ResponsiveDialogDescription></ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
               <div><Label>Template</Label>
@@ -1048,7 +1090,7 @@ export default function Proposals() {
               <Button variant="outline" onClick={() => fillFromTemplate()}><FileText className="h-4 w-4 mr-2" /> Preencher</Button>
             </div>
             <div><Label>Título *</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Patrocinador</Label>
                 <Select value={form.sponsor_id || "none"} onValueChange={(v) => setForm({ ...form, sponsor_id: v === "none" ? "" : v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1062,15 +1104,16 @@ export default function Proposals() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Marca livre (se sem cadastro)</Label><Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></div>
               <div><Label>Válido até</Label><DateInput value={form.valid_until} onValueChange={(v) => setForm({ ...form, valid_until: v })} /></div>
             </div>
             <div><Label>Mensagem</Label><Textarea rows={6} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></div>
           </div>
-          <DialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.title}>Criar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.title}>Criar</Button></ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Detalhe / builder */}
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
@@ -1087,19 +1130,21 @@ export default function Proposals() {
                   {sponsors.find((s) => s.id === selected.sponsor_id)?.name ?? selected.brand ?? "—"}
                 </SheetDescription>
               </SheetHeader>
+              {!podeEditar && <div className="mt-4"><SomenteLeitura module="vendas" /></div>}
 
               <Tabs value={detailTab} onValueChange={setDetailTab} className="mt-6">
-                <TabsList className="grid grid-cols-5">
+                <AbasRolaveis className="md:grid md:grid-cols-5">
                   <TabsTrigger value="items">Itens</TabsTrigger>
                   <TabsTrigger value="versions">Versões IA</TabsTrigger>
                   <TabsTrigger value="actions">Ações</TabsTrigger>
                   <TabsTrigger value="info">Info</TabsTrigger>
                   <TabsTrigger value="ia">IA</TabsTrigger>
-                </TabsList>
+                </AbasRolaveis>
 
                 <TabsContent value="items" className="space-y-3 pt-4">
+                  <fieldset disabled={!podeEditar} className="space-y-3">
                   <div className="flex gap-2">
-                    <Select onValueChange={(v) => v && addItemFromAsset(v)}>
+                    <Select disabled={!podeEditar} onValueChange={(v) => v && addItemFromAsset(v)}>
                       <SelectTrigger className="flex-1"><SelectValue placeholder="+ Ativo do catálogo" /></SelectTrigger>
                       <SelectContent>
                         {assets.length === 0 ? <SelectItem value="empty" disabled>Nenhum ativo</SelectItem>
@@ -1109,7 +1154,7 @@ export default function Proposals() {
                     <Button variant="outline" onClick={addCustomItem}><Plus className="h-4 w-4 mr-2" /> Item livre</Button>
                   </div>
 
-                  <Select onValueChange={(v) => v && addItemsFromTier(v)}>
+                  <Select disabled={!podeEditar} onValueChange={(v) => v && addItemsFromTier(v)}>
                     <SelectTrigger><SelectValue placeholder="+ Aplicar cota cadastrada" /></SelectTrigger>
                     <SelectContent>
                       {(() => {
@@ -1127,7 +1172,7 @@ export default function Proposals() {
                         <Label className="text-sm">Valor geral (fechado)</Label>
                         <p className="text-xs text-muted-foreground">Desconsidera os valores unitários dos itens.</p>
                       </div>
-                      <Switch checked={useFlat} onCheckedChange={setFlatMode} />
+                      <Switch checked={useFlat} onCheckedChange={setFlatMode} disabled={!podeEditar} aria-label="Valor geral (fechado)" />
                     </div>
                     {useFlat && (
                       <div className="flex items-center gap-2">
@@ -1141,6 +1186,7 @@ export default function Proposals() {
                       </div>
                     )}
                   </div>
+                  </fieldset>
 
                   {items.length === 0 ? (
                     <div className="border border-dashed rounded-md p-8 text-center text-sm text-muted-foreground">
@@ -1236,11 +1282,11 @@ export default function Proposals() {
                               {itemView === "grid" ? (
                                 <div className="grid grid-cols-2 gap-2">
                                   {group.list.map((it) => (
-                                    <div key={it.id} role="button" tabIndex={0} onClick={() => setEditingItem({ ...it })} onKeyDown={ativarComTeclado(() => setEditingItem({ ...it }))}
+                                    <div key={it.id} role="button" tabIndex={0} onClick={() => abrirItem(it)} onKeyDown={ativarComTeclado(() => abrirItem(it))}
                                       className="rounded-md border p-3 cursor-pointer hover:border-primary/60 hover:bg-muted/40 transition-colors">
                                       <div className="flex items-start justify-between gap-2">
                                         <span className="text-sm font-medium line-clamp-2">{it.name}</span>
-                                        <Button aria-label="Remover item da proposta" size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
+                                        <Button aria-label="Remover item da proposta" size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!podeEditar} onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
                                       </div>
                                       <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                                         <span>{formatarNumero(it.quantity)}x{useFlat ? "" : ` ${fmtBRL(Number(it.unit_value))}`}</span>
@@ -1255,13 +1301,13 @@ export default function Proposals() {
                               ) : itemView === "compact" ? (
                                 <div className="rounded-md border divide-y">
                                   {group.list.map((it) => (
-                                    <div key={it.id} role="button" tabIndex={0} onClick={() => setEditingItem({ ...it })} onKeyDown={ativarComTeclado(() => setEditingItem({ ...it }))}
+                                    <div key={it.id} role="button" tabIndex={0} onClick={() => abrirItem(it)} onKeyDown={ativarComTeclado(() => abrirItem(it))}
                                       className="px-3 py-1.5 text-sm cursor-pointer hover:bg-muted/40">
                                       <div className="flex items-center justify-between gap-2">
                                         <span className="truncate">{formatarNumero(it.quantity)}x {it.name}</span>
                                         <div className="flex items-center gap-1 shrink-0">
                                           {!useFlat && <span className="text-xs font-medium">{fmtBRL(it.quantity * Number(it.unit_value))}</span>}
-                                          <Button aria-label="Remover item da proposta" size="icon" variant="ghost" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
+                                          <Button aria-label="Remover item da proposta" size="icon" variant="ghost" className="h-7 w-7" disabled={!podeEditar} onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
                                         </div>
                                       </div>
                                       {it.description && <p className="text-xs text-muted-foreground whitespace-pre-wrap">{it.description}</p>}
@@ -1272,7 +1318,7 @@ export default function Proposals() {
                               ) : (
                                 <div className="space-y-2">
                                   {group.list.map((it) => (
-                                    <div key={it.id} role="button" tabIndex={0} onClick={() => setEditingItem({ ...it })} onKeyDown={ativarComTeclado(() => setEditingItem({ ...it }))}
+                                    <div key={it.id} role="button" tabIndex={0} onClick={() => abrirItem(it)} onKeyDown={ativarComTeclado(() => abrirItem(it))}
                                       className="flex items-center gap-3 rounded-md border p-3 cursor-pointer hover:border-primary/60 hover:bg-muted/40 transition-colors">
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
@@ -1285,7 +1331,7 @@ export default function Proposals() {
                                       </div>
                                       {!useFlat && <span className="text-sm font-semibold">{fmtBRL(it.quantity * Number(it.unit_value))}</span>}
                                       <Pencil className="h-4 w-4 text-muted-foreground" />
-                                      <Button aria-label="Remover item da proposta" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
+                                      <Button aria-label="Remover item da proposta" size="icon" variant="ghost" disabled={!podeEditar} onClick={(e) => { e.stopPropagation(); removeItem(it); }}><Trash2 className="h-4 w-4" /></Button>
                                     </div>
                                   ))}
                                 </div>
@@ -1306,12 +1352,17 @@ export default function Proposals() {
                 </TabsContent>
 
                 <TabsContent value="versions" className="pt-4">
-                  <ProposalVersionsEditor proposta={selected} onPropostaAlterada={recarregarSelecionada} />
+                  <ProposalVersionsEditor
+                    proposta={selected}
+                    itens={items}
+                    onPropostaAlterada={recarregarSelecionada}
+                    onItensAlterados={recarregarItensDasAtivacoes}
+                  />
                 </TabsContent>
 
                 <TabsContent value="actions" className="space-y-3 pt-4">
                   <div className="grid grid-cols-2 gap-2">
-                    <Button onClick={generatePdf} disabled={generating || items.length === 0}>
+                    <Button onClick={generatePdf} disabled={!podeEditar || generating || items.length === 0}>
                       {generating ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <FileDown className="h-4 w-4 mr-2" />}
                       Gerar PDF
                     </Button>
@@ -1320,6 +1371,7 @@ export default function Proposals() {
                     </Button>
                   </div>
 
+                  <fieldset disabled={!podeEditar} className="space-y-3">
                   <div className="border-t pt-3 space-y-2">
                     <Label className="text-xs text-muted-foreground">Alterar status</Label>
                     <div className="flex gap-2 flex-wrap">
@@ -1346,7 +1398,7 @@ export default function Proposals() {
                         <Briefcase className="h-4 w-4 mr-2" />
                         {selected.converted_opportunity_id ? "Oportunidade criada" : "→ Pipeline"}
                       </Button>
-                      <Button variant="outline" onClick={convertToContract} disabled={!!selected.converted_contract_id}>
+                      <Button variant="outline" onClick={convertToContract} disabled={!podeCriarContrato || !!selected.converted_contract_id}>
                         <FileSignature className="h-4 w-4 mr-2" />
                         {selected.converted_contract_id ? "Contrato criado" : "→ Contrato"}
                       </Button>
@@ -1356,20 +1408,22 @@ export default function Proposals() {
                   <div className="border-t pt-3">
                     <Button variant="destructive" size="sm" onClick={() => deleteProposal()}><Trash2 className="h-4 w-4 mr-2" /> Excluir proposta</Button>
                   </div>
+                  </fieldset>
                 </TabsContent>
 
-                <TabsContent value="info" className="space-y-3 pt-4">
+                <TabsContent value="info" className="pt-4">
+                  <fieldset disabled={!podeEditar} className="space-y-3">
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div className="space-y-1 p-1" data-field="sponsor">
                       <Label className="text-xs text-muted-foreground">Patrocinador</Label>
-                      <Select value={selected.sponsor_id ?? "none"} onValueChange={(v) => updateProposalField("sponsor_id", v === "none" ? null : v)}>
+                      <Select disabled={!podeEditar} value={selected.sponsor_id ?? "none"} onValueChange={(v) => updateProposalField("sponsor_id", v === "none" ? null : v)}>
                         <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                         <SelectContent><SelectItem value="none">— nenhum —</SelectItem>{sponsors.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1 p-1" data-field="propriedade">
                       <Label className="text-xs text-muted-foreground">Projeto</Label>
-                      <Select value={selected.property_id ?? "none"} onValueChange={(v) => updateProposalField("property_id", v === "none" ? null : v)}>
+                      <Select disabled={!podeEditar} value={selected.property_id ?? "none"} onValueChange={(v) => updateProposalField("property_id", v === "none" ? null : v)}>
                         <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                         <SelectContent><SelectItem value="none">— nenhuma —</SelectItem>{properties.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                       </Select>
@@ -1385,6 +1439,7 @@ export default function Proposals() {
                     </div>
                   </div>
                   <ProposalMessageField value={selected.message} onSave={(v) => updateProposalField("message", v)} />
+                  </fieldset>
                 </TabsContent>
 
                 <TabsContent value="ia" className="pt-4">
@@ -1399,18 +1454,19 @@ export default function Proposals() {
       <MissingInfoDialog state={missingInfo} onOpenChange={(o) => !o && setMissingInfo(null)} />
 
       {/* Escolha após criar contrato */}
-      <Dialog open={contractChoice.open} onOpenChange={(o) => !o && setContractChoice((v) => ({ ...v, open: false }))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+      <ResponsiveDialog open={contractChoice.open} onOpenChange={(o) => !o && setContractChoice((v) => ({ ...v, open: false }))}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2">
               <FileSignature className="h-5 w-5 text-primary" />
               Contrato criado
-            </DialogTitle>
-            <DialogDescription>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               O contrato foi gerado a partir desta proposta. O que deseja fazer agora?
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button
               variant="outline"
               onClick={() => {
@@ -1430,16 +1486,18 @@ export default function Proposals() {
               Ir para o contrato
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogBody>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Editar item */}
-      <Dialog open={!!editingItem} onOpenChange={(o) => !o && setEditingItem(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar item</DialogTitle>
-            <DialogDescription>Ajuste nome, descrição, observação, quantidade e valor unitário do item da proposta.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={!!editingItem} onOpenChange={(o) => !o && setEditingItem(null)}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Editar item</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Ajuste nome, descrição, observação, quantidade e valor unitário do item da proposta.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           {editingItem && (
             <div className="space-y-3">
               <div><Label>Nome</Label><Input value={editingItem.name} onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })} /></div>
@@ -1457,14 +1515,15 @@ export default function Proposals() {
                 />
                 <p className="text-xs text-muted-foreground mt-1">Aparece logo abaixo da descrição do item em todas as etapas.</p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div><Label>Quantidade</Label><NumberInput min={1} value={editingItem.quantity} onValueChange={(v) => setEditingItem({ ...editingItem, quantity: Number(v) })} /></div>
                 <div><Label>Valor unitário</Label><CurrencyInput value={editingItem.unit_value} onValueChange={(v) => setEditingItem({ ...editingItem, unit_value: Number(v) })} /></div>
               </div>
               <div className="text-sm text-muted-foreground">Subtotal: <span className="font-medium text-foreground">{fmtBRL(editingItem.quantity * Number(editingItem.unit_value))}</span></div>
             </div>
           )}
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setEditingItem(null)}>Cancelar</Button>
             <Button
               onClick={async () => {
@@ -1479,16 +1538,17 @@ export default function Proposals() {
                 setEditingItem(null);
               }}
             >Salvar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Motivo da recusa</DialogTitle>
-            <DialogDescription>Informe por que a proposta foi recusada. Este campo é obrigatório.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Motivo da recusa</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Informe por que a proposta foi recusada. Este campo é obrigatório.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {REJECTION_REASONS.map((r) => (
@@ -1515,7 +1575,8 @@ export default function Proposals() {
               />
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancelar</Button>
             <Button
               variant="destructive"
@@ -1524,9 +1585,9 @@ export default function Proposals() {
             >
               Confirmar recusa
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
 
   );

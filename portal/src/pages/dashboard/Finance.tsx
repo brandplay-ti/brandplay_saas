@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,14 +14,6 @@ import { DateInput } from "@/components/DateInput";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -48,7 +42,7 @@ import {
 } from "recharts";
 import { dataLocal } from "@/lib/datas";
 import { PageHeader } from "@/components/common/PageHeader";
-import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
@@ -90,7 +84,9 @@ const statusConfig: Record<InstallmentStatus, { label: string; tone: StatusTone 
 
 export default function Finance() {
   const { user } = useAuth();
-  const { orgId } = useOrganization();
+  const { orgId, canWrite } = useOrganization();
+  // Dar baixa e reabrir parcela pedem escrita no Financeiro (BP-29).
+  const podeEditar = canWrite("financeiro");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useFiltroSalvo("financeiro", "search", "");
@@ -204,16 +200,18 @@ export default function Finance() {
 
   const markPaid = async () => {
     if (!selected) return;
-    const { error } = await supabase
+    const { data: alteradas, error } = await supabase
       .from("installments")
       .update({
         status: "pago",
         paid_at: paidAt,
         paid_amount: Number(paidAmount),
       })
-      .eq("id", selected.id);
-    if (error) {
-      toast.error("Erro", { description: error.message });
+      .eq("id", selected.id)
+      .select("id");
+    // A RLS recusa o UPDATE sem erro (0 linhas): sem linha de volta, nada mudou.
+    if (error || !alteradas?.length) {
+      toast.error("Erro", { description: error ? mensagemDeErroDeGravacao(error, "financeiro") : mensagemSemEdicao("financeiro") });
       return;
     }
     toast.success("Parcela marcada como paga");
@@ -224,16 +222,17 @@ export default function Finance() {
   const reopenInstallment = async () => {
     if (!selected) return;
     const overdue = dataLocal(selected.due_date) < new Date(new Date().toDateString());
-    const { error } = await supabase
+    const { data: alteradas, error } = await supabase
       .from("installments")
       .update({
         status: overdue ? "atrasado" : "pendente",
         paid_at: null,
         paid_amount: null,
       })
-      .eq("id", selected.id);
-    if (error) {
-      toast.error("Erro", { description: error.message });
+      .eq("id", selected.id)
+      .select("id");
+    if (error || !alteradas?.length) {
+      toast.error("Erro", { description: error ? mensagemDeErroDeGravacao(error, "financeiro") : mensagemSemEdicao("financeiro") });
       return;
     }
     toast.success("Parcela reaberta");
@@ -249,6 +248,7 @@ export default function Finance() {
         icon={Wallet}
         actions={
           <>
+            {!podeEditar && <div className="max-w-md"><SomenteLeitura module="financeiro" /></div>}
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
               <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
               Atualizar
@@ -395,56 +395,66 @@ export default function Finance() {
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Contrato</TableHead>
-                    <TableHead>Marca</TableHead>
-                    <TableHead>Parcela</TableHead>
-                    <TableHead>Vencimento</TableHead>
-                    <TableHead>Valor</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Ação</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((r) => (
-                    <TableRow key={r.id} className={`cursor-pointer ${FOCO_CLICAVEL}`} {...clicavel(() => openDetail(r), { linha: true })}>
-                      <TableCell className="font-medium">
-                        {r.contract_title}
-                        {r.contract_number && (
-                          <span className="text-xs text-muted-foreground ml-2">#{r.contract_number}</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{r.contract_brand}</TableCell>
-                      <TableCell>
-                        {r.installment_number}/{r.total_installments}
-                      </TableCell>
-                      <TableCell>{fmtDate(r.due_date)}</TableCell>
-                      <TableCell className="font-medium">{fmtBRL(r.amount)}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={statusConfig[r.status].tone}>
-                          {statusConfig[r.status].label}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDetail(r);
-                          }}
-                        >
-                          Detalhes
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            // Tabela no desktop, cartões no celular (MOB-18).
+            <ListaResponsiva
+              itens={filtered}
+              chave={(r) => r.id}
+              onAbrir={openDetail}
+              nomeDoItem="parcela"
+              colunas={[
+                {
+                  id: "contrato",
+                  cabecalho: "Contrato",
+                  papel: "titulo",
+                  className: "font-medium",
+                  celula: (r) => (
+                    <>
+                      {r.contract_title}
+                      {r.contract_number && <span className="text-xs text-muted-foreground ml-2">#{r.contract_number}</span>}
+                    </>
+                  ),
+                },
+                { id: "marca", cabecalho: "Marca", celula: (r) => r.contract_brand },
+                {
+                  id: "parcela",
+                  cabecalho: "Parcela",
+                  rotulo: "Parcela",
+                  celula: (r) => `${r.installment_number}/${r.total_installments}`,
+                },
+                {
+                  id: "vencimento",
+                  cabecalho: "Vencimento",
+                  celula: (r) => fmtDate(r.due_date),
+                  celulaNoCartao: (r) => `Vence ${fmtDate(r.due_date)} · ${fmtBRL(r.amount)}`,
+                },
+                { id: "valor", cabecalho: "Valor", papel: "oculta", className: "font-medium", celula: (r) => fmtBRL(r.amount) },
+                {
+                  id: "status",
+                  cabecalho: "Status",
+                  papel: "status",
+                  celula: (r) => <StatusBadge tone={statusConfig[r.status].tone}>{statusConfig[r.status].label}</StatusBadge>,
+                },
+                {
+                  id: "acao",
+                  cabecalho: "Ação",
+                  papel: "oculta",
+                  cabecalhoClassName: "text-right",
+                  className: "text-right",
+                  celula: (r) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDetail(r);
+                      }}
+                    >
+                      Detalhes
+                    </Button>
+                  ),
+                },
+              ]}
+            />
           )}
         </CardContent>
       </Card>
@@ -488,7 +498,19 @@ export default function Finance() {
                   </div>
                 </div>
 
-                {selected.status !== "pago" ? (
+                {!podeEditar ? (
+                  <div className="space-y-3 border-t pt-4">
+                    {selected.status === "pago" && (
+                      <div className="text-sm">
+                        <span className="text-muted-foreground">Pago em:</span>{" "}
+                        <span className="font-medium">{fmtDate(selected.paid_at)}</span>
+                        {" · "}
+                        <span className="font-medium">{fmtBRL(selected.paid_amount ?? selected.amount)}</span>
+                      </div>
+                    )}
+                    <SomenteLeitura module="financeiro" />
+                  </div>
+                ) : selected.status !== "pago" ? (
                   <div className="space-y-3 border-t pt-4">
                     <div>
                       <Label htmlFor="paid_at">Data do pagamento</Label>

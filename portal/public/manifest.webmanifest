@@ -1,0 +1,17 @@
+{
+  "name": "Brandplay",
+  "short_name": "Brandplay",
+  "description": "Gestão de patrocínio esportivo: vendas, contratos, entregas e relatórios.",
+  "lang": "pt-BR",
+  "id": "/dashboard",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#6206C8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

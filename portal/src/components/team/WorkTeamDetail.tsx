@@ -4,7 +4,14 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/DateInput";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -127,7 +134,7 @@ export function WorkTeamDetail({ equipeId, onClose }: { equipeId: string | null;
   };
 
   if (!equipe) {
-    return <Dialog open={false} onOpenChange={() => onClose()} />;
+    return null;
   }
 
   const ativa = equipe.status === "ativo";
@@ -155,15 +162,17 @@ export function WorkTeamDetail({ equipeId, onClose }: { equipeId: string | null;
 
   return (
     <>
-      <Dialog open={!!equipeId && !editando} onOpenChange={(aberto) => !aberto && onClose()}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+      <ResponsiveDialog open={!!equipeId && !editando} onOpenChange={(aberto) => !aberto && onClose()}>
+        <ResponsiveDialogContent className="max-w-3xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2">
               {equipe.name}
               {!ativa && <Badge variant="outline">Arquivada</Badge>}
-            </DialogTitle>
-            <DialogDescription>{equipe.description || "Membros e projetos desta equipe."}</DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>{equipe.description || "Membros e projetos desta equipe."}</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+
+          <ResponsiveDialogBody>
 
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
@@ -418,8 +427,10 @@ export function WorkTeamDetail({ equipeId, onClose }: { equipeId: string | null;
               </Table>
             )}
           </section>
-        </DialogContent>
-      </Dialog>
+
+          </ResponsiveDialogBody>
+         </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <WorkTeamFormDialog
         open={editando}

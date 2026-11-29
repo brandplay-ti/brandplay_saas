@@ -8,14 +8,15 @@ import { DateInput } from "@/components/DateInput";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -36,6 +37,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { MODULOS_DA_OPERACAO, mensagemDeErroDeGravacao } from "@/lib/permissoes";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { usePlanLimitNotice } from "@/hooks/usePlanLimitNotice";
 import { toast } from "sonner";
@@ -84,7 +87,9 @@ const STATUSES: Record<string, { label: string; variant: "default" | "secondary"
 
 const Properties = () => {
   const { user } = useAuth();
-  const { orgId } = useOrganization();
+  const { orgId, canWrite } = useOrganization();
+  // Criar e editar projeto pedem escrita em Entregas ou CRM (0017, BP-29).
+  const podeEditar = MODULOS_DA_OPERACAO.some((m) => canWrite(m));
   const navigate = useNavigate();
   const avisarLimiteDoPlano = usePlanLimitNotice();
   const [properties, setProperties] = useState<Property[]>([]);
@@ -220,7 +225,7 @@ const Properties = () => {
       : await supabase.from("sports_properties").insert({ owner_id: user.id, organization_id: orgId, ...payload });
     setSubmitting(false);
     if (error) {
-      if (!avisarLimiteDoPlano(error)) toast.error(error.message);
+      if (!avisarLimiteDoPlano(error)) toast.error("Não foi possível salvar o projeto", { description: mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) });
       return;
     }
     toast.success(editing ? "Projeto atualizado!" : "Projeto criado!");
@@ -241,22 +246,24 @@ const Properties = () => {
         description="Eventos, campeonatos e projetos que você comercializa."
         actions={
           <>
-            <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
-              <DialogTrigger asChild>
+            {!podeEditar && <div className="max-w-md"><SomenteLeitura module={MODULOS_DA_OPERACAO} /></div>}
+            {podeEditar && <ResponsiveDialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
+              <ResponsiveDialogTrigger asChild>
                 <Button onClick={openCreate} className="bg-gradient-brand hover:opacity-90 shadow-glow">
                   <Plus className="h-4 w-4 mr-2" /> Novo projeto
                 </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{editing ? "Editar projeto esportivo" : "Novo projeto esportivo"}</DialogTitle>
-                  <DialogDescription>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent className="sm:max-w-2xl">
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>{editing ? "Editar projeto esportivo" : "Novo projeto esportivo"}</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>
                     {editing
                       ? "Atualize as informações deste projeto."
                       : "Estruture um evento, campeonato ou projeto patrocinável."}
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleSave} className="space-y-4">
+                  </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
+                  <ResponsiveDialogBody className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Nome *</Label>
                     <Input
@@ -267,7 +274,7 @@ const Properties = () => {
                       placeholder="Ex: Copa Sul 2025"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label>Categoria</Label>
                       <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
@@ -289,7 +296,7 @@ const Properties = () => {
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label htmlFor="start_date">Início</Label>
                       <DateInput id="start_date" value={form.start_date} onValueChange={(v) => setForm({ ...form, start_date: v })} />
@@ -324,16 +331,17 @@ const Properties = () => {
                     <SponsorProfileFields showRegistration={false} value={profile} onChange={setProfile} />
                   </div>
 
-                  <DialogFooter>
+                  </ResponsiveDialogBody>
+                  <ResponsiveDialogFooter>
                     <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
                     <Button type="submit" disabled={submitting} className="bg-gradient-brand hover:opacity-90">
                       {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                       {editing ? "Salvar alterações" : "Criar projeto"}
                     </Button>
-                  </DialogFooter>
+                  </ResponsiveDialogFooter>
                 </form>
-              </DialogContent>
-            </Dialog>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>}
           </>
         }
       />
@@ -362,7 +370,7 @@ const Properties = () => {
                 ? "Crie seu primeiro projeto esportivo para começar a estruturar suas cotas e ativos."
                 : "Tente buscar por outro termo."}
             </p>
-            {properties.length === 0 && (
+            {properties.length === 0 && podeEditar && (
               <Button
                 onClick={() => setOpen(true)}
                 className="mt-6 bg-gradient-brand hover:opacity-90 shadow-glow"
@@ -389,7 +397,7 @@ const Properties = () => {
                     </div>
                     <div className="flex items-center gap-1">
                       <Badge variant={status.variant}>{status.label}</Badge>
-                      <Button
+                      {podeEditar && <Button
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -401,7 +409,7 @@ const Properties = () => {
                         }}
                       >
                         <Pencil className="h-3.5 w-3.5" />
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                   <h3 className="font-semibold text-lg leading-tight">{p.name}</h3>

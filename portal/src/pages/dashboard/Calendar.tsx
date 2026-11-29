@@ -11,10 +11,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronLeft, ChevronRight, CalendarDays, ListChecks, Briefcase, Users, CheckCircle2, Building2, Target } from "lucide-react";
 import { toast } from "sonner";
+import { mensagemDeErroDeGravacao, mensagemSemEdicao, type ModulosDeEscrita } from "@/lib/permissoes";
 
 import { DueDateEditor } from "@/components/common/DueDateEditor";
 import { TaskInsightsButton } from "@/components/common/TaskInsightsButton";
 import { PageHeader } from "@/components/common/PageHeader";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 const db = supabase as any;
 
@@ -61,9 +64,49 @@ const toKey = (d: Date) =>
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+/** Primeiro dia (domingo) da grade de 6 semanas do mês. */
+const inicioDaGrade = (mes: Date) => {
+  const d = new Date(mes.getFullYear(), mes.getMonth(), 1);
+  d.setDate(d.getDate() - d.getDay());
+  return d;
+};
+
+const deslocarDias = (chave: string, dias: number) => {
+  const d = new Date(`${chave}T12:00:00`);
+  d.setDate(d.getDate() + dias);
+  return toKey(d);
+};
+
+/**
+ * Visão do calendário no celular (MOB-14): Agenda (faixa da semana e lista do
+ * dia) por padrão, ou Mês. É preferência de visualização, não filtro
+ * (.claude/rules/frontend.md), então fica fora do useFiltroSalvo.
+ */
+type VisaoMobile = "agenda" | "mes";
+const CHAVE_VISAO_MOBILE = "calendario_visao_mobile";
+const lerVisaoMobile = (): VisaoMobile => {
+  try {
+    return localStorage.getItem(CHAVE_VISAO_MOBILE) === "mes" ? "mes" : "agenda";
+  } catch {
+    return "agenda";
+  }
+};
+
+/** Módulo cuja escrita a RLS exige em cada origem do calendário (BP-29). */
+const MODULO_DA_ORIGEM: Record<Source, ModulosDeEscrita> = {
+  crm: "crm",
+  atividade: "vendas",
+  checklist: ["operacional", "crm"],
+};
+
 const CalendarPage = () => {
   const { user } = useAuth();
-  const { orgId } = useOrganization();
+  const { orgId, canWrite } = useOrganization();
+  // Concluir e mudar a data só para quem escreve no módulo de origem do item.
+  const podeAlterar = (item: CalItem) => {
+    const modulos = MODULO_DA_ORIGEM[item.source];
+    return (typeof modulos === "string" ? [modulos] : modulos).some((m) => canWrite(m));
+  };
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -75,6 +118,17 @@ const CalendarPage = () => {
     permitidos: ["todos", "crm", "atividade", "checklist"],
   });
   const [showDone, setShowDone] = useFiltroSalvo("calendario", "showDone", false);
+  const isMobile = useIsMobile();
+  const [visaoMobile, setVisaoMobile] = useState<VisaoMobile>(lerVisaoMobile);
+  const trocarVisaoMobile = (v: VisaoMobile) => {
+    setVisaoMobile(v);
+    try {
+      localStorage.setItem(CHAVE_VISAO_MOBILE, v);
+    } catch {
+      // Sem armazenamento, a escolha vale só nesta visita.
+    }
+  };
+  const agenda = isMobile && visaoMobile === "agenda";
 
   const monthStart = useMemo(() => new Date(cursor.getFullYear(), cursor.getMonth(), 1), [cursor]);
   const monthEnd = useMemo(() => new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0), [cursor]);
@@ -82,8 +136,13 @@ const CalendarPage = () => {
   const load = async () => {
     if (!user || !orgId) return;
     setLoading(true);
-    const from = toKey(monthStart);
-    const to = toKey(monthEnd);
+    // A grade inteira (6 semanas), não só o mês: a semana da agenda e os dias
+    // de borda do mês também mostram o que têm. Os totais contam só o mês.
+    const inicio = inicioDaGrade(monthStart);
+    const fimDaGrade = new Date(inicio);
+    fimDaGrade.setDate(inicio.getDate() + 41);
+    const from = toKey(inicio);
+    const to = toKey(fimDaGrade);
 
     const [tasksRes, actRes, chkRes] = await Promise.all([
       db
@@ -187,8 +246,7 @@ const CalendarPage = () => {
   }, [visible]);
 
   const cells = useMemo(() => {
-    const start = new Date(monthStart);
-    start.setDate(start.getDate() - start.getDay());
+    const start = inicioDaGrade(monthStart);
     const out: Date[] = [];
     for (let i = 0; i < 42; i++) {
       const d = new Date(start);
@@ -200,15 +258,37 @@ const CalendarPage = () => {
 
   const todayKey = toKey(new Date());
   const selectedItems = byDay[selected] ?? [];
-  const openCount = visible.filter((i) => !i.done).length;
-  const lateCount = visible.filter((i) => !i.done && i.date < todayKey).length;
+  const mesDe = toKey(monthStart);
+  const mesAte = toKey(monthEnd);
+  const doMes = visible.filter((i) => i.date >= mesDe && i.date <= mesAte);
+  const openCount = doMes.filter((i) => !i.done).length;
+  const lateCount = doMes.filter((i) => !i.done && i.date < todayKey).length;
+
+  // Semana (domingo a sábado) do dia escolhido, para a agenda do celular.
+  const semana = useMemo(() => {
+    const inicio = deslocarDias(selected, -new Date(`${selected}T12:00:00`).getDay());
+    return Array.from({ length: 7 }, (_, i) => deslocarDias(inicio, i));
+  }, [selected]);
+
+  // Escolher um dia de outro mês (semana seguinte, "Hoje") troca o mês carregado.
+  const escolherDia = (chave: string) => {
+    setSelected(chave);
+    const d = new Date(`${chave}T12:00:00`);
+    if (d.getMonth() !== cursor.getMonth() || d.getFullYear() !== cursor.getFullYear()) {
+      setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+    }
+  };
 
   const complete = async (item: CalItem) => {
     const rawId = item.id.split("-").slice(1).join("-");
     const table = item.source === "crm" ? "crm_tasks" : item.source === "atividade" ? "opportunity_activities" : "property_checklist_items";
     const status = item.source === "checklist" ? "concluido" : "concluida";
-    const { error } = await db.from(table).update({ status, completed_at: new Date().toISOString() }).eq("id", rawId);
-    if (error) return toast.error(error.message);
+    // A RLS recusa o UPDATE sem erro (0 linhas): sem linha de volta, nada mudou.
+    const { data: alteradas, error } = await db.from(table).update({ status, completed_at: new Date().toISOString() }).eq("id", rawId).select("id");
+    if (error || !alteradas?.length) {
+      const modulo = MODULO_DA_ORIGEM[item.source];
+      return toast.error("Não foi possível concluir", { description: error ? mensagemDeErroDeGravacao(error, modulo) : mensagemSemEdicao(modulo) });
+    }
     toast.success("Concluído");
     setItems((cur) => cur.map((i) => (i.id === item.id ? { ...i, done: true } : i)));
   };
@@ -217,8 +297,11 @@ const CalendarPage = () => {
     const rawId = item.id.split("-").slice(1).join("-");
     const table = item.source === "crm" ? "crm_tasks" : item.source === "atividade" ? "opportunity_activities" : "property_checklist_items";
     const value = next ? (item.source === "atividade" ? new Date(`${next}T12:00:00`).toISOString() : next) : null;
-    const { error } = await db.from(table).update({ due_date: value }).eq("id", rawId);
-    if (error) return toast.error(error.message);
+    const { data: alteradas, error } = await db.from(table).update({ due_date: value }).eq("id", rawId).select("id");
+    if (error || !alteradas?.length) {
+      const modulo = MODULO_DA_ORIGEM[item.source];
+      return toast.error("Não foi possível mudar a data", { description: error ? mensagemDeErroDeGravacao(error, modulo) : mensagemSemEdicao(modulo) });
+    }
     toast.success("Data atualizada");
     setItems((cur) =>
       next
@@ -249,18 +332,89 @@ const CalendarPage = () => {
               <Button variant="outline" size="sm" onClick={() => setShowDone((v) => !v)}>
                 {showDone ? "Ocultar concluídas" : "Mostrar concluídas"}
               </Button>
+              {isMobile && (
+                <div role="group" aria-label="Visão do calendário" className="flex rounded-md border border-border bg-background p-0.5">
+                  {(["agenda", "mes"] as const).map((v) => (
+                    <Button
+                      key={v}
+                      type="button"
+                      size="sm"
+                      variant={visaoMobile === v ? "secondary" : "ghost"}
+                      aria-pressed={visaoMobile === v}
+                      onClick={() => trocarVisaoMobile(v)}
+                    >
+                      {v === "agenda" ? "Agenda" : "Mês"}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Itens no mês</p><p className="text-2xl font-bold">{visible.length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Em aberto</p><p className="text-2xl font-bold">{openCount}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Atrasados</p><p className="text-2xl font-bold text-destructive">{lateCount}</p></CardContent></Card>
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-muted-foreground">Itens no mês</p><p className="text-xl sm:text-2xl font-bold">{doMes.length}</p></CardContent></Card>
+        <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-muted-foreground">Em aberto</p><p className="text-xl sm:text-2xl font-bold">{openCount}</p></CardContent></Card>
+        <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-muted-foreground">Atrasados</p><p className="text-xl sm:text-2xl font-bold text-destructive">{lateCount}</p></CardContent></Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        {agenda ? (
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-base first-letter:uppercase">
+                {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+              </CardTitle>
+              <div className="flex items-center gap-1">
+                <Button aria-label="Semana anterior" variant="ghost" size="icon" onClick={() => escolherDia(deslocarDias(selected, -7))}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => escolherDia(todayKey)}>
+                  Hoje
+                </Button>
+                <Button aria-label="Próxima semana" variant="ghost" size="icon" onClick={() => escolherDia(deslocarDias(selected, 7))}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ul aria-label="Dias da semana" className="grid grid-cols-7 gap-1">
+                {semana.map((key) => {
+                  const d = new Date(`${key}T12:00:00`);
+                  const dayItems = byDay[key] ?? [];
+                  const late = dayItems.some((i) => !i.done && key < todayKey);
+                  const escolhido = selected === key;
+                  const rotulo = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        onClick={() => escolherDia(key)}
+                        aria-pressed={escolhido}
+                        aria-label={`${rotulo}${dayItems.length ? `, ${dayItems.length} compromisso${dayItems.length > 1 ? "s" : ""}` : ""}`}
+                        className={cn(
+                          "flex w-full flex-col items-center gap-0.5 rounded-lg border py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          escolhido ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-muted/60",
+                        )}
+                      >
+                        <span className={cn("text-[11px]", escolhido ? "opacity-90" : "text-muted-foreground")}>{WEEKDAYS[d.getDay()]}</span>
+                        <span className={cn("text-base font-semibold", !escolhido && key === todayKey && "text-primary")}>{d.getDate()}</span>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            dayItems.length === 0 ? "bg-transparent" : late ? "bg-destructive" : escolhido ? "bg-primary-foreground" : "bg-primary",
+                          )}
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : (
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base capitalize">
@@ -324,11 +478,12 @@ const CalendarPage = () => {
             )}
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })}
+              {new Date(`${selected}T12:00:00`).toLocaleDateString("pt-BR", agenda ? { weekday: "long", day: "2-digit", month: "long" } : { day: "2-digit", month: "long" })}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -344,7 +499,7 @@ const CalendarPage = () => {
                         <p className={`text-sm font-medium ${i.done ? "line-through text-muted-foreground" : ""}`}>{i.title}</p>
                         {i.description && <p className="text-xs text-muted-foreground line-clamp-3">{i.description}</p>}
                       </div>
-                      {!i.done && (
+                      {!i.done && podeAlterar(i) && (
                         <Button aria-label="Concluir" size="icon" variant="ghost" title="Concluir" onClick={() => complete(i)}>
                           <CheckCircle2 className="h-4 w-4" />
                         </Button>
@@ -357,7 +512,7 @@ const CalendarPage = () => {
                       </Badge>
                       {i.kind && <Badge variant="secondary" className="text-[10px] capitalize">{i.kind}</Badge>}
                       {i.priority && <Badge variant="outline" className="text-[10px] capitalize">Prioridade {i.priority}</Badge>}
-                      <DueDateEditor value={i.date} onSave={async (next) => { await changeDate(i, next); }} />
+                      <DueDateEditor value={i.date} disabled={!podeAlterar(i)} onSave={async (next) => { await changeDate(i, next); }} />
                       <TaskInsightsButton
                         taskId={i.id.split("-").slice(1).join("-")}
                         source={i.source === "crm" ? "crm_task" : i.source === "atividade" ? "activity" : "checklist"}

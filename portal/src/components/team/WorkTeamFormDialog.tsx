@@ -3,13 +3,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,18 +27,20 @@ type Props = {
 
 export function WorkTeamFormDialog({ open, onOpenChange, inicial, onSalvar }: Props) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{inicial ? "Editar equipe" : "Nova equipe de trabalho"}</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>{inicial ? "Editar equipe" : "Nova equipe de trabalho"}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             Depois de criar, inclua os membros e os projetos que a equipe vai receber.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
         {/* O formulário só monta com o diálogo aberto: cada abertura começa dos dados atuais. */}
         <Formulario inicial={inicial} onSalvar={onSalvar} onFechar={() => onOpenChange(false)} />
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogBody>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 
@@ -72,7 +75,7 @@ function Formulario({
         <Textarea id="equipe-descricao" rows={3} {...form.register("description")} />
         {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
       </div>
-      <DialogFooter>
+      <ResponsiveDialogFooter>
         <Button type="button" variant="outline" onClick={onFechar} disabled={isSubmitting}>
           Cancelar
         </Button>
@@ -80,7 +83,7 @@ function Formulario({
           {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
           {inicial ? "Salvar" : "Criar equipe"}
         </Button>
-      </DialogFooter>
+      </ResponsiveDialogFooter>
     </form>
   );
 }

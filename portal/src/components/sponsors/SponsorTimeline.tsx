@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { mensagemDeErroDeGravacao } from "@/lib/permissoes";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -11,8 +14,14 @@ import { DateInput } from "@/components/DateInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -64,6 +73,8 @@ interface Props { sponsorId: string }
 
 export function SponsorTimeline({ sponsorId }: Props) {
   const { user } = useAuth();
+  // Registrar, concluir e excluir pedem escrita no CRM (BP-29).
+  const editable = useOrganization().canWrite("crm");
   const [items, setItems] = useState<Interaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "manual" | "auto">("all");
@@ -143,7 +154,7 @@ export function SponsorTimeline({ sponsorId }: Props) {
       reset();
       load();
     } catch (e: any) {
-      toast.error(e.message ?? "Falha ao registrar");
+      toast.error(mensagemDeErroDeGravacao(e, "crm", "Falha ao registrar"));
     } finally {
       setSaving(false);
     }
@@ -151,7 +162,7 @@ export function SponsorTimeline({ sponsorId }: Props) {
 
   const remove = async (id: string) => {
     const { error } = await supabase.from("sponsor_interactions").delete().eq("id", id);
-    if (error) toast.error("Falha ao excluir");
+    if (error) toast.error("Falha ao excluir", { description: mensagemDeErroDeGravacao(error, "crm") });
     else { toast.success("Removido"); load(); }
   };
 
@@ -159,7 +170,8 @@ export function SponsorTimeline({ sponsorId }: Props) {
     const { error } = await supabase.from("sponsor_interactions")
       .update({ next_action_done: !it.next_action_done })
       .eq("id", it.id);
-    if (!error) load();
+    if (error) return toast.error("Falha ao atualizar", { description: mensagemDeErroDeGravacao(error, "crm") });
+    load();
   };
 
   const getAttachUrl = async (path: string) => {
@@ -183,14 +195,15 @@ export function SponsorTimeline({ sponsorId }: Props) {
             </Button>
           ))}
         </div>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-          <DialogTrigger asChild>
+        {editable && <ResponsiveDialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
+          <ResponsiveDialogTrigger asChild>
             <Button size="sm"><Plus className="h-4 w-4 mr-2" /> Registrar interação</Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle>Nova interação</DialogTitle></DialogHeader>
+          </ResponsiveDialogTrigger>
+          <ResponsiveDialogContent className="max-w-lg">
+            <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova interação</ResponsiveDialogTitle></ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label>Tipo</Label>
                   <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v as Type })}>
@@ -233,13 +246,16 @@ export function SponsorTimeline({ sponsorId }: Props) {
                   onValueChange={(v) => setForm({ ...form, next_action_at: v })} />
               </div>
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
               <Button onClick={save} disabled={saving}>{saving ? "Salvando…" : "Registrar"}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </ResponsiveDialogFooter>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>}
       </div>
+
+      {!editable && <SomenteLeitura module="crm" />}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -285,7 +301,8 @@ export function SponsorTimeline({ sponsorId }: Props) {
                       )}
                       {it.next_action && (
                         <div className="mt-2 rounded-md border border-dashed p-2 flex items-start gap-2">
-                          <Checkbox checked={it.next_action_done}
+                          <Checkbox checked={it.next_action_done} disabled={!editable}
+                            aria-label="Próxima ação concluída"
                             onCheckedChange={() => toggleNextAction(it)} />
                           <div className="flex-1 min-w-0">
                             <p className={`text-sm ${it.next_action_done ? "line-through text-muted-foreground" : ""}`}>
@@ -302,7 +319,7 @@ export function SponsorTimeline({ sponsorId }: Props) {
                         </div>
                       )}
                     </div>
-                    {it.source === "manual" && (
+                    {editable && it.source === "manual" && (
                       <Button aria-label="Excluir interação" size="icon" variant="ghost" className="h-7 w-7"
                         onClick={() => remove(it.id)}>
                         <Trash2 className="h-3.5 w-3.5" />

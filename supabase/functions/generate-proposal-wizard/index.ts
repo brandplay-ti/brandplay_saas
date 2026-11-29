@@ -93,7 +93,8 @@ Deno.serve(async (req) => {
     const sponsorId = corpo?.sponsor_id ? uuidDoCorpo(corpo, "sponsor_id") : null;
     const propertyId = corpo?.property_id ? uuidDoCorpo(corpo, "property_id") : null;
     if (!brand || !objective) throw new ErroDaRequisicao(400, "brand e objective são obrigatórios");
-    await exigirModulo(cliente, usuario.id, org, "vendas");
+    // Escrita, não só leitura: o resultado só serve para gravar uma proposta (BP-2).
+    await exigirModulo(cliente, usuario.id, org, "vendas", true);
 
     let propriedade: Linha | null = null;
     let ativos: Linha[] = [];
@@ -177,6 +178,9 @@ ${extra ? `CONTEXTO ADICIONAL: ${extra}` : ""}`;
       deck: texto(p.deck),
       whatsapp: texto(p.whatsapp, 2000),
       email: { subject: texto(email.subject, 300), body_html: texto(email.body_html) },
+      // O modelo que a camada usou de fato (o fornecedor da organização), para a
+      // tela gravar em `proposal_versions.model`.
+      modelo: `${resposta.fornecedor}/${resposta.modelo}`,
     });
   } catch (e) {
     return respostaDeFalha(e, FUNCIONALIDADE);

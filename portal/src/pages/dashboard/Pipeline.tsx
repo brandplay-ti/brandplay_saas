@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
+import { SomenteLeitura } from "@/components/SomenteLeitura";
+import { mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar as DatePickerCalendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select,
   SelectContent,
@@ -58,6 +61,9 @@ import { logBackendDbError } from "@/lib/backendErrorLogger";
 import { lerErroDeIA, type MensagemDeErroDeIA } from "@/lib/erroDeIA";
 import { PipelineMetrics } from "@/components/pipeline/PipelineMetrics";
 import { OpportunityDrawer } from "@/components/pipeline/OpportunityDrawer";
+import { PipelineMobile } from "@/components/pipeline/PipelineMobile";
+import { FiltrosMobile } from "@/components/common/FiltrosMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getOpportunityStageChecklistIssues } from "@/lib/opportunityStageChecklist";
 import { MissingInfoDialog, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import {
@@ -289,7 +295,9 @@ const sortOpportunities = (items: Opportunity[], sortMode: SortMode, profilesByI
 
 export default function Pipeline() {
   const { user } = useAuth();
-  const { orgId, isAdmin } = useOrganization();
+  const { orgId, isAdmin, canWrite } = useOrganization();
+  // Criar, mover, perder, excluir e atribuir pedem escrita no Funil; ver não basta (BP-29).
+  const podeEditar = canWrite("vendas");
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [funnels, setFunnels] = useState<PipelineFunnel[]>([]);
   const [stageSlas, setStageSlas] = useState<PipelineStageSla[]>([]);
@@ -342,6 +350,11 @@ export default function Pipeline() {
   const [showStaleOnly, setShowStaleOnly] = useFiltroSalvo("pipeline", "showStaleOnly", false);
   const [showNoActivityOnly, setShowNoActivityOnly] = useFiltroSalvo("pipeline", "showNoActivityOnly", false);
   const [showOverdueOnly, setShowOverdueOnly] = useFiltroSalvo("pipeline", "showOverdueOnly", false);
+  // Celular (MOB-11): uma etapa por vez, escolhida nos chips e salva como filtro.
+  const isMobile = useIsMobile();
+  const [etapaMobile, setEtapaMobile] = useFiltroSalvo<Stage>("pipeline", "etapaMobile", "prospect", {
+    permitidos: STAGES.map((stage) => stage.id),
+  });
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
 
@@ -844,7 +857,7 @@ export default function Pipeline() {
         attemptedRowKeys: ["owner_id", "organization_id", "brand", "value", "stage", "expected_close_date", "property_id", "notes"],
         error,
       });
-      toast.error("Erro ao criar oportunidade: " + error.message);
+      toast.error("Erro ao criar oportunidade", { description: mensagemDeErroDeGravacao(error, "vendas") });
       return;
     }
     toast.success("Oportunidade criada");
@@ -856,9 +869,10 @@ export default function Pipeline() {
   const handleDelete = async () => {
     if (!deleteId) return;
     if (!orgId) return;
-    const { error } = await supabase.from("opportunities").delete().eq("id", deleteId).eq("organization_id", orgId);
-    if (error) {
-      toast.error("Erro ao excluir");
+    // A RLS recusa o DELETE sem erro (0 linhas): sem linha de volta, nada saiu.
+    const { data: apagadas, error } = await supabase.from("opportunities").delete().eq("id", deleteId).eq("organization_id", orgId).select("id");
+    if (error || !apagadas?.length) {
+      toast.error("Erro ao excluir", { description: error ? mensagemDeErroDeGravacao(error, "vendas") : mensagemSemEdicao("vendas") });
       return;
     }
     toast.success("Oportunidade removida");
@@ -870,18 +884,20 @@ export default function Pipeline() {
     if (!orgId) return;
     const previous = opportunities;
     setOpportunities((prev) => prev.map((o) => (o.id === oppId ? { ...o, assignee_id: assigneeId } : o)));
-    const { error } = await supabase.from("opportunities").update({ assignee_id: assigneeId }).eq("id", oppId).eq("organization_id", orgId);
-    if (error) {
+    const { data: alteradas, error } = await supabase.from("opportunities").update({ assignee_id: assigneeId }).eq("id", oppId).eq("organization_id", orgId).select("id");
+    if (error || !alteradas?.length) {
       setOpportunities(previous);
-      toast.error("Erro ao trocar responsável");
+      toast.error("Erro ao trocar responsável", { description: error ? mensagemDeErroDeGravacao(error, "vendas") : mensagemSemEdicao("vendas") });
       return;
     }
     toast.success("Responsável atualizado");
   };
 
   const handleQuickTaskAssigneeChange = async (activityId: string, assigneeId: string) => {
-    const { error } = await supabase.from("opportunity_activities").update({ owner_id: assigneeId }).eq("id", activityId);
-    if (error) return toast.error("Erro ao atribuir tarefa");
+    const { data: alteradas, error } = await supabase.from("opportunity_activities").update({ owner_id: assigneeId }).eq("id", activityId).select("id");
+    if (error || !alteradas?.length) {
+      return toast.error("Erro ao atribuir tarefa", { description: error ? mensagemDeErroDeGravacao(error, "vendas") : mensagemSemEdicao("vendas") });
+    }
     toast.success("Tarefa atribuída");
     fetchData();
   };
@@ -957,7 +973,7 @@ export default function Pipeline() {
     });
     const { error } = await supabase.from("opportunity_activities").insert(rows);
     setCreatingBatchTasks(false);
-    if (error) return toast.error("Erro ao criar tarefas em lote");
+    if (error) return toast.error("Erro ao criar tarefas em lote", { description: mensagemDeErroDeGravacao(error, "vendas") });
     toast.success(`${rows.length} tarefa(s) criada(s)`);
     setBoardRecommendations([]);
     fetchData();
@@ -966,7 +982,7 @@ export default function Pipeline() {
   const handleDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
 
   const moveOpportunityToStage = async (opp: Opportunity, newStage: Stage) => {
-    if (!orgId || opp.stage === newStage) return;
+    if (!orgId || !podeEditar || opp.stage === newStage) return;
 
     const checklistIssues = getOpportunityStageChecklistIssues(
       { ...opp, pendingActivities: activitySummary[opp.id]?.pending ?? 0 },
@@ -997,9 +1013,9 @@ export default function Pipeline() {
     setOpportunities((prev) =>
       prev.map((o) => (o.id === opp.id ? { ...o, stage: newStage, last_stage_change_at: new Date().toISOString(), lost_reason: null, lost_comment: null, lost_competitor: null, lost_value: null } : o)),
     );
-    const { error } = await supabase.from("opportunities").update({ stage: newStage, lost_reason: null, lost_comment: null, lost_competitor: null, lost_value: null }).eq("id", opp.id).eq("organization_id", orgId);
-    if (error) {
-      toast.error("Erro ao mover oportunidade");
+    const { data: movidas, error } = await supabase.from("opportunities").update({ stage: newStage, lost_reason: null, lost_comment: null, lost_competitor: null, lost_value: null }).eq("id", opp.id).eq("organization_id", orgId).select("id");
+    if (error || !movidas?.length) {
+      toast.error("Erro ao mover oportunidade", { description: error ? mensagemDeErroDeGravacao(error, "vendas") : mensagemSemEdicao("vendas") });
       fetchData();
     }
   };
@@ -1029,9 +1045,9 @@ export default function Pipeline() {
     if (lostValue !== null && (!Number.isFinite(lostValue) || lostValue < 0)) return toast.error("Valor perdido inválido");
 
     setOpportunities((prev) => prev.map((o) => o.id === pendingLossId ? { ...o, stage: "perdido", last_stage_change_at: new Date().toISOString(), lost_reason: reason, lost_comment: comment, lost_competitor: competitor || null, lost_value: lostValue } : o));
-    const { error } = await supabase.from("opportunities").update({ stage: "perdido", lost_reason: reason, lost_comment: comment, lost_competitor: competitor || null, lost_value: lostValue }).eq("id", pendingLossId).eq("organization_id", orgId);
-    if (error) {
-      toast.error("Erro ao marcar como perdido");
+    const { data: perdidas, error } = await supabase.from("opportunities").update({ stage: "perdido", lost_reason: reason, lost_comment: comment, lost_competitor: competitor || null, lost_value: lostValue }).eq("id", pendingLossId).eq("organization_id", orgId).select("id");
+    if (error || !perdidas?.length) {
+      toast.error("Erro ao marcar como perdido", { description: error ? mensagemDeErroDeGravacao(error, "vendas") : mensagemSemEdicao("vendas") });
       fetchData();
       return;
     }
@@ -1046,7 +1062,7 @@ export default function Pipeline() {
     <div className="space-y-6">
       <PageHeader
         title="Pipeline comercial"
-        description="Arraste os cards entre as colunas. Clique em um card para detalhes, atividades e ações."
+        description={isMobile ? "Escolha a etapa, toque em um cartão para os detalhes e use Mover para trocar de etapa." : "Arraste os cards entre as colunas. Clique em um card para detalhes, atividades e ações."}
         actions={
           <>
             <div className="flex items-center gap-2">
@@ -1065,21 +1081,22 @@ export default function Pipeline() {
                   <Clock className="h-4 w-4 mr-2" /> SLAs
                 </Button>
               )}
-              <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
-                <DialogTrigger asChild>
+              {!podeEditar && <div className="max-w-md"><SomenteLeitura module="vendas" /></div>}
+              {podeEditar && <ResponsiveDialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
+                <ResponsiveDialogTrigger asChild>
                   <Button><Plus className="h-4 w-4 mr-2" />Nova oportunidade</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Nova oportunidade</DialogTitle>
-                    <DialogDescription>Cadastre uma oportunidade de patrocínio no pipeline.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-2">
+                </ResponsiveDialogTrigger>
+                <ResponsiveDialogContent className="max-w-lg">
+                  <ResponsiveDialogHeader>
+                    <ResponsiveDialogTitle>Nova oportunidade</ResponsiveDialogTitle>
+                    <ResponsiveDialogDescription>Cadastre uma oportunidade de patrocínio no pipeline.</ResponsiveDialogDescription>
+                  </ResponsiveDialogHeader>
+                  <ResponsiveDialogBody className="grid gap-4 py-2">
                     <div className="grid gap-2">
                       <Label htmlFor="brand">Marca *</Label>
                       <Input id="brand" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} placeholder="Ex.: Nike" />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="value">Valor (R$)</Label>
                         <CurrencyInput id="value" value={form.value} onValueChange={(v) => setForm({ ...form, value: v })} />
@@ -1094,7 +1111,7 @@ export default function Pipeline() {
                         </Select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="property">Projeto</Label>
                         <Select value={form.property_id} onValueChange={(v) => setForm({ ...form, property_id: v })}>
@@ -1114,13 +1131,13 @@ export default function Pipeline() {
                       <Label htmlFor="notes">Observações</Label>
                       <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                     </div>
-                  </div>
-                  <DialogFooter>
+                  </ResponsiveDialogBody>
+                  <ResponsiveDialogFooter>
                     <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
                     <Button onClick={handleCreate}>Criar</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </ResponsiveDialogFooter>
+                </ResponsiveDialogContent>
+              </ResponsiveDialog>}
             </div>
           </>
         }
@@ -1145,240 +1162,366 @@ export default function Pipeline() {
           recommendations={boardRecommendations}
           onToggle={(id) => setBoardRecommendations((prev) => prev.map((item) => item.opportunity.id === id ? { ...item, selected: !item.selected } : item))}
           onMove={(id, direction) => setBoardRecommendations((prev) => moveRecommendation(prev, id, direction))}
-          onCreateTasks={handleCreateBatchTasks}
+          onCreateTasks={podeEditar ? handleCreateBatchTasks : undefined}
           creating={creatingBatchTasks}
           onDismiss={() => setBoardRecommendations([])}
         />
       )}
 
-      <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFiltersCollapsed((c) => !c)}
-              aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
-              title={filtersCollapsed ? "Expandir" : "Recolher"}
-            >
-              {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
-              Filtros
-            </Button>
+      {isMobile ? (
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              placeholder="Buscar oportunidades..."
+              aria-label="Buscar oportunidades"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
           </div>
-        </div>
-
-        {!filtersCollapsed && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
-              <SelectTrigger className="w-[210px] h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os funis</SelectItem>
-                {funnels.map((funnel) => (
-                  <SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {isAdmin && (
-              <Dialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9">
-                    <Plus className="h-4 w-4 mr-1.5" /> Funil
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Novo funil</DialogTitle>
-                    <DialogDescription>Crie um funil separado para organizar oportunidades.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-2">
-                    <div className="grid gap-2">
-                      <Label htmlFor="funnel-name">Nome *</Label>
-                      <Input id="funnel-name" value={funnelForm.name} onChange={(e) => setFunnelForm({ ...funnelForm, name: e.target.value })} placeholder="Ex.: Patrocínios 2026" />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="funnel-description">Descrição</Label>
-                      <Textarea id="funnel-description" rows={3} value={funnelForm.description} onChange={(e) => setFunnelForm({ ...funnelForm, description: e.target.value })} />
-                    </div>
+          <FiltrosMobile
+            chips={[
+              { id: "paradas", rotulo: "Paradas", ativo: showStaleOnly, contagem: staleCount, onToggle: () => setShowStaleOnly((v) => !v) },
+              { id: "vencidas", rotulo: "Vencidas", ativo: showOverdueOnly, contagem: overdueCount, onToggle: () => setShowOverdueOnly((v) => !v) },
+              { id: "sem-atividade", rotulo: "Sem atividade", ativo: showNoActivityOnly, contagem: noActivityCount, onToggle: () => setShowNoActivityOnly((v) => !v) },
+            ]}
+            ativosAvancados={
+              activeAdvancedFilters -
+              (showOverdueOnly ? 1 : 0) -
+              (showNoActivityOnly ? 1 : 0) -
+              (filterStage !== "all" ? 1 : 0) +
+              (activeFunnelId !== "all" ? 1 : 0) +
+              (filterProperty !== "all" ? 1 : 0) +
+              (filterAssignee !== "all" ? 1 : 0)
+            }
+            onLimparAvancados={() => {
+              setActiveFunnelId("all");
+              setFilterProperty("all");
+              setFilterAssignee("all");
+              setFilterSponsor("all");
+              setMinValue("");
+              setMaxValue("");
+              setCloseFrom("");
+              setCloseTo("");
+              setCreatedLastDays("");
+            }}
+            avancados={
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Ordenar por</Label>
+                  <PipelineSortSelect value={sortMode} onChange={setSortMode} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Funil</Label>
+                  <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os funis</SelectItem>
+                      {funnels.map((funnel) => (<SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Projeto</Label>
+                  <Select value={filterProperty} onValueChange={setFilterProperty}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os projetos</SelectItem>
+                      {properties.map((pr) => (<SelectItem key={pr.id} value={pr.id}>{pr.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Responsável</Label>
+                  <Select value={filterAssignee} onValueChange={setFilterAssignee}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos responsáveis</SelectItem>
+                      <SelectItem value="none">Sem responsável</SelectItem>
+                      {profiles.map((pf) => (<SelectItem key={pf.id} value={pf.id}>{pf.full_name || pf.company || pf.id.slice(0, 8)}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Sponsor</Label>
+                  <Select value={filterSponsor} onValueChange={setFilterSponsor}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos sponsors</SelectItem>
+                      <SelectItem value="none">Sem sponsor</SelectItem>
+                      {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Faixa de valor</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CurrencyInput placeholder="Mín." aria-label="Valor mínimo" value={minValue} onValueChange={setMinValue} className="h-9" />
+                    <CurrencyInput placeholder="Máx." aria-label="Valor máximo" value={maxValue} onValueChange={setMaxValue} className="h-9" />
                   </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setFunnelDialogOpen(false)}>Cancelar</Button>
-                    <Button onClick={handleCreateFunnel}>Criar funil</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por marca, sponsor, projeto, notas ou responsável..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-9"
-              />
-            </div>
-            <Select value={filterProperty} onValueChange={setFilterProperty}>
-              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os projetos</SelectItem>
-                {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
-              </SelectContent>
-            </Select>
-            <Select value={filterAssignee} onValueChange={setFilterAssignee}>
-              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos responsáveis</SelectItem>
-                <SelectItem value="none">Sem responsável</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name || p.company || p.id.slice(0, 8)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant={showStaleOnly ? "default" : "outline"}
-              size="sm"
-              onClick={() => setShowStaleOnly((s) => !s)}
-              className="h-9"
-            >
-              <AlertTriangle className="h-4 w-4 mr-1.5" />
-              Paradas {staleCount > 0 && `(${staleCount})`}
-            </Button>
-            <Button
-              variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
-              size="sm"
-              onClick={() => setAdvancedOpen((open) => !open)}
-              className="h-9"
-            >
-              <Filter className="h-4 w-4 mr-1.5" />
-              Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
-            </Button>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Fechamento previsto</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
+                    <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="created-last-days-mobile" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
+                  <NumberInput id="created-last-days-mobile" min="1" placeholder="X" value={createdLastDays} onValueChange={setCreatedLastDays} className="h-9 w-20" />
+                  <span className="text-xs text-muted-foreground">dias</span>
+                </div>
+              </>
+            }
+          />
+        </div>
+      ) : (
+        <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <PipelineSortSelect value={sortMode} onChange={setSortMode} />
-              {sortMode !== DEFAULT_PIPELINE_SORT_MODE && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setSortMode(DEFAULT_PIPELINE_SORT_MODE)}
-                  title="Limpar ordenação"
-                  aria-label="Limpar ordenação"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFiltersCollapsed((c) => !c)}
+                aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
+                title={filtersCollapsed ? "Expandir" : "Recolher"}
+              >
+                {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
+                Filtros
+              </Button>
             </div>
-            <PipelineViewToggle value={viewMode} onChange={setViewMode} />
-            {viewMode === "list" && (
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className="h-9" onClick={handleExportCSV} disabled={sortedFiltered.length === 0}>
-                  <FileDown className="h-4 w-4 mr-1.5" /> CSV
-                </Button>
-                <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={sortedFiltered.length === 0}>
-                  <FileDown className="h-4 w-4 mr-1.5" /> PDF
-                </Button>
-              </div>
-            )}
           </div>
-        )}
-
-        {advancedOpen && (
-          <div className="border-t border-border pt-3 space-y-3">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Faixa de valor</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <CurrencyInput
-                    placeholder="Mín."
-                    value={minValue}
-                    onValueChange={setMinValue}
-                    className="h-9"
-                  />
-                  <CurrencyInput
-                    placeholder="Máx."
-                    value={maxValue}
-                    onValueChange={setMaxValue}
-                    className="h-9"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Fechamento previsto</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
-                  <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Etapa</Label>
-                <Select value={filterStage} onValueChange={setFilterStage}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todas etapas" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas etapas</SelectItem>
-                    {STAGES.map((stage) => (<SelectItem key={stage.id} value={stage.id}>{stage.label}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Sponsor</Label>
-                <Select value={filterSponsor} onValueChange={setFilterSponsor}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todos sponsors</SelectItem>
-                    <SelectItem value="none">Sem sponsor</SelectItem>
-                    {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
+  
+          {!filtersCollapsed && (
             <div className="flex items-center gap-2 flex-wrap">
+              <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
+                <SelectTrigger className="w-[210px] h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os funis</SelectItem>
+                  {funnels.map((funnel) => (
+                    <SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {isAdmin && (
+                <ResponsiveDialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
+                  <ResponsiveDialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9">
+                      <Plus className="h-4 w-4 mr-1.5" /> Funil
+                    </Button>
+                  </ResponsiveDialogTrigger>
+                  <ResponsiveDialogContent className="max-w-md">
+                    <ResponsiveDialogHeader>
+                      <ResponsiveDialogTitle>Novo funil</ResponsiveDialogTitle>
+                      <ResponsiveDialogDescription>Crie um funil separado para organizar oportunidades.</ResponsiveDialogDescription>
+                    </ResponsiveDialogHeader>
+                    <ResponsiveDialogBody>
+                    <div className="grid gap-4 py-2">
+                      <div className="grid gap-2">
+                        <Label htmlFor="funnel-name">Nome *</Label>
+                        <Input id="funnel-name" value={funnelForm.name} onChange={(e) => setFunnelForm({ ...funnelForm, name: e.target.value })} placeholder="Ex.: Patrocínios 2026" />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="funnel-description">Descrição</Label>
+                        <Textarea id="funnel-description" rows={3} value={funnelForm.description} onChange={(e) => setFunnelForm({ ...funnelForm, description: e.target.value })} />
+                      </div>
+                    </div>
+                    </ResponsiveDialogBody>
+                    <ResponsiveDialogFooter>
+                      <Button variant="outline" onClick={() => setFunnelDialogOpen(false)}>Cancelar</Button>
+                      <Button onClick={handleCreateFunnel}>Criar funil</Button>
+                    </ResponsiveDialogFooter>
+                  </ResponsiveDialogContent>
+                </ResponsiveDialog>
+              )}
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por marca, sponsor, projeto, notas ou responsável..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9"
+                />
+              </div>
+              <Select value={filterProperty} onValueChange={setFilterProperty}>
+                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os projetos</SelectItem>
+                  {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
+                </SelectContent>
+              </Select>
+              <Select value={filterAssignee} onValueChange={setFilterAssignee}>
+                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos responsáveis</SelectItem>
+                  <SelectItem value="none">Sem responsável</SelectItem>
+                  {profiles.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.full_name || p.company || p.id.slice(0, 8)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
-                variant={showNoActivityOnly ? "default" : "outline"}
+                variant={showStaleOnly ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowNoActivityOnly((value) => !value)}
+                onClick={() => setShowStaleOnly((s) => !s)}
                 className="h-9"
               >
-                <Activity className="h-4 w-4 mr-1.5" />
-                Sem atividade {noActivityCount > 0 && `(${noActivityCount})`}
+                <AlertTriangle className="h-4 w-4 mr-1.5" />
+                Paradas {staleCount > 0 && `(${staleCount})`}
               </Button>
               <Button
-                variant={showOverdueOnly ? "default" : "outline"}
+                variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowOverdueOnly((value) => !value)}
+                onClick={() => setAdvancedOpen((open) => !open)}
                 className="h-9"
               >
-                <Clock className="h-4 w-4 mr-1.5" />
-                Vencidas {overdueCount > 0 && `(${overdueCount})`}
+                <Filter className="h-4 w-4 mr-1.5" />
+                Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
               </Button>
               <div className="flex items-center gap-2">
-                <Label htmlFor="created-last-days" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
-                <NumberInput
-                  id="created-last-days"
-                  min="1"
-                  placeholder="X"
-                  value={createdLastDays}
-                  onValueChange={setCreatedLastDays}
-                  className="h-9 w-20"
-                />
-                <span className="text-xs text-muted-foreground">dias</span>
+                <PipelineSortSelect value={sortMode} onChange={setSortMode} />
+                {sortMode !== DEFAULT_PIPELINE_SORT_MODE && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9"
+                    onClick={() => setSortMode(DEFAULT_PIPELINE_SORT_MODE)}
+                    title="Limpar ordenação"
+                    aria-label="Limpar ordenação"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
-              {activeAdvancedFilters > 0 && (
-                <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
-                  <X className="h-4 w-4 mr-1.5" />
-                  Limpar avançados
-                </Button>
+              <PipelineViewToggle value={viewMode} onChange={setViewMode} />
+              {viewMode === "list" && (
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="h-9" onClick={handleExportCSV} disabled={sortedFiltered.length === 0}>
+                    <FileDown className="h-4 w-4 mr-1.5" /> CSV
+                  </Button>
+                  <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={sortedFiltered.length === 0}>
+                    <FileDown className="h-4 w-4 mr-1.5" /> PDF
+                  </Button>
+                </div>
               )}
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+  
+          {advancedOpen && (
+            <div className="border-t border-border pt-3 space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Faixa de valor</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CurrencyInput
+                      placeholder="Mín."
+                      value={minValue}
+                      onValueChange={setMinValue}
+                      className="h-9"
+                    />
+                    <CurrencyInput
+                      placeholder="Máx."
+                      value={maxValue}
+                      onValueChange={setMaxValue}
+                      className="h-9"
+                    />
+                  </div>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Fechamento previsto</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
+                    <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
+                  </div>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Etapa</Label>
+                  <Select value={filterStage} onValueChange={setFilterStage}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todas etapas" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas etapas</SelectItem>
+                      {STAGES.map((stage) => (<SelectItem key={stage.id} value={stage.id}>{stage.label}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Sponsor</Label>
+                  <Select value={filterSponsor} onValueChange={setFilterSponsor}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos sponsors</SelectItem>
+                      <SelectItem value="none">Sem sponsor</SelectItem>
+                      {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+  
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant={showNoActivityOnly ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowNoActivityOnly((value) => !value)}
+                  className="h-9"
+                >
+                  <Activity className="h-4 w-4 mr-1.5" />
+                  Sem atividade {noActivityCount > 0 && `(${noActivityCount})`}
+                </Button>
+                <Button
+                  variant={showOverdueOnly ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowOverdueOnly((value) => !value)}
+                  className="h-9"
+                >
+                  <Clock className="h-4 w-4 mr-1.5" />
+                  Vencidas {overdueCount > 0 && `(${overdueCount})`}
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="created-last-days" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
+                  <NumberInput
+                    id="created-last-days"
+                    min="1"
+                    placeholder="X"
+                    value={createdLastDays}
+                    onValueChange={setCreatedLastDays}
+                    className="h-9 w-20"
+                  />
+                  <span className="text-xs text-muted-foreground">dias</span>
+                </div>
+                {activeAdvancedFilters > 0 && (
+                  <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
+                    <X className="h-4 w-4 mr-1.5" />
+                    Limpar avançados
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       {loading ? (
         <LoadingSkeleton variant="quadro" />
+      ) : isMobile ? (
+        <PipelineMobile
+          etapas={effectiveStages}
+          porEtapa={grouped}
+          totais={totals}
+          etapa={etapaMobile}
+          onEtapa={setEtapaMobile}
+          onAbrir={setDrawerId}
+          onMover={podeEditar ? moveOpportunityToStage : undefined}
+          nomeDoProjeto={(id) => propertiesById[id] ?? null}
+          nomeDoResponsavel={(id) => profilesById[id] ?? null}
+          formatarValor={formatBRL}
+        />
       ) : viewMode === "kanban" ? (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2">
@@ -1388,15 +1531,16 @@ export default function Pipeline() {
                 stage={stage}
                 items={grouped[stage.id]}
                 total={totals[stage.id]}
-                onDelete={(id) => setDeleteId(id)}
+                editavel={podeEditar}
+                onDelete={podeEditar ? (id) => setDeleteId(id) : undefined}
                 onOpen={(id) => setDrawerId(id)}
                 propertiesById={propertiesById}
                 profilesById={profilesById}
                 profiles={profiles}
                 activitySummary={activitySummary}
                 prioritiesById={prioritiesById}
-                onAssigneeChange={handleQuickAssigneeChange}
-                onTaskAssigneeChange={handleQuickTaskAssigneeChange}
+                onAssigneeChange={podeEditar ? handleQuickAssigneeChange : undefined}
+                onTaskAssigneeChange={podeEditar ? handleQuickTaskAssigneeChange : undefined}
               />
             ))}
           </div>
@@ -1423,7 +1567,7 @@ export default function Pipeline() {
               ? "Crie a primeira oportunidade para acompanhar a negociação até o contrato."
               : "Ajuste a busca, o funil ou os filtros."
           }
-          action={opportunities.length === 0 && (
+          action={opportunities.length === 0 && podeEditar && (
             <Button onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4 mr-2" />Nova oportunidade</Button>
           )}
         />
@@ -1437,7 +1581,7 @@ export default function Pipeline() {
           sortMode={sortMode}
           onSortChange={setSortMode}
           onOpen={setDrawerId}
-          onDelete={setDeleteId}
+          onDelete={podeEditar ? setDeleteId : undefined}
           stages={effectiveStages}
         />
       ) : (
@@ -1448,10 +1592,20 @@ export default function Pipeline() {
           activitySummary={activitySummary}
           prioritiesById={prioritiesById}
           onOpen={setDrawerId}
-          onDelete={setDeleteId}
-          onStageChange={moveOpportunityToStage}
+          onDelete={podeEditar ? setDeleteId : undefined}
+          onStageChange={podeEditar ? moveOpportunityToStage : undefined}
           stages={effectiveStages}
         />
+      )}
+
+      {isMobile && podeEditar && (
+        // "Nova" fixa à esquerda, acima da barra inferior (o assistente fica à direita).
+        <Button
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 rounded-full shadow-lg"
+          onClick={() => setDialogOpen(true)}
+        >
+          <Plus className="h-4 w-4" aria-hidden /> Nova
+        </Button>
       )}
 
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
@@ -1467,12 +1621,13 @@ export default function Pipeline() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={!!pendingLossId} onOpenChange={(open) => { if (!open) { setPendingLossId(null); resetLossForm(); } }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Registrar oportunidade perdida</DialogTitle>
-            <DialogDescription>Informe os dados da perda antes de mover a oportunidade para Perdido.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={!!pendingLossId} onOpenChange={(open) => { if (!open) { setPendingLossId(null); resetLossForm(); } }}>
+        <ResponsiveDialogContent className="max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Registrar oportunidade perdida</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Informe os dados da perda antes de mover a oportunidade para Perdido.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <Label htmlFor="loss-reason">Motivo da perda *</Label>
@@ -1482,7 +1637,7 @@ export default function Pipeline() {
               <Label htmlFor="loss-comment">Comentário *</Label>
               <Textarea id="loss-comment" rows={3} maxLength={1000} value={lossForm.comment} onChange={(e) => setLossForm({ ...lossForm, comment: e.target.value })} placeholder="Contexto da decisão e próximos aprendizados" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="loss-competitor">Concorrente</Label>
                 <Input id="loss-competitor" maxLength={120} value={lossForm.competitor} onChange={(e) => setLossForm({ ...lossForm, competitor: e.target.value })} placeholder="Se houver" />
@@ -1493,12 +1648,13 @@ export default function Pipeline() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => { setPendingLossId(null); resetLossForm(); }}>Cancelar</Button>
             <Button onClick={handleConfirmLoss}>Registrar perda</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <MissingInfoDialog state={missingInfo} onOpenChange={(o) => !o && setMissingInfo(null)} />
 
@@ -1512,12 +1668,13 @@ export default function Pipeline() {
         onChanged={fetchData}
       />
 
-      <Dialog open={slaDialogOpen} onOpenChange={setSlaDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>SLAs por etapa</DialogTitle>
-            <DialogDescription>Defina o limite de dias que uma oportunidade pode ficar em cada etapa do funil selecionado.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={slaDialogOpen} onOpenChange={setSlaDialogOpen}>
+        <ResponsiveDialogContent className="max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>SLAs por etapa</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Defina o limite de dias que uma oportunidade pode ficar em cada etapa do funil selecionado.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="grid gap-3 py-2">
             {STAGES.map((stage) => (
               <div key={stage.id} className="grid grid-cols-[1fr_120px] items-center gap-3">
@@ -1535,12 +1692,13 @@ export default function Pipeline() {
               </div>
             ))}
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setSlaDialogOpen(false)}>Cancelar</Button>
             <Button onClick={handleSaveSlas} disabled={savingSlas}>{savingSlas && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Salvar SLAs</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <StageProbabilitiesDialog
         open={probDialogOpen}
@@ -1783,7 +1941,8 @@ function BoardRecommendations({
   recommendations: BoardRecommendation[];
   onToggle: (id: string) => void;
   onMove: (id: string, direction: "up" | "down") => void;
-  onCreateTasks: () => void;
+  /** Sem a função, quem só lê vê as sugestões sem virar tarefa. */
+  onCreateTasks?: () => void;
   creating: boolean;
   onDismiss: () => void;
 }) {
@@ -1799,10 +1958,12 @@ function BoardRecommendations({
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={onDismiss}>Dispensar</Button>
-          <Button size="sm" onClick={onCreateTasks} disabled={creating || selectedCount === 0}>
-            {creating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-            Criar {selectedCount} tarefa(s)
-          </Button>
+          {onCreateTasks && (
+            <Button size="sm" onClick={onCreateTasks} disabled={creating || selectedCount === 0}>
+              {creating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              Criar {selectedCount} tarefa(s)
+            </Button>
+          )}
         </div>
       </div>
       <div className="space-y-2">
@@ -1906,7 +2067,7 @@ function PipelineTableView({
   sortMode: SortMode;
   onSortChange: (sortMode: SortMode) => void;
   onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   const toggleSort = (asc: SortMode, desc: SortMode) => onSortChange(sortMode === asc ? desc : asc);
 
@@ -1965,7 +2126,7 @@ function PipelineTableView({
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Button
+                    {onDelete && <Button
                       aria-label="Excluir oportunidade"
                       variant="ghost"
                       size="icon"
@@ -1976,7 +2137,7 @@ function PipelineTableView({
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </Button>}
                   </td>
                 </tr>
               );
@@ -2006,8 +2167,8 @@ function PipelineCompactView({
   activitySummary: Record<string, ActivitySummary>;
   prioritiesById: Record<string, OpportunityPriority>;
   onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
-  onStageChange: (opp: Opportunity, stage: Stage) => void;
+  onDelete?: (id: string) => void;
+  onStageChange?: (opp: Opportunity, stage: Stage) => void;
 }) {
   return (
     <div className="grid gap-2">
@@ -2048,7 +2209,7 @@ function PipelineCompactView({
               </div>
               <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                 <span className="font-semibold text-primary whitespace-nowrap">{formatBRL(Number(opp.value))}</span>
-                <Select value={opp.stage} onValueChange={(value) => onStageChange(opp, value as Stage)}>
+                {onStageChange && <Select value={opp.stage} onValueChange={(value) => onStageChange(opp, value as Stage)}>
                   <SelectTrigger className="h-8 w-[150px] text-xs bg-background">
                     <SelectValue />
                   </SelectTrigger>
@@ -2057,7 +2218,7 @@ function PipelineCompactView({
                       <SelectItem key={stageOption.id} value={stageOption.id}>{stageOption.label}</SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </Select>}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -2070,7 +2231,7 @@ function PipelineCompactView({
                 >
                   <PanelRightOpen className="h-4 w-4" />
                 </Button>
-                <Button
+                {onDelete && <Button
                   aria-label="Excluir oportunidade"
                   variant="ghost"
                   size="icon"
@@ -2081,7 +2242,7 @@ function PipelineCompactView({
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
-                </Button>
+                </Button>}
               </div>
             </div>
           </Card>
@@ -2095,6 +2256,7 @@ function KanbanColumn({
   stage,
   items,
   total,
+  editavel,
   onDelete,
   onOpen,
   propertiesById,
@@ -2108,17 +2270,19 @@ function KanbanColumn({
   stage: { id: Stage; label: string; color: string; slaDays: number | null };
   items: Opportunity[];
   total: number;
-  onDelete: (id: string) => void;
+  /** Sem escrita no Funil, os cards não arrastam (BP-29). */
+  editavel: boolean;
+  onDelete?: (id: string) => void;
   onOpen: (id: string) => void;
   propertiesById: Record<string, string>;
   profilesById: Record<string, string>;
   profiles: Profile[];
   activitySummary: Record<string, ActivitySummary>;
   prioritiesById: Record<string, OpportunityPriority>;
-  onAssigneeChange: (oppId: string, assigneeId: string | null) => void;
-  onTaskAssigneeChange: (activityId: string, assigneeId: string) => void;
+  onAssigneeChange?: (oppId: string, assigneeId: string | null) => void;
+  onTaskAssigneeChange?: (activityId: string, assigneeId: string) => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id, disabled: !editavel });
   return (
     <div
       ref={setNodeRef}
@@ -2146,6 +2310,7 @@ function KanbanColumn({
             nextActivity={activitySummary[o.id]?.nextActivity ?? null}
             priority={prioritiesById[o.id]}
             profiles={profiles}
+            editavel={editavel}
             onDelete={onDelete}
             onOpen={onOpen}
             onAssigneeChange={onAssigneeChange}
@@ -2154,7 +2319,7 @@ function KanbanColumn({
         ))}
         {items.length === 0 && (
           <div className="text-xs text-muted-foreground text-center py-6 border border-dashed rounded-md">
-            Solte aqui
+            {editavel ? "Solte aqui" : "Nenhuma oportunidade"}
           </div>
         )}
       </div>
@@ -2170,6 +2335,7 @@ function DraggableCard({
   nextActivity,
   priority,
   profiles,
+  editavel,
   onDelete,
   onOpen,
   onAssigneeChange,
@@ -2182,12 +2348,13 @@ function DraggableCard({
   nextActivity: NextActivity | null;
   priority?: OpportunityPriority;
   profiles: Profile[];
-  onDelete: (id: string) => void;
+  editavel: boolean;
+  onDelete?: (id: string) => void;
   onOpen: (id: string) => void;
-  onAssigneeChange: (oppId: string, assigneeId: string | null) => void;
-  onTaskAssigneeChange: (activityId: string, assigneeId: string) => void;
+  onAssigneeChange?: (oppId: string, assigneeId: string | null) => void;
+  onTaskAssigneeChange?: (activityId: string, assigneeId: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: opp.id });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: opp.id, disabled: !editavel });
   return (
     <div ref={setNodeRef} {...attributes} className={isDragging ? "opacity-40" : ""}>
       <OpportunityCard
@@ -2198,7 +2365,7 @@ function DraggableCard({
         nextActivity={nextActivity}
         priority={priority}
         profiles={profiles}
-        dragHandleProps={listeners}
+        dragHandleProps={editavel ? listeners : undefined}
         onDelete={onDelete}
         onOpen={onOpen}
         onAssigneeChange={onAssigneeChange}
@@ -2249,14 +2416,16 @@ function OpportunityCard({
       {...clicavel(() => onOpen?.(opp.id))}
     >
       <div className="flex items-start gap-2">
-        <button
-          {...dragHandleProps}
-          className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing pt-0.5"
-          aria-label="Arrastar"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        {(dragHandleProps || dragging) && (
+          <button
+            {...dragHandleProps}
+            className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing pt-0.5"
+            aria-label="Arrastar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        )}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <h4 className="font-semibold text-sm break-words">{opp.brand}</h4>

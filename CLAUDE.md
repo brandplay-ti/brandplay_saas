@@ -169,7 +169,8 @@ npm run build                  # build de produção
 npm run lint                   # ESLint
 npm run type-check             # tsc --noEmit
 npm test                       # Vitest (unitário)
-npm run test:e2e               # Playwright
+npm run test:e2e               # Playwright (desktop e celular)
+npm run test:e2e:mobile        # só os projetos de celular (specs com @mobile)
 
 npm run supabase:chaves        # gera os segredos do stack local (cole em docker/supabase/.env)
 npm run supabase:up            # sobe o Supabase local (Docker)
@@ -449,7 +450,7 @@ feature/* → PR → dev → PR → hml (homologação) → PR → main (produç
 
 - **CI** (`.github/workflows/ci.yml`): portal (lint não bloqueante por dívida
   herdada, type-check, test, build), funcoes (`deno test` de
-  `supabase/functions/_shared/`, `admin-ai/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
+  `supabase/functions/_shared/`, `admin-ai/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
   limpo, idempotência, seed, testes de RLS).
 - **CD**: o Dockploy publica cada ambiente a partir da branch dele. O
   workflow `Deploy (VPS)` é manual e **não escreve no banco** — só lista

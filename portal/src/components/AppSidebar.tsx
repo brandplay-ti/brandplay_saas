@@ -23,6 +23,7 @@ export const AppSidebar = () => {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const location = useLocation();
+
   const { can, clientType, isAdmin, loading } = useOrganization();
   // Só o atalho: a área /admin se protege sozinha (layout + banco).
   // O atalho para /admin vale para a equipe inteira: superadmin e suporte (0046).

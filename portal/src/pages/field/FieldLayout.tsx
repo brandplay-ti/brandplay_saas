@@ -6,6 +6,7 @@ import { OrganizationProvider } from "@/hooks/useOrganization";
 import { Truck, ListChecks, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { Logo } from "@/components/Logo";
 
 const FieldLayout = () => {
   const { user, loading } = useAuth();
@@ -33,9 +34,7 @@ const FieldLayout = () => {
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="flex items-center justify-between px-4 h-14">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground font-bold text-sm">
-              📸
-            </div>
+            <Logo showWordmark={false} sizeClassName="h-8" />
             <div>
               <h1 className="text-sm font-semibold leading-none">Campo</h1>
               <p className="text-[10px] text-muted-foreground">App operacional</p>
@@ -62,7 +61,7 @@ const FieldLayout = () => {
         </OrganizationProvider>
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <nav aria-label="Navegação do campo" className="fixed bottom-0 inset-x-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="grid grid-cols-2 h-16">
           <NavLink
             to="/campo"
