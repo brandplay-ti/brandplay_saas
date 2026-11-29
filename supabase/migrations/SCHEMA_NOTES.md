@@ -1182,3 +1182,47 @@ Suposições:
   Renomear um id no portal faz o guia daquela tela reaparecer.
 - Sem limite por plano e sem retenção: no máximo uma linha por tela, membro
   e organização.
+
+## Chave de IA própria pelo cliente (0051, BP-7.19, ADR-0016)
+
+O owner/admin cadastra, testa, troca e remove a chave de IA da própria
+organização pela Edge Function `ia-chave-propria`. `ai_credentials` continua
+sem nenhuma policy para `authenticated`: a gravação é da função, com service
+role, depois de conferir papel e cobrança com o token do usuário.
+
+- `ai_credentials.revoked_origin`: por que a chave saiu de uso. Valores:
+  - `cliente`: o owner/admin removeu;
+  - `suporte`: o superadmin revogou pela `admin-ai`;
+  - `troca`: outra chave entrou no lugar, por qualquer um dos dois.
+
+  Só existe em chave revogada. As revogadas antes da 0051 ficam sem origem.
+- `ai_credential_events`: auditoria das ações do cliente (`cadastrada`,
+  `trocada`, `removida`), com ator, fornecedor, final da chave e, na troca, o
+  final anterior.
+  - Leitura: `has_org_role(owner, admin)` mais o bloqueio de cobrança (0026).
+  - Escrita: nenhuma para `authenticated`.
+  - As ações do superadmin seguem em `platform_admin_audit_log`.
+- `ia_chave_propria(_org_id)`: a leitura do portal.
+  - Owner/admin recebem fornecedor, final da chave, estado e datas.
+  - Os demais membros recebem só `existe` e `fornecedor`.
+  - Quem não é membro, ou está em organização bloqueada, recebe
+    `insufficient_privilege`.
+
+  O estado sai da linha mais recente (a ativa primeiro):
+
+  | Situação da linha | Estado |
+  | --- | --- |
+  | ativa, `last_error = chave_invalida` | `invalida` |
+  | ativa, `last_error = sem_saldo` | `sem_saldo` |
+  | ativa, outro `last_error` ou nenhum | `ativa` |
+  | revogada pelo suporte | `revogada_suporte` |
+  | removida pelo cliente ou trocada | nenhuma chave |
+
+Testes em `supabase/tests/chave_ia_propria.sql`.
+
+Suposições:
+
+- Erros passageiros do fornecedor (`limite_taxa`, `indisponivel`,
+  `resposta_invalida`) não mudam o estado na tela: a chave segue "ativa".
+- "Revogada pelo suporte" só aparece enquanto o cliente não cadastrar outra.
+  Para os demais membros, ela some (não há chave em uso).

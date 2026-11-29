@@ -50,6 +50,47 @@ export type Database = {
           },
         ]
       }
+      ai_credential_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          key_hint: string
+          organization_id: string
+          previous_key_hint: string | null
+          provider: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          key_hint: string
+          organization_id: string
+          previous_key_hint?: string | null
+          provider: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          key_hint?: string
+          organization_id?: string
+          previous_key_hint?: string | null
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credential_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_credentials: {
         Row: {
           created_at: string
@@ -69,6 +110,7 @@ export type Database = {
           provider: string
           revoked_at: string | null
           revoked_by: string | null
+          revoked_origin: string | null
           status: string
           updated_at: string
         }
@@ -90,6 +132,7 @@ export type Database = {
           provider: string
           revoked_at?: string | null
           revoked_by?: string | null
+          revoked_origin?: string | null
           status?: string
           updated_at?: string
         }
@@ -111,6 +154,7 @@ export type Database = {
           provider?: string
           revoked_at?: string | null
           revoked_by?: string | null
+          revoked_origin?: string | null
           status?: string
           updated_at?: string
         }
@@ -6518,6 +6562,7 @@ export type Database = {
         Returns: boolean
       }
       ia_consumo_detalhado: { Args: { _org_id: string }; Returns: Json }
+      ia_chave_propria: { Args: { _org_id: string }; Returns: Json }
       ia_consumo_organizacao: { Args: { _org_id: string }; Returns: Json }
       ia_parametros: {
         Args: { _org_id: string }

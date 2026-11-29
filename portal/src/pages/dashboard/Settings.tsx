@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Users, Building2, ArrowRight, Sparkles } from "lucide-react";
 import { IaConsumoCard } from "@/components/settings/IaConsumoCard";
+import { ChavePropriaIaCard } from "@/components/settings/ChavePropriaIaCard";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -57,11 +58,11 @@ const Settings = () => {
           <TabsTrigger value="team">
             <Users className="h-4 w-4 mr-2" /> Usuários & Permissões
           </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="ia">
-              <Sparkles className="h-4 w-4 mr-2" /> IA
-            </TabsTrigger>
-          )}
+          {/* Todos os membros veem se a organização usa chave própria; consumo
+              e gestão da chave são de owner/admin (BP-7.19). */}
+          <TabsTrigger value="ia">
+            <Sparkles className="h-4 w-4 mr-2" /> IA
+          </TabsTrigger>
         </AbasRolaveis>
 
         <TabsContent value="organization" className="space-y-4">
@@ -69,11 +70,10 @@ const Settings = () => {
           <BrandKitCard />
         </TabsContent>
 
-        {isAdmin && (
-          <TabsContent value="ia">
-            <IaConsumoCard />
-          </TabsContent>
-        )}
+        <TabsContent value="ia" className="space-y-4">
+          <IaConsumoCard />
+          <ChavePropriaIaCard />
+        </TabsContent>
 
         <TabsContent value="team" className="space-y-4">
           <Card>

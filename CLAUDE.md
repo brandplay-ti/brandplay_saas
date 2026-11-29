@@ -125,7 +125,9 @@ O npm roda em workspaces: os comandos do portal (`dev`, `build`, `lint`,
 - **IA multi-fornecedor** (ADR-0010): OpenAI, Google Gemini e Anthropic via
   camada `_shared/ai/`; credenciais cifradas no banco (`AI_KEYS_MASTER_KEY`);
   semente opcional `AI_DEFAULT_*`; gestão em `/admin/ia` e Edge Function
-  `admin-ai`. Runbook: `docs/runbooks/ia.md`.
+  `admin-ai`; o owner/admin cadastra a chave da própria organização em
+  Configurações → IA, pela `ia-chave-propria` (ADR-0016). Runbook:
+  `docs/runbooks/ia.md`.
 - Resend (e-mail transacional) — chave apenas em Edge Functions.
 - Stripe (cobrança da organização: planos, teste grátis, assinatura) —
   `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` apenas em Edge Functions
@@ -450,7 +452,7 @@ feature/* → PR → dev → PR → hml (homologação) → PR → main (produç
 
 - **CI** (`.github/workflows/ci.yml`): portal (lint não bloqueante por dívida
   herdada, type-check, test, build), funcoes (`deno test` de
-  `supabase/functions/_shared/`, `admin-ai/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
+  `supabase/functions/_shared/`, `admin-ai/`, `ia-chave-propria/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
   limpo, idempotência, seed, testes de RLS).
 - **CD**: o Dockploy publica cada ambiente a partir da branch dele. O
   workflow `Deploy (VPS)` é manual e **não escreve no banco** — só lista

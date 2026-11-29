@@ -87,6 +87,10 @@ estender esse fluxo.
   `organization_id` derivado do JWT/`organization_members`, nunca do body;
   nunca logue prompt, resposta ou chave. **`admin-ai`** — só superadmin ativo;
   auditar em `platform_admin_audit_log`; resposta e auditoria só com `key_hint`.
+  **`ia-chave-propria`** (ADR-0016) — só owner/admin ativo da organização,
+  conferido com o token do usuário (o `organization_id` do corpo só escolhe);
+  organização bloqueada pela cobrança recusada; auditar em
+  `ai_credential_events`; resposta, aviso e log só com `key_hint`.
 - **Suporte da plataforma** (`platform_admins.role = 'suporte'`, 0046) — lê
   pela `is_platform_staff()`/`platform_staff_require()` só o que a demanda deu
   a ele (clientes, ficha, desconto, baixa, sessão de suporte). Função ou Edge

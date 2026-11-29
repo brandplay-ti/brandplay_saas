@@ -14,7 +14,7 @@ interface ConsumoIa {
   requisicoes_mes?: number;
 }
 
-/** IA-33 — consumo da organização para owner/admin (sem fornecedor nem chave). */
+/** IA-33 — consumo da organização para owner/admin. A chave própria fica no ChavePropriaIaCard (BP-7.19). */
 export const IaConsumoCard = () => {
   const { orgId, isAdmin } = useOrganization();
   const query = useQuery({
@@ -63,7 +63,7 @@ export const IaConsumoCard = () => {
           <Sparkles className="h-5 w-5" /> Uso de IA
         </CardTitle>
         <CardDescription>
-          Consumo estimado do mês da organização. Detalhes de fornecedor e chaves ficam só com a equipe Brandplay.
+          Consumo estimado do mês da organização, com a chave da plataforma ou a sua.
         </CardDescription>
       </CardHeader>
       <CardContent>

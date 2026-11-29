@@ -13,7 +13,8 @@ publicar homologação/produção; não é pré-requisito para desenvolver local
 | Quem | Onde | O quê |
 | ---- | ---- | ----- |
 | Superadmin da plataforma | `/admin/ia` | Chave padrão, chaves por cliente, orçamento, preços de modelo |
-| Owner/admin da organização | Configurações → IA | Consumo do mês (sem ver chave ou fornecedor) |
+| Owner/admin da organização | Configurações → IA | Consumo do mês; cadastra, testa, troca e remove a chave própria (ADR-0016) |
+| Demais membros | Configurações → IA | Só se a organização usa chave própria, e de qual fornecedor |
 | Desenvolvimento | Local + CI | `deno test`, `npm run supabase:test`, `npm run supabase:avaliar-ia` |
 
 Concessão de superadmin: `docs/runbooks/superadmin.md`.
@@ -77,6 +78,19 @@ admin também regrava com a mestra atual.
    com valores **oficiais do fornecedor convertidos para reais** (ver abaixo).
 
 ## Chave exclusiva por cliente
+
+Desde a ADR-0016 o próprio owner/admin cadastra a chave em Configurações → IA
+("Usar a minha chave"), pela Edge Function `ia-chave-propria`. Os modelos são
+os padrão do fornecedor. Cada ação do cliente fica em `ai_credential_events`
+e gera aviso aos superadmins (categoria `ia_chave_propria`). O superadmin
+continua podendo cadastrar pelo fluxo abaixo e revogar em `/admin/ia`; a
+revogação aparece ao cliente como "revogada pelo suporte".
+
+Quando a chave própria falha (`chave_invalida`, `sem_saldo`), a IA da
+organização para até ela ser corrigida (não cai na chave da plataforma), e o
+aviso vai aos superadmins e ao owner/admin.
+
+Pelo superadmin:
 
 1. Em `/admin/ia`, abra o cliente → credencial exclusiva (mesmo fluxo: testar,
    salvar, auditar).

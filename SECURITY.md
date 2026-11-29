@@ -25,7 +25,9 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   `estimate-activation-values`, entre outras) passam pela camada `_shared/ai/` (ADR-0010): credencial por
   organização (OpenAI, Gemini ou Anthropic), guardas de orçamento e registro em
   `ai_usage_events`. Chaves de fornecedor ficam cifradas em `ai_credentials`;
-  a Edge Function `admin-ai` grava e testa credenciais (superadmin). Nunca
+  a Edge Function `admin-ai` grava e testa credenciais (superadmin), e a
+  `ia-chave-propria` deixa o owner/admin cadastrar a chave da própria
+  organização (ADR-0016), conferindo papel e cobrança pelo token. Nunca
   exponha `AI_KEYS_MASTER_KEY`, `AI_DEFAULT_API_KEY` nem chaves de cliente no
   client (`VITE_*`) ou em logs.
 
