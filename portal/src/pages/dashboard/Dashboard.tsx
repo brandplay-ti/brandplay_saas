@@ -20,12 +20,16 @@ import {
   EyeOff,
   RotateCcw,
   Sparkles,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import { NextStepsAI } from "@/components/pipeline/NextStepsAI";
 import { NextActionsWidget } from "@/components/sponsors/NextActionsWidget";
 import { ChurnRiskWidget } from "@/components/dashboard/ChurnRiskWidget";
 import { PrimeirosPassosWidget } from "@/components/dashboard/PrimeirosPassosWidget";
 import { usePrimeirosPassos } from "@/hooks/usePrimeirosPassos";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ordemNoCelular } from "@/lib/painelMobile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -121,6 +125,7 @@ const Dashboard = () => {
   const marca = clientType === "marca";
   const temVendas = can("vendas");
   const { guia } = usePrimeirosPassos();
+  const isMobile = useIsMobile();
   // Funil e propostas só com o módulo vendas; o risco de churn é a visão de
   // quem vende patrocínio e fica fora da marca (plano-visao-de-marca.md, D8).
   // O guia de primeiros passos some sozinho quando os passos do membro acabam
@@ -226,6 +231,15 @@ const Dashboard = () => {
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
     savePrefs(next);
+  };
+
+  // No celular não há arraste (HTML5 drag não funciona no toque): Personalizar
+  // ganha botões de subir e descer, que pulam os widgets indisponíveis (MOB-10).
+  const moverUmaPosicao = (id: WidgetId, direcao: -1 | 1) => {
+    const from = widgets.findIndex((w) => w.id === id);
+    let to = from + direcao;
+    while (to >= 0 && to < widgets.length && !widgetDisponivel(widgets[to].id)) to += direcao;
+    moveWidget(from, to);
   };
 
   const resetPrefs = () => savePrefs(DEFAULT_WIDGETS);
@@ -343,7 +357,7 @@ const Dashboard = () => {
               <CardTitle className="text-base">Fluxo de caixa</CardTitle>
               <Link to="/dashboard/financeiro" className="text-xs text-primary hover:underline">Ver financeiro</Link>
             </CardHeader>
-            <CardContent className="h-64">
+            <CardContent className="h-48 md:h-64">
               <ResponsiveContainer>
                 <BarChart data={cashflow}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -365,7 +379,7 @@ const Dashboard = () => {
               <CardTitle className="text-base">Funil</CardTitle>
               <Link to="/dashboard/pipeline" className="text-xs text-primary hover:underline">Pipeline</Link>
             </CardHeader>
-            <CardContent className="h-64">
+            <CardContent className="h-48 md:h-64">
               <ResponsiveContainer>
                 <BarChart data={funnel} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" />
@@ -490,7 +504,9 @@ const Dashboard = () => {
   };
 
   // Group consecutive non-full widgets in a 3-col grid for layout coherence
-  const visibleWidgets = widgets.filter((w) => w.visible && widgetDisponivel(w.id));
+  const visiveis = widgets.filter((w) => w.visible && widgetDisponivel(w.id));
+  // No celular, uma coluna com atrasos e próximas ações primeiro (MOB-10).
+  const visibleWidgets = isMobile ? ordemNoCelular(visiveis) : visiveis;
   const renderedRows: React.ReactNode[] = [];
   let buffer: WidgetId[] = [];
   const flushBuffer = (key: string) => {
@@ -527,18 +543,23 @@ const Dashboard = () => {
                 <Settings2 className="h-4 w-4 mr-2" /> Personalizar
               </Button>
             </SheetTrigger>
-            <SheetContent>
-              <SheetHeader>
+            <SheetContent
+              side={isMobile ? "bottom" : "right"}
+              className={isMobile ? "max-h-[90dvh] overflow-y-auto rounded-t-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))]" : undefined}
+            >
+              <SheetHeader className="text-left">
                 <SheetTitle>Personalizar dashboard</SheetTitle>
                 <SheetDescription>
-                  Arraste para reordenar e use o switch para mostrar/ocultar widgets. Salvo automaticamente.
+                  {isMobile
+                    ? "Use as setas para reordenar e o switch para mostrar ou ocultar. No celular, entregas atrasadas e próximas ações aparecem primeiro. Salvo automaticamente."
+                    : "Arraste para reordenar e use o switch para mostrar/ocultar widgets. Salvo automaticamente."}
                 </SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-2">
                 {widgets.map((w, idx) => widgetDisponivel(w.id) && (
                   <div
                     key={w.id}
-                    draggable
+                    draggable={!isMobile}
                     onDragStart={() => setDraggedId(w.id)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => {
@@ -549,16 +570,27 @@ const Dashboard = () => {
                     }}
                     className={`flex items-center gap-3 rounded-md border border-border p-3 bg-card ${
                       draggedId === w.id ? "opacity-50" : ""
-                    } cursor-move hover:border-primary/40`}
+                    } ${isMobile ? "" : "cursor-move"} hover:border-primary/40`}
                   >
-                    <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
+                    {isMobile ? (
+                      <div className="-ml-2 flex shrink-0">
+                        <Button variant="ghost" size="icon" onClick={() => moverUmaPosicao(w.id, -1)} aria-label={`Subir ${WIDGET_META[w.id].label}`}>
+                          <ChevronUp className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => moverUmaPosicao(w.id, 1)} aria-label={`Descer ${WIDGET_META[w.id].label}`}>
+                          <ChevronDown className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
+                    )}
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">{WIDGET_META[w.id].label}</div>
                       <div className="text-xs text-muted-foreground flex items-center gap-1">
                         {w.visible ? <><Eye className="h-3 w-3" /> Visível</> : <><EyeOff className="h-3 w-3" /> Oculto</>}
                       </div>
                     </div>
-                    <Switch checked={w.visible} onCheckedChange={() => toggleVisible(w.id)} />
+                    <Switch checked={w.visible} onCheckedChange={() => toggleVisible(w.id)} aria-label={`Mostrar ${WIDGET_META[w.id].label}`} />
                   </div>
                 ))}
                 <Button variant="ghost" size="sm" className="w-full mt-2" onClick={resetPrefs}>
@@ -594,7 +626,7 @@ const KpiCard = ({ icon, label, value, accent }: { icon: React.ReactNode; label:
       <div className="flex items-center justify-between text-muted-foreground text-xs">
         <span>{label}</span>{icon}
       </div>
-      <div className={`text-xl font-bold mt-1 ${accent ?? ""}`}>{value}</div>
+      <div className={`text-lg md:text-xl font-bold mt-1 break-words ${accent ?? ""}`}>{value}</div>
     </CardContent>
   </Card>
 );
