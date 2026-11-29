@@ -56,14 +56,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { AbasRolaveis } from "@/components/common/AbasRolaveis";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { toast } from "sonner";
 import {
   Plus,
@@ -91,7 +83,7 @@ import { buildContractClauses, CONTRACT_SECTION_TITLES } from "@/lib/contractCla
 
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/common/PageHeader";
-import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
@@ -569,62 +561,47 @@ export default function Contracts() {
           )}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Título</TableHead>
-                  <TableHead>Marca</TableHead>
-                  <TableHead>Projeto</TableHead>
-                  <TableHead>Vigência</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((c) => (
-                  <TableRow
-                    key={c.id}
-                    className={`cursor-pointer hover:bg-muted/50 ${FOCO_CLICAVEL}`}
-                    {...clicavel(() => setDetailId(c.id), { linha: true })}
-                  >
-                    <TableCell className="font-mono text-xs text-muted-foreground">{c.contract_number ?? "—"}</TableCell>
-                    <TableCell className="font-medium">{c.title}</TableCell>
-                    <TableCell>{c.brand}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {c.property_id ? propertiesById[c.property_id] ?? "—" : "—"}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDate(c.start_date)} → {formatDate(c.end_date)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">{formatBRL(Number(c.total_value))}</TableCell>
-                    <TableCell>
-                      <StatusBadge tone={STATUS_META[c.status].tone}>
-                        {STATUS_META[c.status].label}
-                      </StatusBadge>
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {isAdmin && (
-                        <Button
-                          aria-label="Excluir contrato"
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => setDeleteId(c.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+        // Tabela no desktop, cartões no celular (MOB-18): título, status, marca,
+        // valor e vigência; número e projeto ficam só na tabela e no detalhe.
+        <ListaResponsiva
+          itens={filtered}
+          chave={(c) => c.id}
+          onAbrir={(c) => setDetailId(c.id)}
+          nomeDoItem="contrato"
+          acoes={isAdmin ? [{ rotulo: "Excluir", icone: Trash2, destrutiva: true, onSelect: (c) => setDeleteId(c.id) }] : []}
+          colunas={[
+            { id: "numero", cabecalho: "Número", papel: "oculta", className: "font-mono text-xs text-muted-foreground", celula: (c) => c.contract_number ?? "—" },
+            { id: "titulo", cabecalho: "Título", papel: "titulo", className: "font-medium", celula: (c) => c.title },
+            { id: "marca", cabecalho: "Marca", celula: (c) => c.brand },
+            {
+              id: "projeto",
+              cabecalho: "Projeto",
+              papel: "oculta",
+              className: "text-muted-foreground",
+              celula: (c) => (c.property_id ? propertiesById[c.property_id] ?? "—" : "—"),
+            },
+            {
+              id: "vigencia",
+              cabecalho: "Vigência",
+              rotulo: "Vigência",
+              className: "text-xs text-muted-foreground whitespace-nowrap",
+              celula: (c) => `${formatDate(c.start_date)} → ${formatDate(c.end_date)}`,
+            },
+            {
+              id: "valor",
+              cabecalho: "Valor",
+              cabecalhoClassName: "text-right",
+              className: "text-right font-medium",
+              celula: (c) => formatBRL(Number(c.total_value)),
+            },
+            {
+              id: "status",
+              cabecalho: "Status",
+              papel: "status",
+              celula: (c) => <StatusBadge tone={STATUS_META[c.status].tone}>{STATUS_META[c.status].label}</StatusBadge>,
+            },
+          ]}
+        />
       )}
 
       <ContractDetail

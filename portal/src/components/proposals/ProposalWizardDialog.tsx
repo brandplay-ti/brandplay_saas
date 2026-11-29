@@ -13,7 +13,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from "@/components/common/ResponsiveDialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -391,13 +392,13 @@ export function ProposalWizardDialog({ sponsors = [], properties = [], proposta,
 
         {step === 2 && out && (
           <Tabs defaultValue="concept">
-            <TabsList className={proposta ? "grid grid-cols-4" : "grid grid-cols-5"}>
+            <AbasRolaveis className={proposta ? "md:grid md:grid-cols-4" : "md:grid md:grid-cols-5"}>
               <TabsTrigger value="concept">Conceito</TabsTrigger>
               {!proposta && <TabsTrigger value="items">Entregas</TabsTrigger>}
               <TabsTrigger value="deck">Deck</TabsTrigger>
               <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
               <TabsTrigger value="email">E-mail</TabsTrigger>
-            </TabsList>
+            </AbasRolaveis>
 
             <TabsContent value="concept" className="space-y-3 pt-3">
               <div>

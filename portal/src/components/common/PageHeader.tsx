@@ -20,7 +20,7 @@ export const PageHeader = ({ title, description, icon: Icon, actions, className 
   // espremer o título (com flex-row puro o título quebrava letra por letra).
   <div className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}>
     <div className="min-w-0 max-w-full">
-      <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight md:text-3xl">
+      <h1 className="flex items-center gap-2 text-[22px] font-bold tracking-tight md:text-3xl">
         {Icon && <Icon className="h-6 w-6 shrink-0 text-primary" aria-hidden />}
         <span className="min-w-0 break-words">{title}</span>
       </h1>

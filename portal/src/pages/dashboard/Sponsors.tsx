@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import { withProfileNames } from "@/lib/profileNames";
 import { useAuth } from "@/hooks/useAuth";
@@ -90,6 +91,7 @@ export default function Sponsors() {
     try { return JSON.parse(localStorage.getItem(VIEW_KEY) || "{}"); } catch { return {}; }
   })();
 
+  const isMobile = useIsMobile();
   const [layout, setLayout] = useState<"table" | "cards">(stored.layout === "cards" ? "cards" : "table");
   const [search, setSearch] = useFiltroSalvo("patrocinadores", "search", "");
   const [lifecycleFilter, setLifecycleFilter] = useFiltroSalvo("patrocinadores", "lifecycleFilter", "all");
@@ -439,7 +441,8 @@ export default function Sponsors() {
                 <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" />Nova conta</Button>
               )}
             />
-          ) : layout === "cards" ? (
+          ) : layout === "cards" || isMobile ? (
+            // No celular, sempre cartões (MOB-18): a tabela tem 9 colunas.
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((s) => (
                 <button key={s.id} onClick={() => navigate(`/dashboard/patrocinadores/${s.id}`)} className="text-left rounded-lg border bg-card p-4 hover:shadow-md transition-shadow">

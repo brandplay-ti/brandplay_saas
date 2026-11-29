@@ -15,14 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -50,7 +42,7 @@ import {
 } from "recharts";
 import { dataLocal } from "@/lib/datas";
 import { PageHeader } from "@/components/common/PageHeader";
-import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
@@ -403,56 +395,66 @@ export default function Finance() {
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Contrato</TableHead>
-                    <TableHead>Marca</TableHead>
-                    <TableHead>Parcela</TableHead>
-                    <TableHead>Vencimento</TableHead>
-                    <TableHead>Valor</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Ação</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((r) => (
-                    <TableRow key={r.id} className={`cursor-pointer ${FOCO_CLICAVEL}`} {...clicavel(() => openDetail(r), { linha: true })}>
-                      <TableCell className="font-medium">
-                        {r.contract_title}
-                        {r.contract_number && (
-                          <span className="text-xs text-muted-foreground ml-2">#{r.contract_number}</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{r.contract_brand}</TableCell>
-                      <TableCell>
-                        {r.installment_number}/{r.total_installments}
-                      </TableCell>
-                      <TableCell>{fmtDate(r.due_date)}</TableCell>
-                      <TableCell className="font-medium">{fmtBRL(r.amount)}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={statusConfig[r.status].tone}>
-                          {statusConfig[r.status].label}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDetail(r);
-                          }}
-                        >
-                          Detalhes
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            // Tabela no desktop, cartões no celular (MOB-18).
+            <ListaResponsiva
+              itens={filtered}
+              chave={(r) => r.id}
+              onAbrir={openDetail}
+              nomeDoItem="parcela"
+              colunas={[
+                {
+                  id: "contrato",
+                  cabecalho: "Contrato",
+                  papel: "titulo",
+                  className: "font-medium",
+                  celula: (r) => (
+                    <>
+                      {r.contract_title}
+                      {r.contract_number && <span className="text-xs text-muted-foreground ml-2">#{r.contract_number}</span>}
+                    </>
+                  ),
+                },
+                { id: "marca", cabecalho: "Marca", celula: (r) => r.contract_brand },
+                {
+                  id: "parcela",
+                  cabecalho: "Parcela",
+                  rotulo: "Parcela",
+                  celula: (r) => `${r.installment_number}/${r.total_installments}`,
+                },
+                {
+                  id: "vencimento",
+                  cabecalho: "Vencimento",
+                  celula: (r) => fmtDate(r.due_date),
+                  celulaNoCartao: (r) => `Vence ${fmtDate(r.due_date)} · ${fmtBRL(r.amount)}`,
+                },
+                { id: "valor", cabecalho: "Valor", papel: "oculta", className: "font-medium", celula: (r) => fmtBRL(r.amount) },
+                {
+                  id: "status",
+                  cabecalho: "Status",
+                  papel: "status",
+                  celula: (r) => <StatusBadge tone={statusConfig[r.status].tone}>{statusConfig[r.status].label}</StatusBadge>,
+                },
+                {
+                  id: "acao",
+                  cabecalho: "Ação",
+                  papel: "oculta",
+                  cabecalhoClassName: "text-right",
+                  className: "text-right",
+                  celula: (r) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDetail(r);
+                      }}
+                    >
+                      Detalhes
+                    </Button>
+                  ),
+                },
+              ]}
+            />
           )}
         </CardContent>
       </Card>

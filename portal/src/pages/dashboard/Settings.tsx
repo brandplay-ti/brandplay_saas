@@ -1,4 +1,5 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Users, Building2, ArrowRight, Sparkles } from "lucide-react";
 import { IaConsumoCard } from "@/components/settings/IaConsumoCard";
 import { useEffect, useState } from "react";
@@ -48,7 +49,7 @@ const Settings = () => {
       />
 
       <Tabs defaultValue="organization" className="space-y-4">
-        <TabsList>
+        <AbasRolaveis>
           <TabsTrigger value="organization">
             <Building2 className="h-4 w-4 mr-2" /> Organização
           </TabsTrigger>
@@ -60,7 +61,7 @@ const Settings = () => {
               <Sparkles className="h-4 w-4 mr-2" /> IA
             </TabsTrigger>
           )}
-        </TabsList>
+        </AbasRolaveis>
 
         <TabsContent value="organization" className="space-y-4">
           <OrganizationForm />

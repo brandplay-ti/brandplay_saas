@@ -19,9 +19,11 @@ import { cn } from "@/lib/utils";
  * - `titulo`: a linha principal do cartão (uma coluna só);
  * - `status`: no canto do cartão, ao lado do título;
  * - `meta`: linhas de metadado embaixo do título (até `maxMetas`);
+ * - `rodape`: controles da linha (select, botões, links) embaixo do cartão,
+ *   em largura total, fora da área que abre o item;
  * - `oculta`: só aparece na tabela do desktop.
  */
-export type PapelDaColuna = "titulo" | "status" | "meta" | "oculta";
+export type PapelDaColuna = "titulo" | "status" | "meta" | "rodape" | "oculta";
 
 export interface ColunaDaLista<T> {
   id: string;
@@ -60,6 +62,8 @@ interface ListaResponsivaProps<T> {
   nomeDoItem?: string;
   /** Quantos metadados o cartão mostra. */
   maxMetas?: number;
+  /** No desktop, a tabela vem num Card. Sem moldura, para quem já está dentro de um. */
+  moldura?: boolean;
   className?: string;
 }
 
@@ -77,6 +81,7 @@ export function ListaResponsiva<T>({
   acoes = [],
   nomeDoItem = "item",
   maxMetas = 3,
+  moldura = true,
   className,
 }: ListaResponsivaProps<T>) {
   const isMobile = useIsMobile();
@@ -87,6 +92,7 @@ export function ListaResponsiva<T>({
     const titulo = colunas.find((c) => c.papel === "titulo") ?? colunas[0];
     const status = colunas.find((c) => c.papel === "status");
     const metas = colunas.filter((c) => (c.papel ?? "meta") === "meta" && c !== titulo).slice(0, maxMetas);
+    const rodapes = colunas.filter((c) => c.papel === "rodape");
 
     return (
       <ul className={cn("space-y-2", className)}>
@@ -127,6 +133,15 @@ export function ListaResponsiva<T>({
                 ) : (
                   <div className={cn("p-3", disponiveis.length > 0 && "pr-12")}>{conteudo}</div>
                 )}
+                {rodapes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
+                    {rodapes.map((c) => (
+                      <div key={c.id} className="min-w-0">
+                        {noCartao(c, item)}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {disponiveis.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -161,7 +176,7 @@ export function ListaResponsiva<T>({
   }
 
   return (
-    <Card className={cn("overflow-x-auto", className)}>
+    <Moldura className={className} ativa={moldura}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -208,6 +223,14 @@ export function ListaResponsiva<T>({
           ))}
         </TableBody>
       </Table>
-    </Card>
+    </Moldura>
+  );
+}
+
+function Moldura({ ativa, className, children }: { ativa: boolean; className?: string; children: ReactNode }) {
+  return ativa ? (
+    <Card className={cn("overflow-x-auto", className)}>{children}</Card>
+  ) : (
+    <div className={cn("overflow-x-auto", className)}>{children}</div>
   );
 }

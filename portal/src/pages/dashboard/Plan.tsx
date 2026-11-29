@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CreditCard, Loader2, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { ClientTypeCard } from "@/components/billing/ClientTypeCard";
 import { CurrentPlanCard } from "@/components/billing/CurrentPlanCard";
 import { InvoicesTable } from "@/components/billing/InvoicesTable";
@@ -123,7 +124,7 @@ const Plan = () => {
         </Alert>
       ) : (
         <Tabs defaultValue="plano" className="space-y-4">
-          <TabsList>
+          <AbasRolaveis>
             <TabsTrigger value="plano">
               <CreditCard className="h-4 w-4 mr-2" /> Plano
             </TabsTrigger>
@@ -132,7 +133,7 @@ const Plan = () => {
                 <Receipt className="h-4 w-4 mr-2" /> Cobranças
               </TabsTrigger>
             )}
-          </TabsList>
+          </AbasRolaveis>
 
           <TabsContent value="plano" className="space-y-6">
             {!status.data.access && (

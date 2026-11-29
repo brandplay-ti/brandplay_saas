@@ -28,7 +28,8 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/common/ResponsiveDialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { MissingInfoDialog, focusMissingField, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import { Switch } from "@/components/ui/switch";
 import { FileText, Plus, Search, Trash2, Send, FileDown, CheckCircle2, XCircle, RefreshCw, Briefcase, FileSignature, List, LayoutGrid, Rows3, Pencil, Lock, SlidersHorizontal } from "lucide-react";
@@ -1132,13 +1133,13 @@ export default function Proposals() {
               {!podeEditar && <div className="mt-4"><SomenteLeitura module="vendas" /></div>}
 
               <Tabs value={detailTab} onValueChange={setDetailTab} className="mt-6">
-                <TabsList className="grid grid-cols-5">
+                <AbasRolaveis className="md:grid md:grid-cols-5">
                   <TabsTrigger value="items">Itens</TabsTrigger>
                   <TabsTrigger value="versions">Versões IA</TabsTrigger>
                   <TabsTrigger value="actions">Ações</TabsTrigger>
                   <TabsTrigger value="info">Info</TabsTrigger>
                   <TabsTrigger value="ia">IA</TabsTrigger>
-                </TabsList>
+                </AbasRolaveis>
 
                 <TabsContent value="items" className="space-y-3 pt-4">
                   <fieldset disabled={!podeEditar} className="space-y-3">

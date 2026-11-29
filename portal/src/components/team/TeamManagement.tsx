@@ -28,14 +28,7 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from "@/components/common/ResponsiveDialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganization, type OrgRole } from "@/hooks/useOrganization";
@@ -509,60 +502,68 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
               </SelectContent>
             </Select>
           )}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>Papel</TableHead>
-                <TableHead>Equipes</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="w-12"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members
-                .filter((m) => filtroEquipe === "todas" || equipesDe.get(m.user_id)?.some((e) => e.id === filtroEquipe))
-                .map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell>
-                    <div className="font-medium">{m.profile?.full_name || "—"}</div>
-                  </TableCell>
-                  <TableCell>
-                    {m.role === "owner" || !editando ? (
-                      <Badge variant={m.role === "owner" ? "secondary" : "outline"}>{ROLE_LABEL[papelDe(m)]}</Badge>
-                    ) : (
-                      <Select
-                        value={papelDe(m)}
-                        onValueChange={(v) => setPapeis((atual) => ({ ...atual, [m.id]: v as OrgRole }))}
-                        disabled={busy}
-                      >
-                        <SelectTrigger className="w-40 h-8" aria-label={`Papel de ${m.profile?.full_name || "membro"}`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ROLE_OPTIONS.map((r) => (
-                            <SelectItem key={r} value={r}>
-                              {ROLE_LABEL[r]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {(equipesDe.get(m.user_id) ?? []).map((e) => (
-                        <Badge key={e.id} variant="secondary" className="font-normal">
-                          {e.name}
-                        </Badge>
-                      ))}
-                      {!equipesDe.get(m.user_id)?.length && <span className="text-muted-foreground">—</span>}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={m.status === "ativo" ? "outline" : "destructive"}>{m.status}</Badge>
-                  </TableCell>
-                  <TableCell>
+          {/* Tabela no desktop, cartões no celular (MOB-18). */}
+          <ListaResponsiva
+            moldura={false}
+            nomeDoItem="membro"
+            itens={members.filter((m) => filtroEquipe === "todas" || equipesDe.get(m.user_id)?.some((e) => e.id === filtroEquipe))}
+            chave={(m) => m.id}
+            colunas={[
+              { id: "nome", cabecalho: "Nome", papel: "titulo", celula: (m) => <div className="font-medium">{m.profile?.full_name || "—"}</div> },
+              {
+                id: "papel",
+                cabecalho: "Papel",
+                papel: "rodape",
+                celula: (m) =>
+                  m.role === "owner" || !editando ? (
+                    <Badge variant={m.role === "owner" ? "secondary" : "outline"}>{ROLE_LABEL[papelDe(m)]}</Badge>
+                  ) : (
+                    <Select
+                      value={papelDe(m)}
+                      onValueChange={(v) => setPapeis((atual) => ({ ...atual, [m.id]: v as OrgRole }))}
+                      disabled={busy}
+                    >
+                      <SelectTrigger className="w-40 h-8" aria-label={`Papel de ${m.profile?.full_name || "membro"}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLE_OPTIONS.map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {ROLE_LABEL[r]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ),
+              },
+              {
+                id: "equipes",
+                cabecalho: "Equipes",
+                celula: (m) => (
+                  <div className="flex flex-wrap gap-1">
+                    {(equipesDe.get(m.user_id) ?? []).map((e) => (
+                      <Badge key={e.id} variant="secondary" className="font-normal">
+                        {e.name}
+                      </Badge>
+                    ))}
+                    {!equipesDe.get(m.user_id)?.length && <span className="text-muted-foreground">—</span>}
+                  </div>
+                ),
+                celulaNoCartao: (m) => (equipesDe.get(m.user_id) ?? []).map((e) => e.name).join(", ") || null,
+              },
+              {
+                id: "status",
+                cabecalho: "Status",
+                papel: "status",
+                celula: (m) => <Badge variant={m.status === "ativo" ? "outline" : "destructive"}>{m.status}</Badge>,
+              },
+              {
+                id: "acoes",
+                cabecalho: "",
+                cabecalhoClassName: "w-12",
+                papel: "rodape",
+                celula: (m) => (
+                  <>
                     {m.role !== "owner" && m.status === "ativo" && (
                       <Button aria-label="Desativar acesso" size="icon" variant="ghost" onClick={() => handleRevoke(m.id)} disabled={busy} title="Desativar acesso">
                         <Trash2 className="h-4 w-4 text-destructive" />
@@ -573,11 +574,11 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
                         <RotateCcw className="h-4 w-4 text-primary" />
                       </Button>
                     )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </>
+                ),
+              },
+            ]}
+          />
         </CardContent>
       </Card>
 
@@ -588,26 +589,29 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
             <CardDescription>{invites.length} aguardando aceite</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Papel</TableHead>
-                  <TableHead>Expira</TableHead>
-                  <TableHead className="w-64 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {invites.map((i) => (
-                  <TableRow key={i.id}>
-                    <TableCell>{i.email}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{ROLE_LABEL[i.role]}</Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {new Date(i.expires_at).toLocaleDateString("pt-BR")}
-                    </TableCell>
-                    <TableCell className="text-right space-x-2">
+            <ListaResponsiva
+              moldura={false}
+              nomeDoItem="convite"
+              itens={invites}
+              chave={(i) => i.id}
+              colunas={[
+                { id: "email", cabecalho: "E-mail", papel: "titulo", celula: (i) => i.email },
+                { id: "papel", cabecalho: "Papel", celula: (i) => <Badge variant="outline">{ROLE_LABEL[i.role]}</Badge>, celulaNoCartao: (i) => ROLE_LABEL[i.role] },
+                {
+                  id: "expira",
+                  cabecalho: "Expira",
+                  rotulo: "Expira",
+                  className: "text-xs text-muted-foreground",
+                  celula: (i) => new Date(i.expires_at).toLocaleDateString("pt-BR"),
+                },
+                {
+                  id: "acoes",
+                  cabecalho: "Ações",
+                  cabecalhoClassName: "w-64 text-right",
+                  className: "text-right space-x-2",
+                  papel: "rodape",
+                  celula: (i) => (
+                    <>
                       <Button size="sm" variant="outline" onClick={() => copyInviteLink(i.token, i.email)}>
                         {copiedToken === i.token ? (
                           <><Check className="h-3.5 w-3.5 mr-1" /> Copiado</>
@@ -618,14 +622,14 @@ export const TeamManagement = forwardRef<ControleDeEdicao, { editando: boolean }
                       <Button size="sm" variant="outline" onClick={() => handleResendInvite(i.id)} disabled={busy}>
                         <RefreshCw className="h-3.5 w-3.5 mr-1" /> Reenviar
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleRevokeInvite(i.id)} disabled={busy}>
+                      <Button size="sm" variant="ghost" onClick={() => handleRevokeInvite(i.id)} disabled={busy} aria-label={`Cancelar convite de ${i.email}`}>
                         <X className="h-3.5 w-3.5 text-destructive" />
                       </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </>
+                  ),
+                },
+              ]}
+            />
           </CardContent>
         </Card>
       )}

@@ -5,7 +5,8 @@ import { useOrganization } from "@/hooks/useOrganization";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { mensagemDeErroDeGravacao } from "@/lib/permissoes";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -198,12 +199,12 @@ export function ProposalVersionsEditor({ proposta, itens = [], onPropostaAlterad
       <SomenteLeitura module="vendas" />
     )}
     <Tabs defaultValue="concept" className="mt-2">
-      <TabsList className="grid grid-cols-4 w-full">
+      <AbasRolaveis className="w-full md:grid md:grid-cols-4">
         <TabsTrigger value="concept">Conceito</TabsTrigger>
         <TabsTrigger value="deck">Proposta</TabsTrigger>
         <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
         <TabsTrigger value="email">E-mail</TabsTrigger>
-      </TabsList>
+      </AbasRolaveis>
 
       <TabsContent value="concept" className="pt-3">
         <fieldset disabled={!podeEditar} className="space-y-3">
