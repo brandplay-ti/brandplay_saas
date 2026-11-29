@@ -61,6 +61,9 @@ import { logBackendDbError } from "@/lib/backendErrorLogger";
 import { lerErroDeIA, type MensagemDeErroDeIA } from "@/lib/erroDeIA";
 import { PipelineMetrics } from "@/components/pipeline/PipelineMetrics";
 import { OpportunityDrawer } from "@/components/pipeline/OpportunityDrawer";
+import { PipelineMobile } from "@/components/pipeline/PipelineMobile";
+import { FiltrosMobile } from "@/components/common/FiltrosMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getOpportunityStageChecklistIssues } from "@/lib/opportunityStageChecklist";
 import { MissingInfoDialog, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import {
@@ -347,6 +350,11 @@ export default function Pipeline() {
   const [showStaleOnly, setShowStaleOnly] = useFiltroSalvo("pipeline", "showStaleOnly", false);
   const [showNoActivityOnly, setShowNoActivityOnly] = useFiltroSalvo("pipeline", "showNoActivityOnly", false);
   const [showOverdueOnly, setShowOverdueOnly] = useFiltroSalvo("pipeline", "showOverdueOnly", false);
+  // Celular (MOB-11): uma etapa por vez, escolhida nos chips e salva como filtro.
+  const isMobile = useIsMobile();
+  const [etapaMobile, setEtapaMobile] = useFiltroSalvo<Stage>("pipeline", "etapaMobile", "prospect", {
+    permitidos: STAGES.map((stage) => stage.id),
+  });
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
 
@@ -1054,7 +1062,7 @@ export default function Pipeline() {
     <div className="space-y-6">
       <PageHeader
         title="Pipeline comercial"
-        description="Arraste os cards entre as colunas. Clique em um card para detalhes, atividades e ações."
+        description={isMobile ? "Escolha a etapa, toque em um cartão para os detalhes e use Mover para trocar de etapa." : "Arraste os cards entre as colunas. Clique em um card para detalhes, atividades e ações."}
         actions={
           <>
             <div className="flex items-center gap-2">
@@ -1160,236 +1168,360 @@ export default function Pipeline() {
         />
       )}
 
-      <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFiltersCollapsed((c) => !c)}
-              aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
-              title={filtersCollapsed ? "Expandir" : "Recolher"}
-            >
-              {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
-              Filtros
-            </Button>
+      {isMobile ? (
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              placeholder="Buscar oportunidades..."
+              aria-label="Buscar oportunidades"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
           </div>
-        </div>
-
-        {!filtersCollapsed && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
-              <SelectTrigger className="w-[210px] h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os funis</SelectItem>
-                {funnels.map((funnel) => (
-                  <SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {isAdmin && (
-              <ResponsiveDialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
-                <ResponsiveDialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9">
-                    <Plus className="h-4 w-4 mr-1.5" /> Funil
-                  </Button>
-                </ResponsiveDialogTrigger>
-                <ResponsiveDialogContent className="max-w-md">
-                  <ResponsiveDialogHeader>
-                    <ResponsiveDialogTitle>Novo funil</ResponsiveDialogTitle>
-                    <ResponsiveDialogDescription>Crie um funil separado para organizar oportunidades.</ResponsiveDialogDescription>
-                  </ResponsiveDialogHeader>
-                  <ResponsiveDialogBody>
-                  <div className="grid gap-4 py-2">
-                    <div className="grid gap-2">
-                      <Label htmlFor="funnel-name">Nome *</Label>
-                      <Input id="funnel-name" value={funnelForm.name} onChange={(e) => setFunnelForm({ ...funnelForm, name: e.target.value })} placeholder="Ex.: Patrocínios 2026" />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="funnel-description">Descrição</Label>
-                      <Textarea id="funnel-description" rows={3} value={funnelForm.description} onChange={(e) => setFunnelForm({ ...funnelForm, description: e.target.value })} />
-                    </div>
+          <FiltrosMobile
+            chips={[
+              { id: "paradas", rotulo: "Paradas", ativo: showStaleOnly, contagem: staleCount, onToggle: () => setShowStaleOnly((v) => !v) },
+              { id: "vencidas", rotulo: "Vencidas", ativo: showOverdueOnly, contagem: overdueCount, onToggle: () => setShowOverdueOnly((v) => !v) },
+              { id: "sem-atividade", rotulo: "Sem atividade", ativo: showNoActivityOnly, contagem: noActivityCount, onToggle: () => setShowNoActivityOnly((v) => !v) },
+            ]}
+            ativosAvancados={
+              activeAdvancedFilters -
+              (showOverdueOnly ? 1 : 0) -
+              (showNoActivityOnly ? 1 : 0) -
+              (filterStage !== "all" ? 1 : 0) +
+              (activeFunnelId !== "all" ? 1 : 0) +
+              (filterProperty !== "all" ? 1 : 0) +
+              (filterAssignee !== "all" ? 1 : 0)
+            }
+            onLimparAvancados={() => {
+              setActiveFunnelId("all");
+              setFilterProperty("all");
+              setFilterAssignee("all");
+              setFilterSponsor("all");
+              setMinValue("");
+              setMaxValue("");
+              setCloseFrom("");
+              setCloseTo("");
+              setCreatedLastDays("");
+            }}
+            avancados={
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Ordenar por</Label>
+                  <PipelineSortSelect value={sortMode} onChange={setSortMode} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Funil</Label>
+                  <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os funis</SelectItem>
+                      {funnels.map((funnel) => (<SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Projeto</Label>
+                  <Select value={filterProperty} onValueChange={setFilterProperty}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os projetos</SelectItem>
+                      {properties.map((pr) => (<SelectItem key={pr.id} value={pr.id}>{pr.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Responsável</Label>
+                  <Select value={filterAssignee} onValueChange={setFilterAssignee}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos responsáveis</SelectItem>
+                      <SelectItem value="none">Sem responsável</SelectItem>
+                      {profiles.map((pf) => (<SelectItem key={pf.id} value={pf.id}>{pf.full_name || pf.company || pf.id.slice(0, 8)}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Sponsor</Label>
+                  <Select value={filterSponsor} onValueChange={setFilterSponsor}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos sponsors</SelectItem>
+                      <SelectItem value="none">Sem sponsor</SelectItem>
+                      {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Faixa de valor</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CurrencyInput placeholder="Mín." aria-label="Valor mínimo" value={minValue} onValueChange={setMinValue} className="h-9" />
+                    <CurrencyInput placeholder="Máx." aria-label="Valor máximo" value={maxValue} onValueChange={setMaxValue} className="h-9" />
                   </div>
-                  </ResponsiveDialogBody>
-                  <ResponsiveDialogFooter>
-                    <Button variant="outline" onClick={() => setFunnelDialogOpen(false)}>Cancelar</Button>
-                    <Button onClick={handleCreateFunnel}>Criar funil</Button>
-                  </ResponsiveDialogFooter>
-                </ResponsiveDialogContent>
-              </ResponsiveDialog>
-            )}
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por marca, sponsor, projeto, notas ou responsável..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-9"
-              />
-            </div>
-            <Select value={filterProperty} onValueChange={setFilterProperty}>
-              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os projetos</SelectItem>
-                {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
-              </SelectContent>
-            </Select>
-            <Select value={filterAssignee} onValueChange={setFilterAssignee}>
-              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos responsáveis</SelectItem>
-                <SelectItem value="none">Sem responsável</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name || p.company || p.id.slice(0, 8)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant={showStaleOnly ? "default" : "outline"}
-              size="sm"
-              onClick={() => setShowStaleOnly((s) => !s)}
-              className="h-9"
-            >
-              <AlertTriangle className="h-4 w-4 mr-1.5" />
-              Paradas {staleCount > 0 && `(${staleCount})`}
-            </Button>
-            <Button
-              variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
-              size="sm"
-              onClick={() => setAdvancedOpen((open) => !open)}
-              className="h-9"
-            >
-              <Filter className="h-4 w-4 mr-1.5" />
-              Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
-            </Button>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Fechamento previsto</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
+                    <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="created-last-days-mobile" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
+                  <NumberInput id="created-last-days-mobile" min="1" placeholder="X" value={createdLastDays} onValueChange={setCreatedLastDays} className="h-9 w-20" />
+                  <span className="text-xs text-muted-foreground">dias</span>
+                </div>
+              </>
+            }
+          />
+        </div>
+      ) : (
+        <Card className="p-3 space-y-3 sticky top-0 z-20 bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <PipelineSortSelect value={sortMode} onChange={setSortMode} />
-              {sortMode !== DEFAULT_PIPELINE_SORT_MODE && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setSortMode(DEFAULT_PIPELINE_SORT_MODE)}
-                  title="Limpar ordenação"
-                  aria-label="Limpar ordenação"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFiltersCollapsed((c) => !c)}
+                aria-label={filtersCollapsed ? "Expandir painel de filtros" : "Recolher painel de filtros"}
+                title={filtersCollapsed ? "Expandir" : "Recolher"}
+              >
+                {filtersCollapsed ? <PanelRightOpen className="h-4 w-4 mr-2" /> : <PanelRightOpen className="h-4 w-4 mr-2 rotate-180" />}
+                Filtros
+              </Button>
             </div>
-            <PipelineViewToggle value={viewMode} onChange={setViewMode} />
-            {viewMode === "list" && (
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className="h-9" onClick={handleExportCSV} disabled={sortedFiltered.length === 0}>
-                  <FileDown className="h-4 w-4 mr-1.5" /> CSV
-                </Button>
-                <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={sortedFiltered.length === 0}>
-                  <FileDown className="h-4 w-4 mr-1.5" /> PDF
-                </Button>
-              </div>
-            )}
           </div>
-        )}
-
-        {advancedOpen && (
-          <div className="border-t border-border pt-3 space-y-3">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Faixa de valor</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <CurrencyInput
-                    placeholder="Mín."
-                    value={minValue}
-                    onValueChange={setMinValue}
-                    className="h-9"
-                  />
-                  <CurrencyInput
-                    placeholder="Máx."
-                    value={maxValue}
-                    onValueChange={setMaxValue}
-                    className="h-9"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Fechamento previsto</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
-                  <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Etapa</Label>
-                <Select value={filterStage} onValueChange={setFilterStage}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todas etapas" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas etapas</SelectItem>
-                    {STAGES.map((stage) => (<SelectItem key={stage.id} value={stage.id}>{stage.label}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Sponsor</Label>
-                <Select value={filterSponsor} onValueChange={setFilterSponsor}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todos sponsors</SelectItem>
-                    <SelectItem value="none">Sem sponsor</SelectItem>
-                    {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
+  
+          {!filtersCollapsed && (
             <div className="flex items-center gap-2 flex-wrap">
+              <Select value={activeFunnelId} onValueChange={setActiveFunnelId}>
+                <SelectTrigger className="w-[210px] h-9"><SelectValue placeholder="Funil" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os funis</SelectItem>
+                  {funnels.map((funnel) => (
+                    <SelectItem key={funnel.id} value={funnel.id}>{funnel.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {isAdmin && (
+                <ResponsiveDialog open={funnelDialogOpen} onOpenChange={(open) => { setFunnelDialogOpen(open); if (!open) setFunnelForm({ name: "", description: "" }); }}>
+                  <ResponsiveDialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9">
+                      <Plus className="h-4 w-4 mr-1.5" /> Funil
+                    </Button>
+                  </ResponsiveDialogTrigger>
+                  <ResponsiveDialogContent className="max-w-md">
+                    <ResponsiveDialogHeader>
+                      <ResponsiveDialogTitle>Novo funil</ResponsiveDialogTitle>
+                      <ResponsiveDialogDescription>Crie um funil separado para organizar oportunidades.</ResponsiveDialogDescription>
+                    </ResponsiveDialogHeader>
+                    <ResponsiveDialogBody>
+                    <div className="grid gap-4 py-2">
+                      <div className="grid gap-2">
+                        <Label htmlFor="funnel-name">Nome *</Label>
+                        <Input id="funnel-name" value={funnelForm.name} onChange={(e) => setFunnelForm({ ...funnelForm, name: e.target.value })} placeholder="Ex.: Patrocínios 2026" />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="funnel-description">Descrição</Label>
+                        <Textarea id="funnel-description" rows={3} value={funnelForm.description} onChange={(e) => setFunnelForm({ ...funnelForm, description: e.target.value })} />
+                      </div>
+                    </div>
+                    </ResponsiveDialogBody>
+                    <ResponsiveDialogFooter>
+                      <Button variant="outline" onClick={() => setFunnelDialogOpen(false)}>Cancelar</Button>
+                      <Button onClick={handleCreateFunnel}>Criar funil</Button>
+                    </ResponsiveDialogFooter>
+                  </ResponsiveDialogContent>
+                </ResponsiveDialog>
+              )}
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por marca, sponsor, projeto, notas ou responsável..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9"
+                />
+              </div>
+              <Select value={filterProperty} onValueChange={setFilterProperty}>
+                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Projeto" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os projetos</SelectItem>
+                  {properties.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
+                </SelectContent>
+              </Select>
+              <Select value={filterAssignee} onValueChange={setFilterAssignee}>
+                <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Responsável" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos responsáveis</SelectItem>
+                  <SelectItem value="none">Sem responsável</SelectItem>
+                  {profiles.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.full_name || p.company || p.id.slice(0, 8)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
-                variant={showNoActivityOnly ? "default" : "outline"}
+                variant={showStaleOnly ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowNoActivityOnly((value) => !value)}
+                onClick={() => setShowStaleOnly((s) => !s)}
                 className="h-9"
               >
-                <Activity className="h-4 w-4 mr-1.5" />
-                Sem atividade {noActivityCount > 0 && `(${noActivityCount})`}
+                <AlertTriangle className="h-4 w-4 mr-1.5" />
+                Paradas {staleCount > 0 && `(${staleCount})`}
               </Button>
               <Button
-                variant={showOverdueOnly ? "default" : "outline"}
+                variant={advancedOpen || activeAdvancedFilters > 0 ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowOverdueOnly((value) => !value)}
+                onClick={() => setAdvancedOpen((open) => !open)}
                 className="h-9"
               >
-                <Clock className="h-4 w-4 mr-1.5" />
-                Vencidas {overdueCount > 0 && `(${overdueCount})`}
+                <Filter className="h-4 w-4 mr-1.5" />
+                Filtros avançados {activeAdvancedFilters > 0 && `(${activeAdvancedFilters})`}
               </Button>
               <div className="flex items-center gap-2">
-                <Label htmlFor="created-last-days" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
-                <NumberInput
-                  id="created-last-days"
-                  min="1"
-                  placeholder="X"
-                  value={createdLastDays}
-                  onValueChange={setCreatedLastDays}
-                  className="h-9 w-20"
-                />
-                <span className="text-xs text-muted-foreground">dias</span>
+                <PipelineSortSelect value={sortMode} onChange={setSortMode} />
+                {sortMode !== DEFAULT_PIPELINE_SORT_MODE && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9"
+                    onClick={() => setSortMode(DEFAULT_PIPELINE_SORT_MODE)}
+                    title="Limpar ordenação"
+                    aria-label="Limpar ordenação"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
-              {activeAdvancedFilters > 0 && (
-                <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
-                  <X className="h-4 w-4 mr-1.5" />
-                  Limpar avançados
-                </Button>
+              <PipelineViewToggle value={viewMode} onChange={setViewMode} />
+              {viewMode === "list" && (
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="h-9" onClick={handleExportCSV} disabled={sortedFiltered.length === 0}>
+                    <FileDown className="h-4 w-4 mr-1.5" /> CSV
+                  </Button>
+                  <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF} disabled={sortedFiltered.length === 0}>
+                    <FileDown className="h-4 w-4 mr-1.5" /> PDF
+                  </Button>
+                </div>
               )}
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+  
+          {advancedOpen && (
+            <div className="border-t border-border pt-3 space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Faixa de valor</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CurrencyInput
+                      placeholder="Mín."
+                      value={minValue}
+                      onValueChange={setMinValue}
+                      className="h-9"
+                    />
+                    <CurrencyInput
+                      placeholder="Máx."
+                      value={maxValue}
+                      onValueChange={setMaxValue}
+                      className="h-9"
+                    />
+                  </div>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Fechamento previsto</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DateFilterButton value={closeFrom} onChange={setCloseFrom} placeholder="De" />
+                    <DateFilterButton value={closeTo} onChange={setCloseTo} placeholder="Até" />
+                  </div>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Etapa</Label>
+                  <Select value={filterStage} onValueChange={setFilterStage}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todas etapas" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas etapas</SelectItem>
+                      {STAGES.map((stage) => (<SelectItem key={stage.id} value={stage.id}>{stage.label}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+  
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Sponsor</Label>
+                  <Select value={filterSponsor} onValueChange={setFilterSponsor}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Todos sponsors" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos sponsors</SelectItem>
+                      <SelectItem value="none">Sem sponsor</SelectItem>
+                      {sponsors.map((sponsor) => (<SelectItem key={sponsor.id} value={sponsor.id}>{sponsor.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+  
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant={showNoActivityOnly ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowNoActivityOnly((value) => !value)}
+                  className="h-9"
+                >
+                  <Activity className="h-4 w-4 mr-1.5" />
+                  Sem atividade {noActivityCount > 0 && `(${noActivityCount})`}
+                </Button>
+                <Button
+                  variant={showOverdueOnly ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowOverdueOnly((value) => !value)}
+                  className="h-9"
+                >
+                  <Clock className="h-4 w-4 mr-1.5" />
+                  Vencidas {overdueCount > 0 && `(${overdueCount})`}
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="created-last-days" className="text-xs text-muted-foreground whitespace-nowrap">Criadas nos últimos</Label>
+                  <NumberInput
+                    id="created-last-days"
+                    min="1"
+                    placeholder="X"
+                    value={createdLastDays}
+                    onValueChange={setCreatedLastDays}
+                    className="h-9 w-20"
+                  />
+                  <span className="text-xs text-muted-foreground">dias</span>
+                </div>
+                {activeAdvancedFilters > 0 && (
+                  <Button variant="ghost" size="sm" onClick={resetAdvancedFilters} className="h-9">
+                    <X className="h-4 w-4 mr-1.5" />
+                    Limpar avançados
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       {loading ? (
         <LoadingSkeleton variant="quadro" />
+      ) : isMobile ? (
+        <PipelineMobile
+          etapas={effectiveStages}
+          porEtapa={grouped}
+          totais={totals}
+          etapa={etapaMobile}
+          onEtapa={setEtapaMobile}
+          onAbrir={setDrawerId}
+          onMover={podeEditar ? moveOpportunityToStage : undefined}
+          nomeDoProjeto={(id) => propertiesById[id] ?? null}
+          nomeDoResponsavel={(id) => profilesById[id] ?? null}
+          formatarValor={formatBRL}
+        />
       ) : viewMode === "kanban" ? (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2">
@@ -1464,6 +1596,16 @@ export default function Pipeline() {
           onStageChange={podeEditar ? moveOpportunityToStage : undefined}
           stages={effectiveStages}
         />
+      )}
+
+      {isMobile && podeEditar && (
+        // "Nova" fixa à esquerda, acima da barra inferior (o assistente fica à direita).
+        <Button
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 rounded-full shadow-lg"
+          onClick={() => setDialogOpen(true)}
+        >
+          <Plus className="h-4 w-4" aria-hidden /> Nova
+        </Button>
       )}
 
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
