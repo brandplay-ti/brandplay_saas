@@ -3,6 +3,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const estado = vi.hoisted(() => ({ escreve: new Set<string>(), isAdmin: false, celular: false }));
+// O guia da tela (BP-49) pede Router e react-query e tem testes próprios
+// (components/guia); aqui basta o cabeçalho da página.
+vi.mock("@/components/guia/PageHeaderComGuia", async () => {
+  const { PageHeader } = await import("@/components/common/PageHeader");
+  return {
+    PageHeaderComGuia: ({ guia: _guia, ...props }: { guia: string } & Parameters<typeof PageHeader>[0]) => (
+      <PageHeader {...props} />
+    ),
+  };
+});
+
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => estado.celular }));
 
 vi.mock("@/integrations/supabase/client", () => {

@@ -4,6 +4,17 @@ import { MemoryRouter } from "react-router-dom";
 
 const estado = vi.hoisted(() => ({ podeEditar: true }));
 
+// O guia da tela (BP-49) pede Router e react-query e tem testes próprios
+// (components/guia); aqui basta o cabeçalho da página.
+vi.mock("@/components/guia/PageHeaderComGuia", async () => {
+  const { PageHeader } = await import("@/components/common/PageHeader");
+  return {
+    PageHeaderComGuia: ({ guia: _guia, ...props }: { guia: string } & Parameters<typeof PageHeader>[0]) => (
+      <PageHeader {...props} />
+    ),
+  };
+});
+
 vi.mock("@/integrations/supabase/client", () => {
   const OPORTUNIDADE = {
     id: "op-1", organization_id: "org-1", brand: "Marca Verde", value: 50000, stage: "negociacao",

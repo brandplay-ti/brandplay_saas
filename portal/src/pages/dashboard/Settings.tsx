@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { OrganizationForm } from "@/components/organization/OrganizationForm";
 import { BrandKitCard } from "@/components/organization/BrandKitCard";
 import { CreateOrganizationDialog } from "@/components/organization/CreateOrganizationDialog";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 
 const Settings = () => {
   const { orgId, isAdmin } = useOrganization();
@@ -38,7 +38,8 @@ const Settings = () => {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-fade-in">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="configuracoes"
         title="Configurações"
         description="Gerencie sua organização e equipe."
         actions={

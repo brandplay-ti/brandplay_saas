@@ -40,7 +40,7 @@ import { ProposalMessageField } from "@/components/proposals/ProposalMessageFiel
 import { NextStepsAI } from "@/components/pipeline/NextStepsAI";
 import { AssetCatalogToolbar, type AssetSortBy } from "@/components/assets/AssetCatalogToolbar";
 import { useConfirm } from "@/hooks/useConfirm";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { ativarComTeclado } from "@/lib/clicavel";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
@@ -801,7 +801,8 @@ export default function Proposals() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="propostas"
         title="Propostas"
         description="Builder a partir de ativos, com PDF e conversão para pipeline/contrato."
         icon={FileText}

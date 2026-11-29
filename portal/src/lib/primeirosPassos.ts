@@ -20,6 +20,8 @@ export type ContagensDosPassos = {
   entregas: number;
   membros: number;
   acessosAoPortal: number;
+  /** Projeto mais antigo da organização, para levar o passo das cotas direto a ele. */
+  primeiroProjetoId: string | null;
 };
 
 export type IdDoPasso =
@@ -38,7 +40,7 @@ export type Passo = {
   id: IdDoPasso;
   titulo: string;
   descricao: string;
-  /** Tela onde o passo se resolve. */
+  /** Tela onde o passo se resolve (sem o `?passo=`, ver `urlDoPasso`). */
   url: string;
   rotuloDaAcao: string;
   /** Opcional não conta no progresso nem segura o guia aberto. */
@@ -51,6 +53,8 @@ type DefinicaoDoPasso = {
   modulos: NavModule[] | "admin";
   opcional?: boolean;
   url: string;
+  /** Tela mais precisa quando os dados permitem (ex.: aba Cotas do projeto). */
+  urlComDados?: (c: ContagensDosPassos) => string | null;
   concluido: (c: ContagensDosPassos) => boolean;
   texto: Record<TipoDeCliente, { titulo: string; descricao: string; rotuloDaAcao: string } | null>;
 };
@@ -111,8 +115,11 @@ const DEFINICOES: DefinicaoDoPasso[] = [
   },
   {
     id: "cotas",
-    modulos: ["crm", "operacional"],
+    // Só o CRM cria cota (sponsorship_tiers_module_insert, 0017): o passo não
+    // aparece para quem não consegue concluí-lo (BP-49).
+    modulos: ["crm"],
     url: "/dashboard/propriedades",
+    urlComDados: (c) => (c.primeiroProjetoId ? `/dashboard/propriedades/${c.primeiroProjetoId}?aba=tiers` : null),
     concluido: (c) => c.cotas > 0,
     texto: {
       agencia: {
@@ -266,7 +273,7 @@ const definicoesVisiveis = ({ clientType, isAdmin, can }: Acesso) =>
     const pode = d.modulos === "admin" ? isAdmin : d.modulos.some((m) => can(m));
     if (!pode) return [];
     const passo: Passo = { id: d.id, url: d.url, opcional: d.opcional === true, ...texto };
-    return [{ passo, concluido: d.concluido }];
+    return [{ passo, concluido: d.concluido, urlComDados: d.urlComDados }];
   });
 
 /** Passos que este membro vê, na ordem do guia. */
@@ -276,7 +283,11 @@ export function passosVisiveis(acesso: Acesso): Passo[] {
 
 /** Situação de cada passo visível e o progresso dos obrigatórios. */
 export function montarGuia(acesso: Acesso, contagens: ContagensDosPassos): GuiaDePrimeirosPassos {
-  const passos = definicoesVisiveis(acesso).map((v) => ({ ...v.passo, concluido: v.concluido(contagens) }));
+  const passos = definicoesVisiveis(acesso).map((v) => ({
+    ...v.passo,
+    url: v.urlComDados?.(contagens) ?? v.passo.url,
+    concluido: v.concluido(contagens),
+  }));
   const obrigatorios = passos.filter((p) => !p.opcional);
   const concluidos = obrigatorios.filter((p) => p.concluido).length;
   return {
@@ -284,5 +295,57 @@ export function montarGuia(acesso: Acesso, contagens: ContagensDosPassos): GuiaD
     concluidos,
     total: obrigatorios.length,
     terminado: concluidos === obrigatorios.length,
+  };
+}
+
+const IDS_DOS_PASSOS: readonly IdDoPasso[] = [
+  "marca",
+  "projeto",
+  "cotas",
+  "patrocinador",
+  "oportunidade",
+  "proposta",
+  "contrato",
+  "entregas",
+  "equipe",
+  "portal",
+];
+
+/** Valor de `?passo=` vindo da URL: só um passo conhecido passa. */
+export function lerIdDoPasso(valor: string | null): IdDoPasso | null {
+  return valor !== null && (IDS_DOS_PASSOS as readonly string[]).includes(valor) ? (valor as IdDoPasso) : null;
+}
+
+/**
+ * Link do passo com `?passo=<id>`, para a tela de destino continuar o guia
+ * (BP-49): mostra em que passo a pessoa está e leva ao próximo.
+ */
+export function urlDoPasso(passo: Pick<Passo, "id" | "url">): string {
+  const [caminho, busca = ""] = passo.url.split("?");
+  const params = new URLSearchParams(busca);
+  params.set("passo", passo.id);
+  return `${caminho}?${params.toString()}`;
+}
+
+export type SituacaoDoPasso = {
+  atual: PassoComSituacao;
+  /** Posição entre os obrigatórios; `null` num opcional. */
+  numero: number | null;
+  total: number;
+  /** Primeiro obrigatório pendente que não é o atual, ou `null` se acabou. */
+  proximo: PassoComSituacao | null;
+};
+
+/** Onde o membro está no guia, a partir do passo que veio na URL. */
+export function situacaoDoPasso(guia: GuiaDePrimeirosPassos, id: IdDoPasso): SituacaoDoPasso | null {
+  const atual = guia.passos.find((p) => p.id === id);
+  if (!atual) return null;
+  const obrigatorios = guia.passos.filter((p) => !p.opcional);
+  const indice = obrigatorios.findIndex((p) => p.id === id);
+  return {
+    atual,
+    numero: indice >= 0 ? indice + 1 : null,
+    total: obrigatorios.length,
+    proximo: obrigatorios.find((p) => !p.concluido && p.id !== id) ?? null,
   };
 }

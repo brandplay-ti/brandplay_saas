@@ -7,9 +7,14 @@ Não confundir com `/onboarding/organizacao`, a etapa técnica pela qual todo
 login passa (confere a organização, mostra convites e pede cores e logo uma
 vez). O guia começa depois dela, já dentro do painel.
 
+Cada tela do guia tem também um painel **Como funciona esta tela**, que
+continua o guia fora do Dashboard (BP-49, seção "Guia em cada tela").
+
 Código: regras em `portal/src/lib/primeirosPassos.ts` (com testes), contagens
 em `portal/src/hooks/usePrimeirosPassos.ts`, card em
-`portal/src/components/dashboard/PrimeirosPassosWidget.tsx`.
+`portal/src/components/dashboard/PrimeirosPassosWidget.tsx`. Guia de cada
+tela: textos em `portal/src/lib/guiasDeTela.ts`, estado em
+`portal/src/hooks/useGuiaDaTela.ts`, painel em `portal/src/components/guia/`.
 
 ## Ordem dos passos
 
@@ -49,7 +54,8 @@ Todos os membros veem o guia, cada um com os passos dos módulos que acessa
 | Passo | Quem vê |
 |---|---|
 | Cores e logo | owner/admin |
-| Projeto, cotas | módulo `crm` ou `operacional` |
+| Projeto | módulo `crm` ou `operacional` |
+| Cotas | `crm` (só ele cria cota no banco, 0017) |
 | Patrocinador / marca | `crm` |
 | Oportunidade, proposta | `vendas` (nunca a marca) |
 | Contrato | `crm` ou `financeiro` |
@@ -81,3 +87,45 @@ falhar, o guia não aparece, para não mostrar progresso errado.
   agência, na mesma decisão. Revisar se o uso real mostrar outro caminho.
 - Acesso ao portal revogado ainda conta como passo feito: o passo ensina a
   abrir o portal, não acompanha quem tem acesso hoje.
+
+## Guia em cada tela (BP-49)
+
+O card do Dashboard leva a cada tela; lá o guia continua num painel no topo,
+**Como funciona: <tela>**, com:
+
+- para que a tela serve e por onde começar (2 ou 3 itens, com os nomes dos
+  botões da tela);
+- quando a pessoa veio de um passo do card: "Passo N de M", se o passo já
+  está feito e, feito, o botão **Próximo: <passo>**; sempre **Voltar ao guia**.
+
+Telas com painel: Configurações, Projetos, aba Cotas do projeto,
+Patrocinadores/Marcas, Pipeline, Propostas, Contratos, Entregas, Equipe e
+Acessos ao Portal (as do card). Na marca, os textos falam de marca, cota
+comprada e parcelas a pagar.
+
+Quando o painel aparece:
+
+- **Sozinho**, na primeira visita de cada membro a cada tela, por organização.
+- **Sempre** que a pessoa chega por um passo do card (o link leva
+  `?passo=<id>`), mesmo que já tenha dispensado.
+- **Pelo botão** "Como funciona esta tela", no cabeçalho (na aba Cotas, ao
+  lado de "Nova cota"), para rever quando quiser.
+
+"Entendi" ou o X fecham e gravam que aquele membro dispensou o painel daquela
+tela (`user_page_guides`, 0050). A escolha vale em qualquer aparelho. Rever
+pelo botão não desfaz isso.
+
+O passo se marca sozinho: com `?passo=`, a tela reconta os cadastros a cada
+15 s até o passo se concluir, e aí mostra o próximo. Sem saber se o painel já
+foi dispensado (banco ainda respondendo ou com erro), ele não abre sozinho.
+
+O passo das cotas, quando já existe projeto, leva direto à aba Cotas do
+projeto raiz mais antigo (`/dashboard/propriedades/<id>?aba=tiers`). Sem
+projeto, leva à lista de projetos.
+
+Suposições:
+
+- "Todas as páginas" da demanda foram lidas como as telas do guia. As demais
+  (Financeiro, Relatórios, Ativos, BrandTrack...) ficam para outra demanda,
+  com o mesmo componente.
+- O painel explica a tela; não é um tour com balões sobre cada botão.

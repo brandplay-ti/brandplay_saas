@@ -49,7 +49,7 @@ import {
   sponsorProfileToPayloadBase,
   type SponsorProfileValue,
 } from "@/components/sponsors/SponsorProfileFields";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { formatarNumero } from "@/lib/mascaras";
@@ -241,7 +241,8 @@ const Properties = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="projetos"
         title="Projetos esportivos"
         description="Eventos, campeonatos e projetos que você comercializa."
         actions={

@@ -72,7 +72,7 @@ import {
 } from "@/components/pipeline/StageProbabilitiesDialog";
 import { cn } from "@/lib/utils";
 import { dataLocal } from "@/lib/datas";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -1060,7 +1060,8 @@ export default function Pipeline() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="pipeline"
         title="Pipeline comercial"
         description={isMobile ? "Escolha a etapa, toque em um cartão para os detalhes e use Mover para trocar de etapa." : "Arraste os cards entre as colunas. Clique em um card para detalhes, atividades e ações."}
         actions={

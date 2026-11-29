@@ -90,7 +90,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { Database } from "@/integrations/supabase/types";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -787,7 +787,8 @@ export default function Deliveries() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="entregas"
         title="Entregas"
         description="Acompanhe a execução dos ativos patrocinados em tempo real."
         actions={

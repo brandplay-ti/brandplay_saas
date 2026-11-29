@@ -15,6 +15,7 @@ const contagens: ContagensDosPassos = {
   entregas: 0,
   membros: 1,
   acessosAoPortal: 0,
+  primeiroProjetoId: null,
 };
 
 const renderizar = (onOcultar = vi.fn()) => {
@@ -34,6 +35,7 @@ describe("PrimeirosPassosWidget", () => {
     expect(screen.getByRole("progressbar", { name: "Progresso dos primeiros passos" })).toBeInTheDocument();
   });
 
+  // O link leva `?passo=` para a tela de destino continuar o guia (BP-49).
   it("o próximo passo pendente leva à tela dele, e o feito não tem botão", () => {
     renderizar();
     const passos = within(screen.getByRole("list", { name: "Passos sugeridos" })).getAllByRole("listitem");
@@ -41,7 +43,7 @@ describe("PrimeirosPassosWidget", () => {
     expect(within(passos[1]).queryByRole("link")).toBeNull();
     expect(within(passos[2]).getByRole("link", { name: /Abrir um projeto/ })).toHaveAttribute(
       "href",
-      "/dashboard/propriedades",
+      "/dashboard/propriedades?passo=cotas",
     );
   });
 
@@ -49,7 +51,7 @@ describe("PrimeirosPassosWidget", () => {
     renderizar();
     const opcionais = screen.getByRole("list", { name: "Passos opcionais" });
     expect(within(opcionais).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(opcionais).getByRole("link", { name: /Ir para Equipe/ })).toHaveAttribute("href", "/dashboard/equipe");
+    expect(within(opcionais).getByRole("link", { name: /Ir para Equipe/ })).toHaveAttribute("href", "/dashboard/equipe?passo=equipe");
   });
 
   it("ocultar chama quem guarda a preferência", () => {

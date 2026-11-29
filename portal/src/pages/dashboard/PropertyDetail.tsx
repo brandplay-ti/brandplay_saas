@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
 import {
   Trophy,
@@ -40,6 +40,8 @@ import {
 
 import PropertyMediaGallery from "@/components/property/PropertyMediaGallery";
 import PropertyChecklist from "@/components/property/PropertyChecklist";
+import { BotaoDoGuiaDaTela, PainelDoGuiaDaTela } from "@/components/guia/PainelDoGuiaDaTela";
+import { useGuiaDaTela } from "@/hooks/useGuiaDaTela";
 import { AdicionarAtivoNaCota } from "@/components/property/AdicionarAtivoNaCota";
 import EditionMediaFolders from "@/components/property/EditionMediaFolders";
 import { Switch } from "@/components/ui/switch";
@@ -231,6 +233,24 @@ interface ActiveSponsor {
 
 type TierTemplate = { name: string; level: string; color: string };
 
+/** Abas que `?aba=` pode abrir. */
+const ABAS_DO_PROJETO = [
+  "dashboard",
+  "tiers",
+  "assets",
+  "agenda",
+  "seasons",
+  "proposals",
+  "contracts",
+  "sponsors",
+  "gallery",
+  "material",
+  "checklist",
+  "public",
+  "leads",
+  "about",
+] as const;
+
 const DEFAULT_TIER_TEMPLATES: TierTemplate[] = [
   { name: "Master", level: "master", color: "#facc15" },
   { name: "Ouro", level: "gold", color: "#f59e0b" },
@@ -288,9 +308,14 @@ export default function PropertyDetail() {
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<string>(
-    () => localStorage.getItem(`propertyTab:${id}`) || "dashboard"
-  );
+  // `?aba=` (ex.: o passo das cotas do guia, BP-49) vence a última aba usada.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const aba = searchParams.get("aba");
+    if (aba && (ABAS_DO_PROJETO as readonly string[]).includes(aba)) return aba;
+    return localStorage.getItem(`propertyTab:${id}`) || "dashboard";
+  });
+  const guiaDasCotas = useGuiaDaTela("projeto-cotas");
   useEffect(() => {
     try { localStorage.setItem(`propertyTab:${id}`, activeTab); } catch { /* ignore */ }
   }, [activeTab, id]);
@@ -1766,18 +1791,27 @@ export default function PropertyDetail() {
 
         {/* TIERS */}
         <TabsContent value="tiers" className="space-y-4 mt-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               Pacotes de patrocínio com ativos inclusos e vagas disponíveis.
             </p>
-            {podeEditarCotas ? (
-              <Button onClick={() => openTierDialog()} size="sm">
-                <Plus className="h-4 w-4 mr-1" /> Nova cota
-              </Button>
-            ) : (
-              <div className="max-w-md"><SomenteLeitura module="crm" /></div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!guiaDasCotas.aberto && (
+                <BotaoDoGuiaDaTela onAbrir={guiaDasCotas.abrir} aberto={guiaDasCotas.aberto} />
+              )}
+              {podeEditarCotas ? (
+                <Button onClick={() => openTierDialog()} size="sm">
+                  <Plus className="h-4 w-4 mr-1" /> Nova cota
+                </Button>
+              ) : (
+                <div className="max-w-md"><SomenteLeitura module="crm" /></div>
+              )}
+            </div>
           </div>
+
+          {guiaDasCotas.aberto && (
+            <PainelDoGuiaDaTela guia={guiaDasCotas.guia} passo={guiaDasCotas.passo} onFechar={guiaDasCotas.fechar} />
+          )}
 
           {tiers.length === 0 ? (
             <Card>
