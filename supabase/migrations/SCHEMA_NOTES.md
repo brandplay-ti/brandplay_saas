@@ -1156,3 +1156,29 @@ Suposições:
 - Segmentos (corte inteligente) ficam para a BP-7.12, porque dependem das
   categorias em aberto (D6). Metadados do vídeo (duração, codec, resolução)
   entram com o processamento (BP-7.08).
+
+## Guias de tela dispensados (0050, BP-49)
+
+`user_page_guides` guarda quais painéis "Como funciona esta tela" cada membro
+já dispensou, por organização: chave `(user_id, organization_id, page)`, com
+`dismissed_at`. O painel abre sozinho enquanto não há linha; "Entendi" ou o X
+gravam a linha (upsert). Reabrir pelo botão da tela não apaga nada. Regras em
+`docs/business/primeiros-passos.md`; ids das telas em
+`portal/src/lib/guiasDeTela.ts`.
+
+RLS no padrão 3 (escopo por usuário), como `user_dashboard_preferences`:
+`user_page_guides_own` exige `user_id = auth.uid()` e `is_org_member`, para
+ler e para gravar. Um owner/admin não vê nem altera o guia de outro membro, e
+o membro revogado perde as próprias linhas. Entra no bloqueio de cobrança
+(`billing_access_restrictive`, formato da 0026). Testes em
+`supabase/tests/guias_de_tela.sql`.
+
+Suposições:
+
+- `user_id` tem default `auth.uid()`: o portal não manda o usuário, e a
+  policy recusa qualquer outro.
+- `page` só confere o formato (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 40
+  caracteres), não uma lista fechada: tela nova no portal não pede migration.
+  Renomear um id no portal faz o guia daquela tela reaparecer.
+- Sem limite por plano e sem retenção: no máximo uma linha por tela, membro
+  e organização.

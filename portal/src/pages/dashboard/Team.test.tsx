@@ -3,6 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+// O guia da tela (BP-49) pede Router e react-query e tem testes próprios
+// (components/guia); aqui basta o cabeçalho da página.
+vi.mock("@/components/guia/PageHeaderComGuia", async () => {
+  const { PageHeader } = await import("@/components/common/PageHeader");
+  return {
+    PageHeaderComGuia: ({ guia: _guia, ...props }: { guia: string } & Parameters<typeof PageHeader>[0]) => (
+      <PageHeader {...props} />
+    ),
+  };
+});
+
 vi.mock("@/integrations/supabase/client", () => {
   function tabela() {
     const resultado = { data: [], error: null };

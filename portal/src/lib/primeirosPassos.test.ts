@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { NavModule } from "@/lib/navegacao";
-import { montarGuia, passosVisiveis, type ContagensDosPassos } from "./primeirosPassos";
+import {
+  lerIdDoPasso,
+  montarGuia,
+  passosVisiveis,
+  situacaoDoPasso,
+  urlDoPasso,
+  type ContagensDosPassos,
+} from "./primeirosPassos";
 
 const vazio: ContagensDosPassos = {
   kitDeMarca: 0,
@@ -13,6 +20,7 @@ const vazio: ContagensDosPassos = {
   entregas: 0,
   membros: 1,
   acessosAoPortal: 0,
+  primeiroProjetoId: null,
 };
 
 const tudo = (): boolean => true;
@@ -64,10 +72,9 @@ describe("passosVisiveis", () => {
     expect(ids({ clientType: "agencia", isAdmin: false, can: so("financeiro") })).toEqual(["contrato"]);
   });
 
-  it("operacional vê projeto, cotas e entregas", () => {
+  it("operacional vê projeto e entregas, sem as cotas que só o CRM cria (BP-49)", () => {
     expect(ids({ clientType: "agencia", isAdmin: false, can: so("operacional") })).toEqual([
       "projeto",
-      "cotas",
       "entregas",
     ]);
   });
@@ -124,5 +131,65 @@ describe("montarGuia", () => {
     const guia = montarGuia(semModulo, vazio);
     expect(guia.passos).toEqual([]);
     expect(guia.terminado).toBe(true);
+  });
+});
+
+describe("continuidade do guia nas telas (BP-49)", () => {
+  const owner = { clientType: "agencia" as const, isAdmin: true, can: tudo };
+
+  it("o passo das cotas vai à aba Cotas do primeiro projeto quando ele existe", () => {
+    const semProjeto = montarGuia(owner, vazio).passos.find((p) => p.id === "cotas");
+    const comProjeto = montarGuia(owner, { ...vazio, projetos: 1, primeiroProjetoId: "p-1" }).passos.find(
+      (p) => p.id === "cotas",
+    );
+    expect(semProjeto?.url).toBe("/dashboard/propriedades");
+    expect(comProjeto?.url).toBe("/dashboard/propriedades/p-1?aba=tiers");
+  });
+
+  it("urlDoPasso acrescenta o passo sem perder a busca que já existe", () => {
+    expect(urlDoPasso({ id: "projeto", url: "/dashboard/propriedades" })).toBe("/dashboard/propriedades?passo=projeto");
+    expect(urlDoPasso({ id: "cotas", url: "/dashboard/propriedades/p-1?aba=tiers" })).toBe(
+      "/dashboard/propriedades/p-1?aba=tiers&passo=cotas",
+    );
+  });
+
+  it("lerIdDoPasso só aceita passo conhecido", () => {
+    expect(lerIdDoPasso("cotas")).toBe("cotas");
+    expect(lerIdDoPasso("qualquer")).toBeNull();
+    expect(lerIdDoPasso(null)).toBeNull();
+  });
+
+  it("situacaoDoPasso numera entre os obrigatórios e aponta o próximo pendente", () => {
+    const guia = montarGuia(owner, { ...vazio, kitDeMarca: 1, projetos: 1 });
+    const projeto = situacaoDoPasso(guia, "projeto");
+    expect(projeto).toMatchObject({ numero: 2, total: 8 });
+    expect(projeto?.atual.concluido).toBe(true);
+    expect(projeto?.proximo?.id).toBe("cotas");
+
+    const cotas = situacaoDoPasso(guia, "cotas");
+    expect(cotas?.atual.concluido).toBe(false);
+    expect(cotas?.proximo?.id).toBe("patrocinador");
+  });
+
+  it("opcional não tem número; passo que o membro não vê não tem situação", () => {
+    const guia = montarGuia(owner, vazio);
+    expect(situacaoDoPasso(guia, "equipe")?.numero).toBeNull();
+    const financeiro = montarGuia({ clientType: "agencia", isAdmin: false, can: so("financeiro") }, vazio);
+    expect(situacaoDoPasso(financeiro, "cotas")).toBeNull();
+  });
+
+  it("no último obrigatório concluído não há próximo", () => {
+    const guia = montarGuia(owner, {
+      ...vazio,
+      kitDeMarca: 1,
+      projetos: 1,
+      cotas: 1,
+      patrocinadores: 1,
+      oportunidades: 1,
+      propostas: 1,
+      contratos: 1,
+      entregas: 1,
+    });
+    expect(situacaoDoPasso(guia, "entregas")?.proximo).toBeNull();
   });
 });

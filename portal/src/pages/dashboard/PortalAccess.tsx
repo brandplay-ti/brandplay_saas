@@ -29,7 +29,7 @@ import { ptBR } from "date-fns/locale";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 
 interface Sponsor {
@@ -212,7 +212,8 @@ export default function PortalAccess() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="portal-acesso"
         title="Acessos ao Portal"
         description="Autorize patrocinadores a acessar entregas, contratos e relatórios."
         icon={ShieldCheck}

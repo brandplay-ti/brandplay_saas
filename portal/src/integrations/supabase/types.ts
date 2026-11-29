@@ -5850,6 +5850,41 @@ export type Database = {
           },
         ]
       }
+      user_page_guides: {
+        Row: {
+          created_at: string
+          dismissed_at: string
+          organization_id: string
+          page: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dismissed_at?: string
+          organization_id: string
+          page: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          dismissed_at?: string
+          organization_id?: string
+          page?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_page_guides_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string

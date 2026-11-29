@@ -35,7 +35,7 @@ import {
   PRIORITY_LABEL, type Health, type Lifecycle, type Priority,
   formatBRL, formatDate, daysSince, toCsv, downloadCsv,
 } from "@/lib/crmAccount";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -300,7 +300,8 @@ export default function Sponsors() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="patrocinadores"
         title={clientType === "marca" ? "Marcas" : "Patrocinadores"}
         description={
           clientType === "marca"

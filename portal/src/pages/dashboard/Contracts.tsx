@@ -82,7 +82,7 @@ import { AssetCatalogToolbar, filterAndSortAssets, type AssetSortBy } from "@/co
 import { buildContractClauses, CONTRACT_SECTION_TITLES } from "@/lib/contractClauseTemplates";
 
 import { Switch } from "@/components/ui/switch";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -364,7 +364,8 @@ export default function Contracts() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="contratos"
         title="Contratos"
         description="Gerencie contratos, cláusulas, ativos e arquivos assinados."
         actions={
