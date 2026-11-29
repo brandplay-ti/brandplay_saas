@@ -254,7 +254,8 @@ export default function PortalDeliveries() {
                           </p>
                         )}
                       </div>
-                      <div className="flex gap-2">
+                      {/* No celular, as duas ações ocupam a largura do cartão (MOB-17). */}
+                      <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
                         <Button
                           size="sm"
                           variant={d.approval === "aprovada" ? "default" : "outline"}
