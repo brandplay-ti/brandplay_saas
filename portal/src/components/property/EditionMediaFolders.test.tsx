@@ -39,6 +39,18 @@ vi.mock("@/hooks/useOrganization", () => ({
   useOrganization: () => ({ orgId: "org-teste" }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// A fila de envio tem os próprios testes (EnviosDaEdicao.test.tsx).
+vi.mock("@/hooks/useEnvioDeMidia", () => ({
+  useEnvioDeMidia: () => ({
+    envios: [],
+    adicionar: vi.fn(),
+    pausar: vi.fn(),
+    continuar: vi.fn(),
+    cancelar: vi.fn(),
+    remover: vi.fn(),
+    emAndamento: false,
+  }),
+}));
 
 import { ConfirmProvider } from "@/hooks/useConfirm";
 import EditionMediaFolders from "./EditionMediaFolders";

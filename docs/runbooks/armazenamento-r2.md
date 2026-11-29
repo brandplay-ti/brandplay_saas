@@ -146,6 +146,21 @@ organização, um financeiro (sem módulo) e uma mídia arquivada não recebem U
 No fim apaga o que criou. Só roda contra `localhost`: ele usa a service role
 do `.env` local.
 
+### Envio pelo navegador (E2E)
+
+O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de
+pé e `E2E_MIDIA=1`:
+
+```bash
+E2E_MIDIA=1 E2E_SUPABASE_ANON_KEY=<ANON_KEY do .env> npm run test:e2e -- e2e/envio-de-midia.spec.ts
+```
+
+Ele envia um arquivo de 70 MiB (duas partes), confere o tamanho gravado no
+banco, recarrega a página no meio de outro envio (aviso de saída) e retoma
+com o mesmo arquivo sem reenviar a parte que já subiu. Se o Node recusar
+conexão em `localhost` (ECONNRESET), use `127.0.0.1` em `E2E_SUPABASE_URL` e
+em `VITE_PUBLIC_SUPABASE_URL`.
+
 ## Limites e custos para conferir
 
 Valores de referência, a confirmar na página de preços da Cloudflare antes de
