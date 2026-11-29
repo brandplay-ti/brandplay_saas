@@ -12,6 +12,7 @@ import { ContaMenu } from "@/components/layout/ContaMenu";
 import { MobileHeader } from "@/components/layout/MobileHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { OrganizationProvider } from "@/hooks/useOrganization";
+import { EnvioDeMidiaProvider } from "@/hooks/useEnvioDeMidia";
 import { BillingGate } from "@/components/billing/BillingGate";
 import { SupportSessionBanner } from "@/components/admin/SupportSessionBanner";
 
@@ -63,9 +64,12 @@ const Casca = () => {
 
 const DashboardLayout = () => (
   <OrganizationProvider>
-    <SidebarProvider>
-      <Casca />
-    </SidebarProvider>
+    {/* Acima das telas: trocar de página não para o envio de mídia (BP-7.07). */}
+    <EnvioDeMidiaProvider>
+      <SidebarProvider>
+        <Casca />
+      </SidebarProvider>
+    </EnvioDeMidiaProvider>
   </OrganizationProvider>
 );
 
