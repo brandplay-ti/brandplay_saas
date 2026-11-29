@@ -35,6 +35,7 @@ import {
   lerUploadId,
   mimeDoObjeto,
   PedidoInvalido,
+  statusDaMidiaAposEnvio,
   VALIDADE_ENVIO,
   VALIDADE_LEITURA,
   VALIDADE_SERVIDOR,
@@ -287,8 +288,16 @@ Deno.serve(async (req) => {
         .update({ status: "enviado", size_bytes: tamanho, completed_at: new Date().toISOString(), upload_id: null })
         .eq("id", objeto.id);
       if (error) throw new Falha(500, "Envio concluído, mas não foi possível registrá-lo.");
-      if (objeto.variant === "original" && ["aguardando_envio", "enviando", "erro"].includes(midia.status)) {
-        await servidor.from("edition_media").update({ status: "enviado", error_message: null }).eq("id", midia.id);
+      // Status da mídia pelo que está no R2, não pela ordem dos envios: a
+      // versão de relatório da foto costuma subir antes do original (BP-7.09).
+      const { data: enviados } = await servidor
+        .from("edition_media_objects")
+        .select("variant")
+        .eq("media_id", midia.id)
+        .eq("status", "enviado");
+      const novoStatus = statusDaMidiaAposEnvio(midia, new Set((enviados ?? []).map((o: { variant: string }) => o.variant)));
+      if (novoStatus) {
+        await servidor.from("edition_media").update({ status: novoStatus, error_message: null }).eq("id", midia.id);
       }
       return json({ tamanho_bytes: tamanho });
     }

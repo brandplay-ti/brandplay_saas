@@ -18,6 +18,24 @@ const MIMES_DA_VARIANTE: Record<Exclude<Variante, "original">, readonly string[]
   relatorio: ["image/webp", "image/jpeg"],
 };
 
+/**
+ * Status da mídia depois que uma variante termina de subir (BP-7.09). O
+ * original sobe: `enviado`. Foto com original e versão de relatório no R2:
+ * `pronto`, porque a foto não tem outro processamento. Vídeo segue `enviado`
+ * até o processamento da BP-7.08. `null`: não muda nada (status que já
+ * passou deste ponto, ou variante que não conclui sozinha).
+ */
+export function statusDaMidiaAposEnvio(
+  midia: { kind: string; status: string },
+  variantesEnviadas: ReadonlySet<string>,
+): "enviado" | "pronto" | null {
+  if (!variantesEnviadas.has("original")) return null;
+  if (midia.kind === "foto" && variantesEnviadas.has("relatorio")) {
+    return midia.status === "pronto" ? null : "pronto";
+  }
+  return ["aguardando_envio", "enviando", "erro"].includes(midia.status) ? "enviado" : null;
+}
+
 const MIME = /^[a-z]+\/[a-z0-9.+-]{1,100}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

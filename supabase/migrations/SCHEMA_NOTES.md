@@ -1143,6 +1143,14 @@ Suposições:
   são do servidor: com `auth.uid()` o gatilho recusa a mudança (42501) e, na
   criação, força o status inicial. O tamanho declarado é o que o navegador
   informou ao criar a mídia; só serve para a tela (RNF2).
+- Quem avança o status é a `midia-r2` ao concluir cada variante, pelo que
+  já está `enviado` em `edition_media_objects` e não pela ordem dos envios
+  (`statusDaMidiaAposEnvio`, BP-7.09): original no R2 → `enviado`; **foto**
+  com original e `relatorio` no R2 → `pronto` (foto não tem outro
+  processamento). Foto em formato que o navegador não abre (HEIC no Chrome,
+  RAW, TIFF) sobe só com o original e fica `enviado` até o plano B gerar a
+  versão de relatório (BP-7.10). Vídeo fica `enviado` até o processamento da
+  BP-7.08. Status posterior (`processando`, `pronto`) não volta atrás.
 - O `upload_id` do multipart do R2 fica legível para os membros: sozinho não
   serve para nada sem a chave do R2, que só a Edge Function tem.
 - Segmentos (corte inteligente) ficam para a BP-7.12, porque dependem das

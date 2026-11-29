@@ -73,6 +73,58 @@ test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
     await expect(envios).toBeHidden();
   });
 
+  test("foto sobe com a versão de relatório e fica pronta (BP-7.09)", async ({ page, request }) => {
+    await entrar(page);
+    const card = await abrirMaterial(page);
+
+    // JPEG de verdade, 3200 x 2400, desenhado no próprio navegador: a versão de
+    // relatório precisa decodificar a imagem.
+    const base64 = await page.evaluate(async () => {
+      const tela = document.createElement("canvas");
+      tela.width = 3200;
+      tela.height = 2400;
+      const ctx = tela.getContext("2d")!;
+      ctx.fillStyle = "#1d4ed8";
+      ctx.fillRect(0, 0, 3200, 2400);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(400, 300, 1600, 1200);
+      const blob = await new Promise<Blob>((ok) => tela.toBlob((b) => ok(b!), "image/jpeg", 0.95));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binario = "";
+      for (const b of bytes) binario += String.fromCharCode(b);
+      return btoa(binario);
+    });
+    const buffer = Buffer.from(base64, "base64");
+    await card.getByLabel("Escolher arquivos para enviar").setInputFiles({ name: "capa.jpg", mimeType: "image/jpeg", buffer });
+
+    const envios = card.getByRole("region", { name: "Envios" });
+    await expect(envios.getByText("versão do relatório")).toBeVisible();
+    await expect(envios.getByText("Enviado", { exact: true })).toHaveCount(2, { timeout: 60_000 });
+    // Com original e versão de relatório no armazenamento, a foto está pronta.
+    await expect(card.getByRole("listitem").filter({ hasText: "capa.jpg" }).getByText("Pronto", { exact: true })).toBeVisible();
+
+    const [midia] = await lerTabela<{ id: string; status: string }>(request, sessao, "edition_media", {
+      select: "id,status",
+      property_id: `eq.${edicao}`,
+    });
+    expect(midia.status).toBe("pronto");
+    const objetos = await lerTabela<{ variant: string; status: string; size_bytes: number; mime_type: string }>(
+      request,
+      sessao,
+      "edition_media_objects",
+      { select: "variant,status,size_bytes,mime_type", media_id: `eq.${midia.id}`, order: "variant" },
+    );
+    expect(objetos.map((o) => `${o.variant}:${o.status}:${o.mime_type}`)).toEqual([
+      "original:enviado:image/jpeg",
+      "relatorio:enviado:image/webp",
+    ]);
+    const original = objetos.find((o) => o.variant === "original")!;
+    const relatorio = objetos.find((o) => o.variant === "relatorio")!;
+    expect(original.size_bytes).toBe(buffer.length);
+    expect(relatorio.size_bytes).toBeGreaterThan(0);
+    expect(relatorio.size_bytes).toBeLessThan(original.size_bytes);
+  });
+
   test("avisa ao recarregar no meio do envio e retoma sem reenviar a parte que já subiu", async ({ page, request }) => {
     const arquivo = arquivoDeTeste("jogo-2.mp4");
     const dialogos: string[] = [];

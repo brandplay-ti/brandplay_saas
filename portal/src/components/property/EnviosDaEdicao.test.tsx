@@ -128,6 +128,26 @@ describe("ListaDeEnvios", () => {
     await waitFor(() => expect(fila.adicionar).toHaveBeenCalledWith([mesmo], { propertyId: EDICAO, folderId: null }));
   });
 
+  it("versão de relatório tem rótulo próprio e retoma escolhendo o original", async () => {
+    fila.envios = [
+      envio({
+        id: "rel",
+        nome: "capa.jpg",
+        variante: "relatorio",
+        impressao: "capa.jpg::3000::9::relatorio",
+        status: "interrompido",
+        arquivo: null,
+      }),
+    ];
+    render(<ListaDeEnvios propertyId={EDICAO} podeEditar />, { wrapper: comConfirm });
+    expect(screen.getByText("versão do relatório")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancelar o envio de capa.jpg (versão do relatório)" })).toBeInTheDocument();
+    const original = new File([new Uint8Array(3_000)], "capa.jpg", { type: "image/jpeg", lastModified: 9 });
+    fireEvent.change(screen.getByLabelText("Escolher de novo o arquivo capa.jpg (versão do relatório)"), { target: { files: [original] } });
+    await waitFor(() => expect(fila.adicionar).toHaveBeenCalledWith([original], { propertyId: EDICAO, folderId: null }));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("tira da lista o que já foi enviado", () => {
     fila.envios = [envio({ id: "ok", status: "concluido", enviados: 2_000 })];
     render(<ListaDeEnvios propertyId={EDICAO} podeEditar />, { wrapper: comConfirm });

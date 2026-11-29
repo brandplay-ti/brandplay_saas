@@ -7,8 +7,31 @@ import {
   mimeDoObjeto,
   normalizarEtag,
   PedidoInvalido,
+  statusDaMidiaAposEnvio,
   xmlDeConclusao,
 } from "./midia_r2.ts";
+
+Deno.test("status depois do envio: foto fica pronta com original e relatório, em qualquer ordem", () => {
+  const foto = (status: string) => ({ kind: "foto", status });
+  // Relatório subiu primeiro: ainda não há original, nada muda.
+  assertEquals(statusDaMidiaAposEnvio(foto("enviando"), new Set(["relatorio"])), null);
+  // Original sem relatório (formato que o navegador não abre): só enviado.
+  assertEquals(statusDaMidiaAposEnvio(foto("enviando"), new Set(["original"])), "enviado");
+  assertEquals(statusDaMidiaAposEnvio(foto("enviando"), new Set(["relatorio", "original"])), "pronto");
+  assertEquals(statusDaMidiaAposEnvio(foto("enviado"), new Set(["original", "relatorio"])), "pronto");
+  assertEquals(statusDaMidiaAposEnvio(foto("pronto"), new Set(["original", "relatorio"])), null);
+});
+
+Deno.test("status depois do envio: vídeo para em enviado, sem voltar de um status posterior", () => {
+  const video = (status: string) => ({ kind: "video", status });
+  assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["original"])), "enviado");
+  assertEquals(statusDaMidiaAposEnvio(video("erro"), new Set(["original"])), "enviado");
+  // Relatório não é variante de vídeo: não promove para pronto.
+  assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["original", "relatorio"])), "enviado");
+  // Processamento (BP-7.08) já passou deste ponto: o envio de outra variante não mexe.
+  assertEquals(statusDaMidiaAposEnvio(video("processando"), new Set(["original", "analise"])), null);
+  assertEquals(statusDaMidiaAposEnvio(video("pronto"), new Set(["original"])), null);
+});
 
 const MIDIA = "e4000000-0000-4000-8000-000000000001";
 const OBJETO = "0b000000-0000-4000-8000-000000000001";

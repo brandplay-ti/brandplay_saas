@@ -10,12 +10,15 @@ import {
   enviarParteXhr,
   EnvioCancelado,
   erroNoNomeDoArquivo,
+  impressaoBase,
   impressaoDoArquivo,
   mimeAceito,
+  SUFIXO_DO_RELATORIO,
   tipoDaMidia,
   type ApiDeEnvio,
   type ResultadoDaSelecao,
 } from "@/lib/envioMultipart";
+import { gerarVersaoDeRelatorio } from "@/lib/versaoDeRelatorio";
 import { chaveDosEnvios, lerEnviosSalvos, serializarEnvios, type EnvioSalvo, type StatusDoEnvio } from "@/lib/enviosSalvos";
 
 // Fila de envios da mídia da edição (BP-7.07). Fica acima das telas, no
@@ -201,22 +204,37 @@ export const EnvioDeMidiaProvider = ({ children }: { children: ReactNode }) => {
 
   const adicionar = useCallback<ContextoDeEnvio["adicionar"]>(
     async (arquivos, destino) => {
-      const resultado: ResultadoDaSelecao = { adicionados: 0, retomados: 0, recusados: [] };
+      const resultado: ResultadoDaSelecao = { adicionados: 0, retomados: 0, recusados: [], semVersaoDeRelatorio: 0 };
       const jaRetomados = new Set<string>();
       for (const arquivo of arquivos) {
         const impressao = impressaoDoArquivo(arquivo);
-        // Mesmo arquivo de um envio interrompido no mesmo projeto: retoma de onde parou.
-        const interrompido = enviosRef.current.find(
+        // Mesmo arquivo de um envio interrompido no mesmo projeto: retoma de
+        // onde parou. Vale para o original e para a versão de relatório dele.
+        const interrompidos = enviosRef.current.filter(
           (e) =>
             !jaRetomados.has(e.id) &&
             !e.arquivo &&
-            e.impressao === impressao &&
+            impressaoBase(e.impressao) === impressao &&
             e.propertyId === destino.propertyId &&
             (["interrompido", "pausado", "erro"] as StatusDoEnvio[]).includes(e.status),
         );
-        if (interrompido) {
-          jaRetomados.add(interrompido.id);
-          atualizar(interrompido.id, { arquivo, status: "na_fila", erro: null });
+        if (interrompidos.length > 0) {
+          for (const interrompido of interrompidos) {
+            jaRetomados.add(interrompido.id);
+            if (interrompido.variante === "original") {
+              atualizar(interrompido.id, { arquivo, status: "na_fila", erro: null });
+              continue;
+            }
+            // A versão de relatório é refeita do original. Ela é pequena e
+            // pode não sair byte a byte igual: começa o envio de novo.
+            const gerada = await gerarVersaoDeRelatorio(arquivo, arquivo.name);
+            atualizar(
+              interrompido.id,
+              gerada
+                ? { arquivo: gerada, tamanho: gerada.size, mime: gerada.type, objetoId: null, parteBytes: null, enviados: 0, status: "na_fila", erro: null }
+                : { status: "erro", erro: "Não foi possível gerar a versão de relatório desta foto." },
+            );
+          }
           resultado.retomados++;
           continue;
         }
@@ -265,7 +283,27 @@ export const EnvioDeMidiaProvider = ({ children }: { children: ReactNode }) => {
           erro: null,
           arquivo,
         };
-        setEnvios((lista) => [...lista, novo]);
+        // Foto: a versão de relatório sai do original aqui no navegador e passa
+        // na frente dele na fila (BP-7.09). Sem ela (formato que o navegador
+        // não abre), a foto sobe só com o original.
+        const novos: Envio[] = [novo];
+        if (kind === "foto") {
+          const gerada = await gerarVersaoDeRelatorio(arquivo, arquivo.name);
+          if (gerada) {
+            novos.unshift({
+              ...novo,
+              id: crypto.randomUUID(),
+              variante: "relatorio",
+              mime: gerada.type,
+              tamanho: gerada.size,
+              impressao: impressao + SUFIXO_DO_RELATORIO,
+              arquivo: gerada,
+            });
+          } else {
+            resultado.semVersaoDeRelatorio = (resultado.semVersaoDeRelatorio ?? 0) + 1;
+          }
+        }
+        setEnvios((lista) => [...lista, ...novos]);
         resultado.adicionados++;
       }
       if (resultado.adicionados > 0) qc.invalidateQueries({ queryKey: pastasKeys.midias(destino.propertyId) });

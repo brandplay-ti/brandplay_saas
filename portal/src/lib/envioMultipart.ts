@@ -242,13 +242,39 @@ export const enviarParteXhr: EnviarParte = (url, corpo, aoProgredir, sinal) =>
   });
 
 /** O que aconteceu com os arquivos escolhidos de uma vez. */
-export type ResultadoDaSelecao = { adicionados: number; retomados: number; recusados: Array<{ nome: string; motivo: string }> };
+export type ResultadoDaSelecao = {
+  adicionados: number;
+  retomados: number;
+  recusados: Array<{ nome: string; motivo: string }>;
+  /** Fotos que subiram sem versão de relatório: o navegador não abre o formato (BP-7.09). */
+  semVersaoDeRelatorio?: number;
+};
+
+/**
+ * A versão de relatório não é escolhida pela pessoa: nasce do original. A
+ * impressão dela é a do original com este sufixo, para que escolher o
+ * original de novo também retome a versão de relatório.
+ */
+export const SUFIXO_DO_RELATORIO = "::relatorio";
+
+/** Impressão do arquivo que a pessoa escolheu, para qualquer variante gerada dele. */
+export function impressaoBase(impressao: string): string {
+  return impressao.endsWith(SUFIXO_DO_RELATORIO) ? impressao.slice(0, -SUFIXO_DO_RELATORIO.length) : impressao;
+}
 
 /** Resumo da seleção para o aviso na tela. `null` quando não há o que dizer. */
 export function mensagemDaSelecao(r: ResultadoDaSelecao): { tipo: "sucesso" | "erro"; texto: string } | null {
   const partes: string[] = [];
   if (r.adicionados > 0) partes.push(`${r.adicionados} ${r.adicionados === 1 ? "arquivo na fila" : "arquivos na fila"}`);
   if (r.retomados > 0) partes.push(`${r.retomados} ${r.retomados === 1 ? "envio retomado" : "envios retomados"}`);
+  const semVersao = r.semVersaoDeRelatorio ?? 0;
+  if (semVersao > 0) {
+    partes.push(
+      semVersao === 1
+        ? "1 foto sem versão leve para o relatório (o navegador não abre esse formato; ela será gerada no servidor)"
+        : `${semVersao} fotos sem versão leve para o relatório (o navegador não abre esse formato; elas serão geradas no servidor)`,
+    );
+  }
   if (r.recusados.length > 0) {
     const nomes = r.recusados.map((x) => `${x.nome}: ${x.motivo}`).join("; ");
     partes.push(`${r.recusados.length} ${r.recusados.length === 1 ? "recusado" : "recusados"} (${nomes})`);

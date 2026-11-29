@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useEnvioDeMidia, type Envio } from "@/hooks/useEnvioDeMidia";
-import { ACEITE_DE_ARQUIVOS, impressaoDoArquivo, mensagemDaSelecao, type ResultadoDaSelecao } from "@/lib/envioMultipart";
+import { ACEITE_DE_ARQUIVOS, impressaoBase, impressaoDoArquivo, mensagemDaSelecao, type ResultadoDaSelecao } from "@/lib/envioMultipart";
 import { formatarBytes } from "@/lib/armazenamento";
 import type { StatusDoEnvio } from "@/lib/enviosSalvos";
 
@@ -79,14 +79,18 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
   const { adicionar, pausar, continuar, cancelar, remover } = useEnvioDeMidia();
   const confirm = useConfirm();
   const entrada = useRef<HTMLInputElement>(null);
+  // Original e versão de relatório da mesma foto aparecem em linhas próprias:
+  // o rótulo das ações distingue as duas para quem usa leitor de tela.
+  const rotulo = envio.variante === "relatorio" ? `${envio.nome} (versão do relatório)` : envio.nome;
   const porcentagem = envio.tamanho > 0 ? Math.floor((envio.enviados / envio.tamanho) * 100) : envio.status === "concluido" ? 100 : 0;
 
   const aoEscolherDeNovo = async (e: ChangeEvent<HTMLInputElement>) => {
     const arquivo = e.target.files?.[0];
     e.target.value = "";
     if (!arquivo) return;
-    // Só retoma com o mesmo arquivo; outro viraria um envio novo sem a pessoa pedir.
-    if (impressaoDoArquivo(arquivo) !== envio.impressao) {
+    // Só retoma com o mesmo arquivo; outro viraria um envio novo sem a pessoa
+    // pedir. A versão de relatório se retoma escolhendo o original dela.
+    if (impressaoDoArquivo(arquivo) !== impressaoBase(envio.impressao)) {
       toast.error(`Este não é o arquivo "${envio.nome}". Escolha o mesmo arquivo, sem alterações.`);
       return;
     }
@@ -95,7 +99,7 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
 
   const confirmarCancelar = async () => {
     const ok = await confirm({
-      title: `Cancelar o envio de "${envio.nome}"?`,
+      title: `Cancelar o envio de "${rotulo}"?`,
       description: "O que já subiu é descartado. O arquivo continua na lista do material, aguardando envio.",
       confirmLabel: "Cancelar envio",
       destructive: true,
@@ -111,6 +115,7 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
         <FileUp className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 truncate" title={envio.nome}>
           {envio.nome}
+          {envio.variante === "relatorio" && <span className="ml-1.5 text-xs text-muted-foreground">versão do relatório</span>}
         </span>
         <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
           {formatarBytes(envio.enviados)} de {formatarBytes(envio.tamanho)}
@@ -119,21 +124,21 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
         {podeEditar && (
           <div className="flex shrink-0 items-center gap-1">
             {ativo && (
-              <Button variant="ghost" size="icon" aria-label={`Pausar o envio de ${envio.nome}`} onClick={() => pausar(envio.id)}>
+              <Button variant="ghost" size="icon" aria-label={`Pausar o envio de ${rotulo}`} onClick={() => pausar(envio.id)}>
                 <Pause className="h-4 w-4" />
               </Button>
             )}
             {(envio.status === "pausado" || envio.status === "erro") && envio.arquivo && (
-              <Button variant="ghost" size="icon" aria-label={`Continuar o envio de ${envio.nome}`} onClick={() => continuar(envio.id)}>
+              <Button variant="ghost" size="icon" aria-label={`Continuar o envio de ${rotulo}`} onClick={() => continuar(envio.id)}>
                 {envio.status === "erro" ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               </Button>
             )}
             {envio.status === "concluido" ? (
-              <Button variant="ghost" size="icon" aria-label={`Tirar ${envio.nome} da lista de envios`} onClick={() => remover(envio.id)}>
+              <Button variant="ghost" size="icon" aria-label={`Tirar ${rotulo} da lista de envios`} onClick={() => remover(envio.id)}>
                 <X className="h-4 w-4" />
               </Button>
             ) : (
-              <Button variant="ghost" size="icon" aria-label={`Cancelar o envio de ${envio.nome}`} onClick={confirmarCancelar}>
+              <Button variant="ghost" size="icon" aria-label={`Cancelar o envio de ${rotulo}`} onClick={confirmarCancelar}>
                 <X className="h-4 w-4" />
               </Button>
             )}
@@ -142,7 +147,7 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
       </div>
       {envio.status !== "concluido" && (
         <div className="flex items-center gap-3">
-          <Progress value={porcentagem} className="h-2" aria-label={`Progresso do envio de ${envio.nome}`} aria-valuetext={`${porcentagem}%`} />
+          <Progress value={porcentagem} className="h-2" aria-label={`Progresso do envio de ${rotulo}`} aria-valuetext={`${porcentagem}%`} />
           <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{porcentagem}%</span>
         </div>
       )}
@@ -160,7 +165,7 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
                 type="file"
                 accept={ACEITE_DE_ARQUIVOS}
                 className="hidden"
-                aria-label={`Escolher de novo o arquivo ${envio.nome}`}
+                aria-label={`Escolher de novo o arquivo ${rotulo}`}
                 onChange={aoEscolherDeNovo}
               />
             </>
