@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-const estado = vi.hoisted(() => ({ escreve: new Set<string>(), salvas: [] as { id: string }[] }));
+const estado = vi.hoisted(() => ({ escreve: new Set<string>(), salvas: [] as { id: string }[], uploadFalha: false }));
 
 vi.mock("@/integrations/supabase/client", () => {
   const ENTREGA = {
@@ -33,7 +33,13 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (nome: string) => tabela(nome),
-      storage: { from: () => ({ createSignedUrl: () => Promise.resolve({ data: { signedUrl: "https://x/foto.jpg" } }), remove: vi.fn() }) },
+      storage: {
+        from: () => ({
+          createSignedUrl: () => Promise.resolve({ data: { signedUrl: "https://x/foto.jpg" } }),
+          remove: vi.fn(),
+          upload: () => Promise.resolve({ error: estado.uploadFalha ? { message: "sem sinal" } : null }),
+        }),
+      },
     },
   };
 });
@@ -44,7 +50,7 @@ vi.mock("@/hooks/useOrganization", () => ({
   useOrganization: () => ({ orgId: "org-1", canWrite: (m: string) => estado.escreve.has(m) }),
 }));
 vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => () => Promise.resolve(true) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { toast } from "sonner";
 import FieldDeliveryDetail from "./FieldDeliveryDetail";
@@ -65,6 +71,7 @@ describe("Campo / entrega — somente leitura (BP-29)", () => {
     vi.clearAllMocks();
     estado.escreve = new Set();
     estado.salvas = [];
+    estado.uploadFalha = false;
   });
 
   it("quem não edita Entregas nem CRM vê a entrega e os anexos, sem registrar nem anexar", async () => {
@@ -92,5 +99,40 @@ describe("Campo / entrega — somente leitura (BP-29)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Salvar sem concluir/ }));
     expect(await screen.findByText("lista do campo")).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Notas salvas");
+  });
+});
+
+describe("Campo / entrega no celular (MOB-16)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    estado.escreve = new Set(["operacional"]);
+    estado.salvas = [];
+    estado.uploadFalha = false;
+  });
+
+  it("rodapé fixo com Tirar foto, Da galeria e Marcar entregue", async () => {
+    tela();
+    expect(await screen.findByRole("button", { name: /Tirar foto/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Da galeria/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Marcar entregue/ })).toBeEnabled();
+    expect(screen.getByText("Enviada")).toBeInTheDocument();
+  });
+
+  it("envio que falha fica na fila com Tentar de novo, e o reenvio anexa", async () => {
+    estado.uploadFalha = true;
+    const { container } = tela();
+    await screen.findByRole("button", { name: /Tirar foto/ });
+    const entrada = container.querySelector<HTMLInputElement>("input[accept*=\"pdf\"]");
+    expect(entrada).not.toBeNull();
+    fireEvent.change(entrada as HTMLInputElement, {
+      target: { files: [new File(["x"], "contrato.pdf", { type: "application/pdf" })] },
+    });
+    expect(await screen.findByRole("listitem", { name: "contrato.pdf: falhou" })).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Tentar de novo"));
+
+    estado.uploadFalha = false;
+    fireEvent.click(screen.getByRole("button", { name: /Tentar de novo/ }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("1 arquivo(s) anexado(s)"));
+    expect(screen.queryByRole("listitem", { name: /contrato.pdf/ })).toBeNull();
   });
 });
