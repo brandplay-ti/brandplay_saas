@@ -46,6 +46,13 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
+import {
+  CATEGORIAS_PADRAO_DE_ATIVO,
+  CHAVE_DAS_CATEGORIAS_DE_ATIVO,
+  categoriasDeAtivo,
+  lerCategoriasPersonalizadas,
+} from "@/lib/ativos";
+import { useCadastroDeAtivo } from "@/hooks/useCadastroDeAtivo";
 
 
 interface Asset {
@@ -70,9 +77,8 @@ interface Allocation { id?: string; asset_id: string; property_id: string; }
 
 const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const DEFAULT_CATEGORIES = ["Placa", "Naming", "Camisa", "Mídia digital", "Hospitality", "Ações", "Outro"];
-const CATEGORIES = DEFAULT_CATEGORIES;
-const CATEGORIES_KEY = "brandplay:asset-categories";
+const CATEGORIES = CATEGORIAS_PADRAO_DE_ATIVO;
+const CATEGORIES_KEY = CHAVE_DAS_CATEGORIAS_DE_ATIVO;
 
 const EXCLUSIVITY_CHECKLIST = [
   "Exclusivo por categoria/segmento de mercado",
@@ -85,15 +91,6 @@ const EXCLUSIVITY_CHECKLIST = [
 const NEW_CATEGORY_VALUE = "__new_category__";
 const MANAGE_CATEGORIES_VALUE = "__manage_categories__";
 
-const loadCustomCategories = (): string[] => {
-  try {
-    const raw = localStorage.getItem(CATEGORIES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((c) => typeof c === "string") : [];
-  } catch {
-    return [];
-  }
-};
 
 const ASSET_SORTS = ["name_asc", "name_desc", "category", "quantity_desc", "quantity_asc", "value_desc", "value_asc", "exclusive"] as const;
 type AssetSort = (typeof ASSET_SORTS)[number];
@@ -102,6 +99,7 @@ export default function Assets() {
   const confirm = useConfirm();
   const { user } = useAuth();
   const { orgId, canWrite, isAdmin } = useOrganization();
+  const { criarAtivo } = useCadastroDeAtivo();
   // Criar, editar, fotos e alocação pedem escrita em Entregas ou CRM (0017);
   // excluir ativo é de owner/admin (assets_admin_delete). BP-29.
   const podeEditar = MODULOS_DA_OPERACAO.some((m) => canWrite(m));
@@ -159,19 +157,16 @@ export default function Assets() {
   });
   const [saving, setSaving] = useState(false);
 
-  const [customCategories, setCustomCategories] = useState<string[]>(() => loadCustomCategories());
+  const [customCategories, setCustomCategories] = useState<string[]>(() => lerCategoriasPersonalizadas());
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryTarget, setNewCategoryTarget] = useState<"create" | "edit">("create");
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
 
-  const allCategories = useMemo(() => {
-    const set = new Set<string>([...DEFAULT_CATEGORIES, ...customCategories]);
-    assets.forEach((a) => a.category && set.add(a.category));
-    const list = Array.from(set).filter((c) => c !== "Outro").sort((a, b) => a.localeCompare(b, "pt-BR"));
-    if (set.has("Outro")) list.push("Outro");
-    return list;
-  }, [customCategories, assets]);
+  const allCategories = useMemo(
+    () => categoriasDeAtivo(customCategories, assets.map((a) => a.category)),
+    [customCategories, assets],
+  );
 
   const confirmNewCategory = () => {
     const name = newCategoryName.trim();
@@ -279,35 +274,30 @@ export default function Assets() {
   const createAsset = async () => {
     if (!user || !orgId || !form.name) return;
     setSaving(true);
-    const { data: inserted, error } = await supabase
-      .from("assets")
-      .insert({
-        owner_id: user.id,
-        organization_id: orgId,
-        name: form.name,
-        category: form.category,
-        unit_value: Number(form.unit_value) || 0,
-        quantity: Number(form.quantity) || 1,
-        status: "disponivel",
-        notes: form.notes || null,
-        is_exclusive: form.is_exclusive,
-        exclusivity_terms: form.is_exclusive ? form.exclusivity_terms : [],
-        exclusive_sponsor_id: form.is_exclusive && form.exclusive_sponsor_id !== "__none__" ? form.exclusive_sponsor_id : null,
-      } as any)
-      .select()
-      .single();
-
-    if (error || !inserted) {
+    let inserted: { id: string };
+    try {
+      const criado = await criarAtivo(
+        {
+          name: form.name,
+          category: form.category,
+          unit_value: Number(form.unit_value) || 0,
+          quantity: Number(form.quantity) || 1,
+          notes: form.notes || null,
+          is_exclusive: form.is_exclusive,
+          exclusivity_terms: form.exclusivity_terms,
+          exclusive_sponsor_id: form.exclusive_sponsor_id !== "__none__" ? form.exclusive_sponsor_id : null,
+        },
+        form.property_id && form.property_id !== "__none__" ? form.property_id : undefined,
+      );
+      inserted = criado.ativo;
+      if (criado.erroDeAlocacao) {
+        toast.error("Ativo criado sem o projeto", {
+          description: mensagemDeErroDeGravacao(criado.erroDeAlocacao, MODULOS_DA_OPERACAO, "Não foi possível alocar o ativo ao projeto."),
+        });
+      }
+    } catch (error) {
       setSaving(false);
       return toast.error("Erro", { description: mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO, "Falha ao criar ativo") });
-    }
-
-    if (form.property_id && form.property_id !== "__none__") {
-      await supabase.from("asset_allocations" as any).insert({
-        asset_id: inserted.id,
-        property_id: form.property_id,
-        organization_id: orgId,
-      });
     }
 
     for (let i = 0; i < createFiles.length; i++) {
