@@ -35,11 +35,12 @@ import {
   ClipboardPaste,
   FileSpreadsheet,
   FileDown,
-
+  FolderOpen,
 } from "lucide-react";
 
 import PropertyMediaGallery from "@/components/property/PropertyMediaGallery";
 import PropertyChecklist from "@/components/property/PropertyChecklist";
+import EditionMediaFolders from "@/components/property/EditionMediaFolders";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -270,13 +271,16 @@ const ASSET_STATUS_COLOR: Record<string, string> = {
 
 export default function PropertyDetail() {
   // Propostas, media kit público e leads são do funil: a marca não tem (0043).
-  const { can, canWrite } = useOrganization();
+  const { can, canWrite, orgName } = useOrganization();
   const temVendas = can("vendas");
   // Projeto, agenda, temporadas, página pública e mapa de ativos gravam com
   // Entregas ou CRM; cotas, vendas de cota e quantidades por cota, só com CRM
   // (0017). Ver o módulo não basta (BP-29).
   const podeEditar = MODULOS_DA_OPERACAO.some((m) => canWrite(m));
   const podeEditarCotas = canWrite("crm");
+  // Material da edição: escrita em CRM ou Operacional, como a RLS da 0049
+  // (padrão 7). Só experiência: quem decide é o banco.
+  const podeEditarMaterial = podeEditar;
   const confirm = useConfirm();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -1354,6 +1358,15 @@ export default function PropertyDetail() {
     return <LoadingSkeleton variant="detalhe" className="mx-auto max-w-7xl" />;
   }
 
+  // Cliente › Projeto › Edição, com os nomes (D10). Projeto raiz sem edição:
+  // só Cliente › Projeto.
+  const projetoRaiz = property.parent_property_id
+    ? seasons.find((s) => s.id === property.parent_property_id)
+    : null;
+  const trilhaDoMaterial = [orgName, projetoRaiz?.name, property.name].filter(
+    (nome): nome is string => !!nome,
+  );
+
   const upcomingEvents = events.filter((e) => new Date(e.starts_at) >= new Date());
   const pastEvents = events.filter((e) => new Date(e.starts_at) < new Date());
 
@@ -1496,6 +1509,10 @@ export default function PropertyDetail() {
           <TabsTrigger value="gallery">
             <ImageIcon className="h-3.5 w-3.5 mr-1" />
             Galeria
+          </TabsTrigger>
+          <TabsTrigger value="material">
+            <FolderOpen className="h-3.5 w-3.5 mr-1" />
+            Material
           </TabsTrigger>
           <TabsTrigger value="checklist">
             <ListChecks className="h-3.5 w-3.5 mr-1" />
@@ -2722,6 +2739,15 @@ export default function PropertyDetail() {
         {/* GALLERY */}
         <TabsContent value="gallery" className="space-y-4 mt-4">
           {user && <PropertyMediaGallery propertyId={property.id} ownerId={user.id} />}
+        </TabsContent>
+
+        {/* MATERIAL DA EDIÇÃO (BP-7) */}
+        <TabsContent value="material" className="space-y-4 mt-4">
+          <EditionMediaFolders
+            propertyId={property.id}
+            trilha={trilhaDoMaterial}
+            podeEditar={podeEditarMaterial}
+          />
         </TabsContent>
 
         {/* CHECKLIST */}
