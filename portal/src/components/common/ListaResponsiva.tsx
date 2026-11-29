@@ -27,7 +27,10 @@ export interface ColunaDaLista<T> {
   id: string;
   cabecalho: ReactNode;
   celula: (item: T) => ReactNode;
-  /** Conteúdo no cartão do celular, quando difere da célula (ex.: juntar duas colunas). */
+  /**
+   * Conteúdo no cartão do celular, quando difere da célula (ex.: juntar duas
+   * colunas). `null` ou `""` esconde o metadado naquele cartão.
+   */
   celulaNoCartao?: (item: T) => ReactNode;
   /** Sem papel, a coluna vira metadado no cartão. */
   papel?: PapelDaColuna;
@@ -89,18 +92,22 @@ export function ListaResponsiva<T>({
       <ul className={cn("space-y-2", className)}>
         {itens.map((item) => {
           const disponiveis = acoesDe(item);
+          // Metadado vazio (null, "" ou false) não ocupa linha no cartão.
+          const preenchidas = metas
+            .map((m) => ({ coluna: m, valor: noCartao(m, item) }))
+            .filter(({ valor }) => valor !== null && valor !== undefined && valor !== false && valor !== "");
           const conteudo = (
             <>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 text-sm font-medium leading-snug">{noCartao(titulo, item)}</div>
                 {status && <div className="shrink-0">{noCartao(status, item)}</div>}
               </div>
-              {metas.length > 0 && (
+              {preenchidas.length > 0 && (
                 <dl className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
-                  {metas.map((m) => (
+                  {preenchidas.map(({ coluna: m, valor }) => (
                     <div key={m.id} className="flex min-w-0 gap-1">
                       {m.rotulo && <dt className="shrink-0">{m.rotulo}:</dt>}
-                      <dd className="min-w-0 truncate">{noCartao(m, item)}</dd>
+                      <dd className="min-w-0 truncate">{valor}</dd>
                     </div>
                   ))}
                 </dl>

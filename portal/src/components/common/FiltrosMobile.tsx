@@ -54,7 +54,7 @@ export function FiltrosMobile({
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       {chips.length > 0 && (
-        <ul aria-label="Filtros rápidos" className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 py-0.5">
+        <ul aria-label="Filtros rápidos" className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {chips.map((chip) => (
             <li key={chip.id} className="shrink-0">
               <button

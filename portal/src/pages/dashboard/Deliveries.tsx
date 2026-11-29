@@ -1247,7 +1247,14 @@ function DeliveriesTableView({
       celulaNoCartao: (d) => (d.asset_type ? `${d.brand} · ${d.asset_type}` : d.brand),
     },
     { id: "tipo", cabecalho: "Tipo", papel: "oculta", className: "text-sm text-muted-foreground", celula: (d) => d.asset_type ?? "—" },
-    { id: "projeto", cabecalho: "Projeto", rotulo: "Projeto", className: "text-sm text-muted-foreground", celula: nomeDoProjeto },
+    {
+      id: "projeto",
+      cabecalho: "Projeto",
+      rotulo: "Projeto",
+      className: "text-sm text-muted-foreground",
+      celula: nomeDoProjeto,
+      celulaNoCartao: (d) => (d.property_id ? propertiesById[d.property_id] ?? null : null),
+    },
     ...(temVendas
       ? [
           {
