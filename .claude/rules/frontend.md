@@ -88,6 +88,30 @@ celular (`max-md:inline-flex max-md:min-h-11 max-md:items-center`). Os testes
 `@mobile` de `portal/e2e/mobile-paginas-publicas.spec.ts` conferem os três
 pontos nas páginas públicas.
 
+## Celular: componentes de tela
+
+Tela nova (ou trecho reescrito) usa os componentes do plano mobile
+(`docs/architecture/plano-versao-mobile.md`, seção 10), em vez de montar a
+versão de celular à mão:
+
+- diálogo de formulário: `ResponsiveDialog` (`components/common/`), com o
+  formulário em `ResponsiveDialogBody` e os botões em `ResponsiveDialogFooter`.
+  Quando o `<form>` envolve o rodapé, ele vira a coluna:
+  `<form className="flex min-h-0 flex-1 flex-col">`. `AlertDialog` de
+  confirmação continua como está;
+- tabela de listagem: `ListaResponsiva`, com o `papel` de cada coluna no cartão
+  (`titulo`, `status`, `meta`, `rodape` para controles, `oculta`);
+- filtros de listagem no celular: `FiltrosMobile`, ligado aos mesmos
+  `useFiltroSalvo` do desktop;
+- muitas abas: `AbasRolaveis` no lugar do `TabsList`;
+- ações rápidas de tela de detalhe: `BarraDeAcoes`. Rodapé fixo próprio leva
+  `data-rodape-fixo`, para o botão do assistente subir;
+- grade de formulário: `grid-cols-1 sm:grid-cols-2`, nunca `grid-cols-2` puro.
+
+Componente com comportamento diferente no celular decide por `useIsMobile`
+(que lê o media query de 767px, o mesmo das classes `md:`), não montando as
+duas versões e escondendo uma por CSS. Só estilo fica em `max-md:`/`md:`.
+
 ## Campos de senha
 
 Todo campo de senha usa o `PasswordInput`

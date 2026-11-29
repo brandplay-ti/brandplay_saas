@@ -1,7 +1,8 @@
 # Plano: versão mobile do portal
 
 - **Data**: 2026-11-23
-- **Status**: proposta. Nenhuma demanda iniciada.
+- **Status**: entregue. MOB-19, MOB-08 e MOB-01 em PRs próprios; as demais
+  (MOB-02 a MOB-18) juntas, num PR só (seção 10).
 - **Origem**: análise do portal para uso no celular, feita sobre `dev`
   (`ce13217`).
 - **Escopo**: `portal/src/` (layouts, componentes de `components/`, páginas do
@@ -329,3 +330,121 @@ Além do fluxo da seção 5 do `CLAUDE.md` (lint, type-check, test, build):
 4. **Notificação push** (PWA) para entrega atrasada e aprovação do
    patrocinador: entra nesta rodada ou fica para depois? Depende do service
    worker da pergunta 1.
+
+## 10. Como ficou (MOB-02 a MOB-18)
+
+Entregues juntas, com um commit por demanda na branch
+`feature/mobile-demandas`. As decisões em aberto da seção 9 foram tomadas
+pela proposta do próprio plano, e estão marcadas como **suposição** abaixo
+quando a revisão pode querer outra coisa.
+
+**Fundação**
+
+- **MOB-02**: `MenuMobile` (`components/layout/`), gaveta de baixo em tela
+  cheia com a organização ativa, o `ClientSelector` da equipe da plataforma, os
+  grupos de `gruposVisiveis` como chips e a conta com Sair. O "Mais" da
+  `BottomNav` abre ele; a `AppSidebar` saiu do celular.
+- **MOB-03**: `ResponsiveDialog` (`components/common/`), com as peças do
+  `Dialog` (`Trigger`, `Content`, `Header`, `Title`, `Description`, `Body`,
+  `Footer`, `Close`). No celular é um `Drawer` do vaul que só arrasta pela alça
+  (`handleOnly`), para não fechar no meio de um formulário. No desktop o
+  diálogo ganhou altura máxima de 90dvh com só o corpo rolando: é a correção
+  de passagem que o princípio 6 permite.
+- **MOB-04**: `ListaResponsiva`. Cada coluna diz seu `papel` no cartão:
+  `titulo`, `status`, `meta` (até 3, e metadado vazio não ocupa linha),
+  `rodape` (controles fora da área que abre o item) e `oculta`. As ações viram
+  botões de ícone na tabela e o menu ⋮ no cartão. A ordenação no celular fica
+  no `FiltrosMobile` onde a tela já tinha ordenação (Pipeline); Entregas não
+  tem ordenação.
+- **MOB-05**: `FiltrosMobile`, chips com `aria-pressed` e contagem, e
+  "Filtros (n)" abrindo os avançados num `ResponsiveDialog`. Não guarda
+  estado.
+- **MOB-06**: o botão do assistente tem 48px no celular, 16px acima da barra
+  inferior, e o `main` reserva o espaço dele. Rodapé fixo de tela leva
+  `data-rodape-fixo` e o botão sobe (`index.css`). A gaveta do assistente abre
+  em `100dvh`.
+- **MOB-07**: `public/manifest.webmanifest` (`start_url: /dashboard`,
+  `display: standalone`, `#6206C8`) e ícones 192, 512 e maskable gerados do
+  `favicon.svg`. Sem service worker (**suposição**: pergunta 1 da seção 9,
+  "offline", fica para quando houver decisão). Sem trava de orientação, para
+  não prender o tablet. Teste: `src/test/pwa.test.ts`.
+
+**Telas de uso diário**
+
+- **MOB-10**: `ordemNoCelular` (`lib/painelMobile.ts`) sobe "Entregas
+  atrasadas" e "Próximas ações" para depois do guia e dos KPIs, só no celular
+  e sem mudar a ordem salva. Gráficos com 192px de altura. "Personalizar" abre
+  de baixo e troca o arraste (que não funciona no toque) por subir/descer.
+- **MOB-11**: `PipelineMobile` (`components/pipeline/`), componente próprio
+  para não crescer o `Pipeline.tsx` antes da divisão do
+  `plano-divisao-telas-grandes.md`. A gaveta "Mover para…" chama o mesmo
+  `moveOpportunityToStage`, então checklist da etapa e motivo da perda valem
+  igual (conferido no navegador). A etapa escolhida fica em
+  `useFiltroSalvo("pipeline", "etapaMobile")`. O `DndContext` não monta no
+  celular. "Nova" fica fixa à esquerda, acima da barra. Filtros pelo
+  `FiltrosMobile` (Paradas, Vencidas, Sem atividade, e o resto na gaveta). O
+  "+ Funil" do admin não aparece no celular.
+- **MOB-12**: Entregas com cartões (no lugar do kanban e da tabela, sem mudar
+  o modo salvo do desktop), chips Atrasadas, Em produção e A aprovar
+  (`entregue`), e os demais filtros na gaveta. Entrou o filtro de **status**
+  (`filterStatus`), que o desktop também passou a ter nos avançados: sem ele
+  os chips de status não tinham campo salvo. Relatórios num menu. Os 3
+  diálogos da tela (Sugestões IA, Nova/Editar e detalhe) migraram.
+- **MOB-13**: `AbasRolaveis` em patrocinador, projeto, gaveta da oportunidade
+  e detalhe do contrato; `BarraDeAcoes` no patrocinador com Ligar, WhatsApp e
+  E-mail do contato principal (`lib/contato.ts`: telefone brasileiro sem DDI
+  ganha o 55) e Tarefa, que abre a aba Relacionamento. O cabeçalho e o rodapé
+  fixos das gavetas de contrato, ativo e financeiro ficaram para depois: elas
+  continuam rolando inteiras.
+- **MOB-14**: visão Agenda (faixa da semana com marcação dos dias e a lista do
+  dia) como padrão abaixo de 768px, com Agenda/Mês guardado em
+  `calendario_visao_mobile` (preferência, não filtro). O calendário passou a
+  carregar a grade inteira de 6 semanas, para a semana que cruza o mês ter os
+  itens; os totais contam só o mês.
+- **MOB-15**: codemod em 31 arquivos (55 diálogos) para `ResponsiveDialog`,
+  com `grid-cols-2` → `grid-cols-1 sm:grid-cols-2` dentro deles. Ficaram de
+  fora o `CommandMenu`, o lightbox do `Acervo` e a área `/admin`. Onde o
+  `<form>` envolve o rodapé, o form virou a coluna flex
+  (`.claude/rules/frontend.md`, "Celular: componentes de tela"). Num diálogo
+  de cotas do projeto o rodapé continua dentro do corpo, rolando junto.
+
+**Apps externos e o resto do painel**
+
+- **MOB-16**: logo no cabeçalho do campo; rodapé fixo com Tirar foto, Da
+  galeria e Marcar entregue; fila de envio por arquivo (Enviando…, Falhou com
+  "Tentar de novo" e descartar; enviada ganha o selo "Enviada"). Se o registro
+  do anexo falha, o arquivo enviado ao storage é apagado, para não sobrar
+  órfão. A fila não sobrevive a fechar a página: offline de verdade depende do
+  service worker.
+- **MOB-17**: as três abas do portal do patrocinador viram barra inferior no
+  celular; Aprovar e Reprovar ocupam a largura do cartão e confirmam numa
+  gaveta. **Suposição**: o botão continua "Reprovar", não "Pedir ajuste",
+  porque o status gravado e o selo dizem "Reprovada" e trocar o termo é
+  decisão de negócio. As policies `*_sponsor_portal_*` não mudaram.
+- **MOB-18**: `AbasRolaveis` em Propostas, Relatórios, editor de relatório,
+  Plano, Configurações, Equipe, BrandTrack e nas abas do assistente de
+  proposta; `ListaResponsiva` em Contratos, Financeiro, membros e convites da
+  Equipe e Faturas; Patrocinadores usa os cartões que já tinha. Título do
+  `PageHeader` com 22px no celular. Continuam com rolagem lateral (aceitável,
+  uso de escritório): tabelas de análise de Relatórios, equipes de trabalho,
+  marcas esperadas do BrandTrack e posts do editor de relatório.
+
+**Outras decisões**
+
+- `useIsMobile` passou a ler o próprio media query (`max-width: 767px`) em vez
+  de `innerWidth`: com zoom ou emulação de aparelho, os dois divergiam e a tela
+  misturava os dois layouts.
+- **Suposição** (pergunta 3): tablet de 768px para cima fica com o layout de
+  desktop. **Suposição** (pergunta 4): notificação push fica para depois do
+  service worker.
+
+**Validação**: lint sem erro novo nos arquivos tocados, type-check, 497 testes
+unitários e build. Conferido no navegador a 375px e a 1280px, contra um stack
+local isolado: casca, menu Mais, Entregas (chips, gaveta de filtros, criação
+pela gaveta, desktop igual), Calendário (agenda, troca de semana e de mês),
+patrocinador (abas e barra de ações), formulário de projeto (desktop e
+celular), Pipeline (chips, Mover, motivo da perda) e App de Campo. Portal do
+patrocinador, Contratos, Financeiro e Equipe ficaram só com teste unitário: o
+seed não tem usuário do portal e o Docker caiu antes da última conferência.
+Nenhum E2E `@mobile` novo: os fluxos (mover etapa, aprovação pelo portal)
+pedem o stack local e usuários do seed que ainda não existem para o portal.
