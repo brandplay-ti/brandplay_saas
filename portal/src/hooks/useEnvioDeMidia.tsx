@@ -14,6 +14,7 @@ import {
   mimeAceito,
   tipoDaMidia,
   type ApiDeEnvio,
+  type ResultadoDaSelecao,
 } from "@/lib/envioMultipart";
 import { chaveDosEnvios, lerEnviosSalvos, serializarEnvios, type EnvioSalvo, type StatusDoEnvio } from "@/lib/enviosSalvos";
 
@@ -28,7 +29,7 @@ export type Envio = EnvioSalvo & {
   arquivo: File | null;
 };
 
-export type ResultadoDaSelecao = { adicionados: number; retomados: number; recusados: Array<{ nome: string; motivo: string }> };
+export type { ResultadoDaSelecao };
 
 type ContextoDeEnvio = {
   envios: Envio[];
@@ -60,7 +61,7 @@ async function chamar<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 /** A Edge Function `midia-r2` no formato que o motor espera. */
-export const apiDeEnvio: ApiDeEnvio = {
+const apiDeEnvio: ApiDeEnvio = {
   iniciar: async ({ mediaId, variante, mime }) => {
     const r = await chamar<{ objeto_id: string }>({ acao: "iniciar", media_id: mediaId, variante, mime });
     return { objetoId: r.objeto_id };

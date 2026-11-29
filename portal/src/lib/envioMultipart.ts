@@ -241,18 +241,42 @@ export const enviarParteXhr: EnviarParte = (url, corpo, aoProgredir, sinal) =>
     xhr.send(corpo);
   });
 
+/** O que aconteceu com os arquivos escolhidos de uma vez. */
+export type ResultadoDaSelecao = { adicionados: number; retomados: number; recusados: Array<{ nome: string; motivo: string }> };
+
+/** Resumo da seleção para o aviso na tela. `null` quando não há o que dizer. */
+export function mensagemDaSelecao(r: ResultadoDaSelecao): { tipo: "sucesso" | "erro"; texto: string } | null {
+  const partes: string[] = [];
+  if (r.adicionados > 0) partes.push(`${r.adicionados} ${r.adicionados === 1 ? "arquivo na fila" : "arquivos na fila"}`);
+  if (r.retomados > 0) partes.push(`${r.retomados} ${r.retomados === 1 ? "envio retomado" : "envios retomados"}`);
+  if (r.recusados.length > 0) {
+    const nomes = r.recusados.map((x) => `${x.nome}: ${x.motivo}`).join("; ");
+    partes.push(`${r.recusados.length} ${r.recusados.length === 1 ? "recusado" : "recusados"} (${nomes})`);
+  }
+  if (partes.length === 0) return null;
+  return { tipo: r.adicionados + r.retomados > 0 ? "sucesso" : "erro", texto: partes.join(". ") + "." };
+}
+
 /** Identidade do arquivo para reconhecer o mesmo arquivo escolhido de novo depois de recarregar. */
 export function impressaoDoArquivo(a: { name: string; size: number; lastModified: number }): string {
   return `${a.name}::${a.size}::${a.lastModified}`;
 }
+
+/** Extensões de vídeo reconhecidas quando o navegador não informa o MIME (câmera profissional, RAW). */
+export const EXTENSOES_DE_VIDEO = ["mp4", "mov", "mxf", "mts", "m2ts", "mkv", "avi", "webm", "braw", "r3d", "insv", "lrv"] as const;
+/** Extensões de foto reconhecidas quando o navegador não informa o MIME. */
+export const EXTENSOES_DE_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff", "dng", "cr2", "cr3", "nef", "arw"] as const;
+
+/** Valor do `accept` do seletor de arquivos: os mesmos tipos que `tipoDaMidia` aceita. */
+export const ACEITE_DE_ARQUIVOS = ["video/*", "image/*", ...[...EXTENSOES_DE_VIDEO, ...EXTENSOES_DE_FOTO].map((e) => `.${e}`)].join(",");
 
 /** Tipo da mídia pelo MIME ou, sem ele, pela extensão. `null` quando não é vídeo nem foto. */
 export function tipoDaMidia(a: { name: string; type: string }): "video" | "foto" | null {
   if (a.type.startsWith("video/")) return "video";
   if (a.type.startsWith("image/")) return "foto";
   const ext = a.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
-  if (["mp4", "mov", "mxf", "mts", "m2ts", "mkv", "avi", "webm", "braw", "r3d", "insv", "lrv"].includes(ext)) return "video";
-  if (["jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff", "dng", "cr2", "cr3", "nef", "arw"].includes(ext)) return "foto";
+  if ((EXTENSOES_DE_VIDEO as readonly string[]).includes(ext)) return "video";
+  if ((EXTENSOES_DE_FOTO as readonly string[]).includes(ext)) return "foto";
   return null;
 }
 

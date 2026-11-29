@@ -71,6 +71,7 @@ import {
   subarvore,
 } from "@/lib/pastasDaEdicao";
 import { formatarBytes } from "@/lib/armazenamento";
+import { BotaoEnviarMaterial, ListaDeEnvios } from "@/components/property/EnviosDaEdicao";
 
 const RAIZ = "__raiz__";
 
@@ -284,9 +285,16 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
               </Label>
             </div>
             {podeEditar && (
-              <Button size="sm" onClick={abrirCriar} disabled={!!pastaAtual?.archived_at}>
-                <FolderPlus className="mr-1.5 h-4 w-4" /> Nova pasta
-              </Button>
+              <>
+                <BotaoEnviarMaterial
+                  propertyId={propertyId}
+                  pastaId={pastaAtual?.id ?? null}
+                  disabled={!!pastaAtual?.archived_at}
+                />
+                <Button size="sm" onClick={abrirCriar} disabled={!!pastaAtual?.archived_at}>
+                  <FolderPlus className="mr-1.5 h-4 w-4" /> Nova pasta
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -331,6 +339,7 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
         </Breadcrumb>
       </CardHeader>
       <CardContent>
+        <ListaDeEnvios propertyId={propertyId} podeEditar={podeEditar} />
         {vazio ? (
           <EmptyState
             icon={FolderOpen}
@@ -338,7 +347,7 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
             title={pastaAtual ? "Pasta vazia" : "Nenhuma pasta ainda"}
             description={
               podeEditar
-                ? "Organize o material da edição em pastas: por jogo, dia, câmera, o que fizer sentido. Arquivos também podem ficar aqui, sem pasta."
+                ? "Envie vídeos e fotos e organize em pastas: por jogo, dia, câmera, o que fizer sentido. Arquivos também podem ficar aqui, sem pasta."
                 : "Ainda não há material nesta pasta."
             }
             action={
