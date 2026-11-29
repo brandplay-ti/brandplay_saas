@@ -3,25 +3,28 @@
 // desenvolvimento do R2 (docs/runbooks/armazenamento-r2.md). Usa só o seed
 // local: cria e apaga o próprio projeto e um usuário financeiro de teste.
 //
-//   node supabase/tools/testar-midia-r2.mjs [--env docker/supabase/.env] [--api http://localhost:8010]
+//   node supabase/tools/testar-midia-r2.mjs [--env docker/supabase/.env] [--env docker/supabase/.env.r2-dev] [--api http://localhost:8010]
+//
+// `--env` pode vir mais de uma vez, na mesma ordem do `--env-file` do compose:
+// a última ocorrência de cada chave vale (o arquivo do R2 por cima do .env local).
 //
 // Nunca rode contra homologação ou produção: o script usa a service role do
 // .env local para criar o usuário de teste.
 import { readFileSync } from "node:fs";
 import { randomBytes, randomUUID } from "node:crypto";
+import { lerEnv } from "./checar-env-r2.mjs";
 
 function argumento(nome) {
   const i = process.argv.indexOf(nome);
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-const env = Object.fromEntries(
-  readFileSync(argumento("--env") ?? "docker/supabase/.env", "utf8")
-    .split(/\r?\n/)
-    .filter((l) => /^[A-Z0-9_]+=/.test(l))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
+const arquivosDeEnv = process.argv.flatMap((a, i) => (a === "--env" && process.argv[i + 1] ? [process.argv[i + 1]] : []));
+const env = Object.assign(
+  {},
+  ...(arquivosDeEnv.length > 0 ? arquivosDeEnv : ["docker/supabase/.env"]).map((f) => lerEnv(readFileSync(f, "utf8"))),
 );
-// Sem barra no fim; o `.env` vale pela última ocorrência de cada chave, como no compose.
+// Sem barra no fim; vale a última ocorrência de cada chave, como no compose.
 const API = (argumento("--api") ?? `http://localhost:${env.KONG_HTTP_PORT_HOST || 8010}`).replace(/\/$/, "");
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(API)) {
   console.error("Só roda contra o stack local (http://localhost:<porta>).");

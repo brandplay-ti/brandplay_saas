@@ -7,15 +7,22 @@ BP-7.05 (`midia-r2`, ADR-0015), que confere a permissão antes. O banco guarda a
 real de cada objeto (`edition_media`, `edition_media_objects`, migration
 0049).
 
-Este runbook cobre só o lado da Cloudflare: conta, buckets, CORS e chaves. É
-feito uma vez por ambiente, por quem administra a conta. Criar a conta e
-cadastrar forma de pagamento é com o usuário, não com o Claude.
+Este runbook cobre o lado da Cloudflare (conta, buckets, CORS e chaves) e como
+ligar o stack local a um bucket. É feito uma vez por ambiente, por quem
+administra a conta. Criar a conta e cadastrar forma de pagamento é com o
+usuário, não com o Claude.
+
+Nada no código depende de uma conta específica: tudo o que muda de uma conta
+da Cloudflare para outra são as quatro variáveis `R2_ACCOUNT_ID`,
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` e `R2_BUCKET`. Um dev com a própria
+conta segue os passos 1 a 4 nela e depois a seção
+[Local contra o R2 de verdade](#local-contra-o-r2-de-verdade).
 
 ## O que criar
 
 | Ambiente    | Bucket                     | Origem do portal (CORS)         | Onde fica a chave                        |
 | ----------- | -------------------------- | ------------------------------- | ---------------------------------------- |
-| local       | `brandplay-midia-dev`      | `http://localhost:8080`         | `docker/supabase/.env` (fora do Git)     |
+| local       | `brandplay-midia-dev`      | `http://localhost:8080`         | `docker/supabase/.env.r2-dev` (fora do Git) |
 | homologação | `brandplay-midia-hml`      | `https://teste.brandplay.com.br` | Dockploy, Compose do Supabase de hml     |
 | produção    | `brandplay-midia-producao` | `https://brandplay.com.br`      | Dockploy, Compose do Supabase de produção |
 
@@ -32,8 +39,11 @@ por cliente: o isolamento é feito pela Edge Function e pela RLS.
 1. Crie ou use a conta da Cloudflare da empresa (não uma conta pessoal).
 2. **R2 Object Storage** → ative o R2. A Cloudflare pede forma de pagamento
    mesmo dentro da faixa grátis.
-3. Anote o **Account ID** (aparece na página do R2). Ele entra no endereço da
-   API: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+3. Anote o **Account ID**: na página inicial do R2 (**R2 Object Storage →
+   Overview**), no quadro **Account Details** à direita. São 32 caracteres
+   hexadecimais. Ele entra no endereço da API:
+   `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Não é segredo, mas fica
+   no mesmo arquivo da chave.
 
 ### 2. Bucket (repita por ambiente)
 
@@ -75,18 +85,43 @@ Depois de criar, em **Settings** do bucket:
   Sem ele, o envio sobe e não fecha.
 - Uma origem por bucket, sem `*`. O bucket local só aceita
   `http://localhost:8080`, e os hospedados, só o domínio do próprio portal.
+  No bucket de desenvolvimento, inclua também a origem em que o seu portal
+  local roda se ela for outra (por exemplo `http://127.0.0.1:8080` ou a porta
+  de um stack de validação); a origem precisa bater exatamente, com esquema e
+  porta. O `testar-midia-r2.mjs` não precisa de CORS: ele não é um navegador.
 - `DELETE` fica de fora: o navegador não apaga nada no bucket.
 
 ### 4. Chave da API (repita por ambiente)
 
-**R2 → Manage R2 API Tokens → Create API token**:
+Na página inicial do R2, quadro **Account Details** → **API Tokens: Manage**
+(em algumas versões do painel: **Manage R2 API Tokens**) → **Create Account
+API token**. O _Account API token_ pertence à conta e continua valendo se
+quem o criou sair da equipe; o _User API token_ morre junto com o usuário.
+Criar o de conta exige o papel **Super Administrator** na conta; sem ele, peça
+a quem tem.
 
-- Permission: **Object Read & Write**.
+- Token name: `brandplay-<ambiente>` (`brandplay-dev`, `brandplay-hml`, ...).
+- Permissions: **Object Read & Write**. Não use _Admin Read & Write_: ele cria
+  e apaga buckets.
 - Specify bucket(s): **Apply to specific buckets only** → só o bucket do
   ambiente.
-- TTL: sem expiração, ou com a data em que a chave será trocada.
+- TTL: **Forever**, ou a data em que a chave será trocada.
+- Client IP Address Filtering: deixe vazio. O navegador não usa a chave (usa a
+  URL assinada), mas a Edge Function, sim, e o IP de saída da VPS pode mudar.
 
-A tela mostra uma única vez o **Access Key ID** e o **Secret Access Key**.
+Ao clicar **Create API Token**, a tela mostra três valores, **uma única vez**:
+
+| Na tela                         | Formato                       | Variável               |
+| ------------------------------- | ----------------------------- | ---------------------- |
+| **Token value**                 | texto longo, não hexadecimal  | não usado              |
+| **Access Key ID**               | 32 caracteres hexadecimais    | `R2_ACCESS_KEY_ID`     |
+| **Secret Access Key**           | 64 caracteres hexadecimais    | `R2_SECRET_ACCESS_KEY` |
+
+O _Token value_ é para a API da Cloudflare, não para o S3: trocar ele pelo
+Secret é o erro mais comum, e o `checar-env-r2.mjs` aponta. Copie os dois
+valores direto para o lugar do passo 5 (ou para o arquivo local) antes de
+fechar a tela. Se perder o Secret, apague o token e crie outro: ele não é
+mostrado de novo.
 
 ### 5. Onde guardar
 
@@ -129,15 +164,89 @@ Sem conta na Cloudflare, o MinIO local faz o papel do R2 (profile `midia` do
 3. Recrie o `functions` para ele ler as variáveis novas:
    `docker compose ... up -d --force-recreate functions`.
 
-Para testar contra o bucket `brandplay-midia-dev` do R2 de verdade, troque no
-`.env` as `R2_*` pelas do passo 5 (com `R2_ENDPOINT`, `R2_PUBLIC_ENDPOINT` e
-`R2_REGION` vazias) e recrie o `functions`.
+### Local contra o R2 de verdade
+
+Para medir velocidade, retomada e custo reais (BP-7.01), o stack local pode
+apontar para o bucket `brandplay-midia-dev` de qualquer conta. O `.env` local
+não muda: as `R2_*` do R2 ficam num segundo arquivo, que o compose lê **por
+cima** dele (o último `--env-file` vence).
+
+1. Na sua conta da Cloudflare, faça os passos 1 a 4 para o bucket
+   `brandplay-midia-dev` (CORS com a origem do seu portal local).
+2. Copie o modelo e preencha com os seus valores:
+
+   ```bash
+   cp docker/supabase/.env.r2.example docker/supabase/.env.r2-dev
+   ```
+
+   O nome e a pasta importam: `docker/supabase/.env.r2-dev` é ignorado pelo
+   Git (`.env.*`), e os scripts abaixo procuram por ele. Em qualquer outro
+   lugar (por exemplo `supabase/env.r2-dev`, sem o ponto), o arquivo **não**
+   está no `.gitignore` e pode ser commitado por engano.
+
+   | Variável               | De onde vem                                      |
+   | ---------------------- | ------------------------------------------------ |
+   | `R2_ACCOUNT_ID`        | passo 1, item 3                                  |
+   | `R2_ACCESS_KEY_ID`     | passo 4, _Access Key ID_                         |
+   | `R2_SECRET_ACCESS_KEY` | passo 4, _Secret Access Key_ (não o _Token value_) |
+   | `R2_BUCKET`            | `brandplay-midia-dev`                            |
+   | `R2_ENDPOINT`          | **vazia**                                        |
+   | `R2_PUBLIC_ENDPOINT`   | **vazia**                                        |
+   | `R2_REGION`            | **vazia**                                        |
+
+   As três últimas linhas têm de existir, vazias. Elas zeram os valores do
+   MinIO que vêm do `.env`. Se faltarem, a função continua falando com o
+   MinIO, agora com a chave da Cloudflare, e o envio falha com
+   `InvalidAccessKeyId`. Sem aspas e sem espaço em volta do `=`.
+
+3. Confira sem mostrar nenhum valor:
+
+   ```bash
+   npm run supabase:r2:checar
+   ```
+
+   Ele lê `docker/supabase/.env` e depois `docker/supabase/.env.r2-dev`, diz
+   se o modo é _Cloudflare R2_ ou _MinIO local_ e aponta Account ID com
+   tamanho errado, _Token value_ no lugar do Secret, aspas, as três vazias
+   faltando e arquivo fora do `.gitignore`. Sai com erro se algo impede a
+   assinatura.
+
+4. Com o stack de pé (`npm run supabase:up`), troque o `functions` para o R2:
+
+   ```bash
+   npm run supabase:r2:usar
+   ```
+
+   Roda o verificador e recria só o `functions` com os dois arquivos. O MinIO
+   pode continuar de pé; ele só deixa de ser usado.
+
+5. Teste de ponta a ponta contra o bucket:
+
+   ```bash
+   npm run supabase:r2:testar
+   ```
+
+   É o mesmo roteiro da seção seguinte, com os dois arquivos. Os objetos de
+   teste são apagados no fim; o bucket fica vazio.
+
+6. Para voltar ao MinIO: `npm run supabase:r2:sair` (recria o `functions` só
+   com o `.env`). Um `npm run supabase:up` comum também volta, porque o compose
+   percebe a mudança de variáveis e recria o `functions`.
+
+Outro dev, com outra conta, repete só os passos 1 a 3 com os valores dele: o
+nome do bucket pode ser o mesmo (`brandplay-midia-dev`), já que nome de bucket
+é por conta. Cada dev tem a própria chave; não se compartilha o
+`.env.r2-dev`.
 
 ### Conferir o ambiente local
 
 ```bash
 node supabase/tools/testar-midia-r2.mjs
 ```
+
+`--env` pode vir mais de uma vez, na mesma ordem do compose (o
+`supabase:r2:testar` passa `--env docker/supabase/.env --env
+docker/supabase/.env.r2-dev`).
 
 Com o seed aplicado, o roteiro cria um projeto de teste e faz um envio
 multipart de verdade (2 partes), a retomada, a conclusão, a leitura e o
