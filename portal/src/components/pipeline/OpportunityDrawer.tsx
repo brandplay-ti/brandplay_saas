@@ -40,14 +40,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -1224,7 +1226,7 @@ export function OpportunityDrawer({
 
 
             <Tabs value={tab} onValueChange={setTab} className="mt-4">
-              <TabsList className="w-full">
+              <AbasRolaveis className="w-full">
                 <TabsTrigger value="jornada" className="flex-1">Jornada</TabsTrigger>
                 <TabsTrigger value="detalhes" className="flex-1">Detalhes</TabsTrigger>
                 <TabsTrigger value="atividades" className="flex-1">
@@ -1232,7 +1234,7 @@ export function OpportunityDrawer({
                 </TabsTrigger>
                 <TabsTrigger value="timeline" className="flex-1">Timeline</TabsTrigger>
                 <TabsTrigger value="acoes" className="flex-1">Ações</TabsTrigger>
-              </TabsList>
+              </AbasRolaveis>
 
               <TabsContent value="jornada" className="space-y-4 mt-4">
                 <JourneyPanel />
@@ -1743,14 +1745,15 @@ export function OpportunityDrawer({
           </AlertDialogContent>
         </AlertDialog>
 
-        <Dialog open={sponsorDialogOpen} onOpenChange={setSponsorDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Novo patrocinador</DialogTitle>
-              <DialogDescription>
+        <ResponsiveDialog open={sponsorDialogOpen} onOpenChange={setSponsorDialogOpen}>
+          <ResponsiveDialogContent>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>Novo patrocinador</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
                 Será cadastrado em Patrocinadores e vinculado a esta oportunidade.
-              </DialogDescription>
-            </DialogHeader>
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
             <div className="grid gap-3">
               <div className="grid gap-2">
                 <Label>Nome *</Label>
@@ -1776,26 +1779,29 @@ export function OpportunityDrawer({
                 />
               </div>
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button variant="outline" onClick={() => setSponsorDialogOpen(false)} disabled={creatingSponsor}>
                 Cancelar
               </Button>
               <Button onClick={handleCreateSponsor} disabled={creatingSponsor || !newSponsor.name.trim()}>
                 {creatingSponsor ? "Criando..." : "Criar patrocinador"}
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </ResponsiveDialogFooter>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
 
-        <Dialog open={!!createdSponsor} onOpenChange={(o) => { if (!o) setCreatedSponsor(null); }}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Patrocinador cadastrado</DialogTitle>
-              <DialogDescription>
+        <ResponsiveDialog open={!!createdSponsor} onOpenChange={(o) => { if (!o) setCreatedSponsor(null); }}>
+          <ResponsiveDialogContent>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>Patrocinador cadastrado</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
                 {createdSponsor?.name} foi criado e vinculado à oportunidade. O que deseja fazer agora?
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
               <Button variant="outline" onClick={() => setCreatedSponsor(null)}>
                 Continuar no pipeline
               </Button>
@@ -1809,9 +1815,9 @@ export function OpportunityDrawer({
               >
                 Ir para a página <ArrowRight className="h-4 w-4 ml-1" />
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </ResponsiveDialogFooter>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
       </SheetContent>
     </Sheet>
   );

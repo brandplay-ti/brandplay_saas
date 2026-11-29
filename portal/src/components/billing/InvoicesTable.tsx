@@ -2,7 +2,7 @@ import { ExternalLink, FileDown, Loader2, QrCode, Receipt } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import type { BillingInvoice } from "@/hooks/useBilling";
 import {
   formatCents,
@@ -51,69 +51,72 @@ export const InvoicesTable = ({ invoices, loading, pendingPixInvoiceId, onPayPix
           Nenhuma fatura ainda. Elas aparecem aqui depois da primeira contratação.
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fatura</TableHead>
-              <TableHead>Emissão</TableHead>
-              <TableHead>Vencimento</TableHead>
-              <TableHead>Valor</TableHead>
-              <TableHead>Forma</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Documentos</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invoices.map((fatura) => {
-              const status = fatura.status as InvoiceStatus;
-              const tom = TOM_DA_FATURA[status];
-              return (
-                <TableRow key={fatura.id}>
-                  <TableCell className="font-medium">{fatura.number ?? "—"}</TableCell>
-                  <TableCell>{formatDate(fatura.created_at)}</TableCell>
-                  <TableCell>{formatDate(fatura.due_at)}</TableCell>
-                  <TableCell>{formatCents(fatura.amount_cents)}</TableCell>
-                  <TableCell>
-                    {fatura.payment_method ? PAYMENT_METHOD_LABEL[fatura.payment_method as PaymentMethod] : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={tom ? STATUS_TONE_CLASS[tom] : undefined}>
-                      {INVOICE_STATUS_LABEL[status] ?? fatura.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {status === "aberta" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={pendingPixInvoiceId !== null}
-                          onClick={() => onPayPix(fatura.id)}
-                        >
-                          {pendingPixInvoiceId === fatura.id ? <Loader2 className="animate-spin" /> : <QrCode />} Pix
-                        </Button>
-                      )}
-                      {fatura.hosted_invoice_url && (
-                        <Button asChild variant="ghost" size="sm">
-                          <a href={fatura.hosted_invoice_url} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink /> {status === "aberta" ? "Pagar" : "Ver"}
-                          </a>
-                        </Button>
-                      )}
-                      {fatura.invoice_pdf_url && (
-                        <Button asChild variant="ghost" size="sm">
-                          <a href={fatura.invoice_pdf_url} target="_blank" rel="noopener noreferrer" aria-label="Baixar PDF da fatura">
-                            <FileDown /> PDF
-                          </a>
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        // Tabela no desktop, cartões no celular (MOB-18).
+        <ListaResponsiva
+          moldura={false}
+          nomeDoItem="fatura"
+          itens={invoices}
+          chave={(fatura) => fatura.id}
+          colunas={[
+            { id: "numero", cabecalho: "Fatura", papel: "titulo", className: "font-medium", celula: (fatura) => fatura.number ?? "—" },
+            { id: "emissao", cabecalho: "Emissão", papel: "oculta", celula: (fatura) => formatDate(fatura.created_at) },
+            { id: "vencimento", cabecalho: "Vencimento", rotulo: "Vence", celula: (fatura) => formatDate(fatura.due_at) },
+            { id: "valor", cabecalho: "Valor", rotulo: "Valor", celula: (fatura) => formatCents(fatura.amount_cents) },
+            {
+              id: "forma",
+              cabecalho: "Forma",
+              rotulo: "Forma",
+              celula: (fatura) => (fatura.payment_method ? PAYMENT_METHOD_LABEL[fatura.payment_method as PaymentMethod] : "—"),
+            },
+            {
+              id: "status",
+              cabecalho: "Status",
+              papel: "status",
+              celula: (fatura) => {
+                const status = fatura.status as InvoiceStatus;
+                const tom = TOM_DA_FATURA[status];
+                return (
+                  <Badge variant="outline" className={tom ? STATUS_TONE_CLASS[tom] : undefined}>
+                    {INVOICE_STATUS_LABEL[status] ?? fatura.status}
+                  </Badge>
+                );
+              },
+            },
+            {
+              id: "documentos",
+              cabecalho: "Documentos",
+              cabecalhoClassName: "text-right",
+              className: "text-right",
+              papel: "rodape",
+              celula: (fatura) => {
+                const status = fatura.status as InvoiceStatus;
+                return (
+                  <div className="flex justify-end gap-1">
+                    {status === "aberta" && (
+                      <Button variant="ghost" size="sm" disabled={pendingPixInvoiceId !== null} onClick={() => onPayPix(fatura.id)}>
+                        {pendingPixInvoiceId === fatura.id ? <Loader2 className="animate-spin" /> : <QrCode />} Pix
+                      </Button>
+                    )}
+                    {fatura.hosted_invoice_url && (
+                      <Button asChild variant="ghost" size="sm">
+                        <a href={fatura.hosted_invoice_url} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink /> {status === "aberta" ? "Pagar" : "Ver"}
+                        </a>
+                      </Button>
+                    )}
+                    {fatura.invoice_pdf_url && (
+                      <Button asChild variant="ghost" size="sm">
+                        <a href={fatura.invoice_pdf_url} target="_blank" rel="noopener noreferrer" aria-label="Baixar PDF da fatura">
+                          <FileDown /> PDF
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                );
+              },
+            },
+          ]}
+        />
       )}
     </CardContent>
   </Card>

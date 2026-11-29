@@ -8,14 +8,15 @@ import { DateInput } from "@/components/DateInput";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -246,22 +247,23 @@ const Properties = () => {
         actions={
           <>
             {!podeEditar && <div className="max-w-md"><SomenteLeitura module={MODULOS_DA_OPERACAO} /></div>}
-            {podeEditar && <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
-              <DialogTrigger asChild>
+            {podeEditar && <ResponsiveDialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
+              <ResponsiveDialogTrigger asChild>
                 <Button onClick={openCreate} className="bg-gradient-brand hover:opacity-90 shadow-glow">
                   <Plus className="h-4 w-4 mr-2" /> Novo projeto
                 </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{editing ? "Editar projeto esportivo" : "Novo projeto esportivo"}</DialogTitle>
-                  <DialogDescription>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent className="sm:max-w-2xl">
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>{editing ? "Editar projeto esportivo" : "Novo projeto esportivo"}</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>
                     {editing
                       ? "Atualize as informações deste projeto."
                       : "Estruture um evento, campeonato ou projeto patrocinável."}
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleSave} className="space-y-4">
+                  </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
+                  <ResponsiveDialogBody className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Nome *</Label>
                     <Input
@@ -272,7 +274,7 @@ const Properties = () => {
                       placeholder="Ex: Copa Sul 2025"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label>Categoria</Label>
                       <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
@@ -294,7 +296,7 @@ const Properties = () => {
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label htmlFor="start_date">Início</Label>
                       <DateInput id="start_date" value={form.start_date} onValueChange={(v) => setForm({ ...form, start_date: v })} />
@@ -329,16 +331,17 @@ const Properties = () => {
                     <SponsorProfileFields showRegistration={false} value={profile} onChange={setProfile} />
                   </div>
 
-                  <DialogFooter>
+                  </ResponsiveDialogBody>
+                  <ResponsiveDialogFooter>
                     <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
                     <Button type="submit" disabled={submitting} className="bg-gradient-brand hover:opacity-90">
                       {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                       {editing ? "Salvar alterações" : "Criar projeto"}
                     </Button>
-                  </DialogFooter>
+                  </ResponsiveDialogFooter>
                 </form>
-              </DialogContent>
-            </Dialog>}
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>}
           </>
         }
       />

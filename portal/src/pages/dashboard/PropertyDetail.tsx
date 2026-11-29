@@ -56,18 +56,19 @@ import { Progress } from "@/components/ui/progress";
 import {
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select,
   SelectContent,
@@ -1472,7 +1473,7 @@ export default function PropertyDetail() {
         value={!temVendas && ["proposals", "public", "leads"].includes(activeTab) ? "dashboard" : activeTab}
         onValueChange={setActiveTab}
       >
-        <TabsList className="flex flex-wrap h-auto">
+        <AbasRolaveis>
           <TabsTrigger value="dashboard">Visão geral</TabsTrigger>
           <TabsTrigger value="tiers">Cotas</TabsTrigger>
           <TabsTrigger value="assets">Mapa de ativos</TabsTrigger>
@@ -1513,7 +1514,7 @@ export default function PropertyDetail() {
             </>
           )}
           <TabsTrigger value="about">Sobre &amp; Dados</TabsTrigger>
-        </TabsList>
+        </AbasRolaveis>
 
         {/* SOBRE & DADOS */}
         <TabsContent value="about" className="space-y-4 mt-4">
@@ -2730,15 +2731,16 @@ export default function PropertyDetail() {
       </Tabs>
 
       {/* Colar tabela do mapa das cotas */}
-      <Dialog open={pasteMapOpen} onOpenChange={setPasteMapOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Colar tabela de cotas</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={pasteMapOpen} onOpenChange={setPasteMapOpen}>
+        <ResponsiveDialogContent className="max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Colar tabela de cotas</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               Cole aqui a tabela copiada do Excel/Sheets. A primeira linha deve conter os cabeçalhos:
               Ativo, Categoria, Valor e o nome de cada cota. Use números, "✓" ou "x" nas colunas das cotas.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <Textarea
             value={pasteMapText}
             onChange={(e) => setPasteMapText(e.target.value)}
@@ -2749,7 +2751,8 @@ export default function PropertyDetail() {
           <p className="text-xs text-muted-foreground">
             Os ativos são identificados pelo nome. Quantidade 0 remove o ativo da cota.
           </p>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setPasteMapOpen(false)}>
               Cancelar
             </Button>
@@ -2757,19 +2760,20 @@ export default function PropertyDetail() {
               {pasteMapSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Aplicar
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
           {/* Edição rápida de ativo pelo mapa das cotas */}
-          <Dialog open={!!mapEditAsset} onOpenChange={(o) => !o && setMapEditAsset(null)}>
-            <DialogContent className="max-w-lg">
-              <DialogHeader>
-                <DialogTitle>{podeEditarCotas ? "Editar ativo" : "Ativo"}</DialogTitle>
-                <DialogDescription>
+          <ResponsiveDialog open={!!mapEditAsset} onOpenChange={(o) => !o && setMapEditAsset(null)}>
+            <ResponsiveDialogContent className="max-w-lg">
+              <ResponsiveDialogHeader>
+                <ResponsiveDialogTitle>{podeEditarCotas ? "Editar ativo" : "Ativo"}</ResponsiveDialogTitle>
+                <ResponsiveDialogDescription>
                   Altere os dados do ativo e as quantidades em cada cota.
-                </DialogDescription>
-              </DialogHeader>
+                </ResponsiveDialogDescription>
+              </ResponsiveDialogHeader>
+              <ResponsiveDialogBody>
               {!podeEditarCotas && <SomenteLeitura module="crm" />}
               <fieldset disabled={!podeEditarCotas} className="space-y-3 min-w-0">
                 <div className="space-y-1.5">
@@ -2829,7 +2833,8 @@ export default function PropertyDetail() {
                   <p className="text-xs text-muted-foreground">0 remove o ativo da cota.</p>
                 </div>
               </fieldset>
-              <DialogFooter>
+              </ResponsiveDialogBody>
+              <ResponsiveDialogFooter>
                 <Button variant="outline" onClick={() => setMapEditAsset(null)}>
                   Cancelar
                 </Button>
@@ -2837,19 +2842,21 @@ export default function PropertyDetail() {
                   {mapEditSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Salvar
                 </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </ResponsiveDialogFooter>
+            </ResponsiveDialogContent>
+          </ResponsiveDialog>
 
       {/* ===== TIER DIALOG ===== */}
-      <Dialog open={tierDialogOpen} onOpenChange={setTierDialogOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingTier ? "Editar cota" : "Nova cota de patrocínio"}</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={tierDialogOpen} onOpenChange={setTierDialogOpen}>
+        <ResponsiveDialogContent className="sm:max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>{editingTier ? "Editar cota" : "Nova cota de patrocínio"}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               Defina valor, vagas disponíveis e ativos inclusos.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+
+          <ResponsiveDialogBody>
 
           {!editingTier && (
             <div>
@@ -2873,7 +2880,7 @@ export default function PropertyDetail() {
                 </div>
               </div>
               {editingTemplates ? (
-                <div className="grid grid-cols-2 gap-2 mt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
                   {tierTemplates.map((tpl) => (
                     <div key={tpl.level} className="flex items-center gap-2">
                       <span
@@ -2912,7 +2919,7 @@ export default function PropertyDetail() {
 
 
           <form onSubmit={saveTier} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Nome *</Label>
                 <Input
@@ -2931,7 +2938,7 @@ export default function PropertyDetail() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Valor (R$) *</Label>
                 <CurrencyInput
@@ -3094,23 +3101,26 @@ export default function PropertyDetail() {
               </div>
             </div>
 
-            <DialogFooter>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setTierDialogOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit">{editingTier ? "Salvar" : "Criar cota"}</Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+
+          </ResponsiveDialogBody>
+         </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* ===== EVENT DIALOG ===== */}
-      <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo evento</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={saveEvent} className="space-y-3">
+      <ResponsiveDialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Novo evento</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
+          <form onSubmit={saveEvent} className="flex min-h-0 flex-1 flex-col">
+            <ResponsiveDialogBody className="space-y-3">
             <div className="space-y-1.5">
               <Label>Título *</Label>
               <Input
@@ -3119,7 +3129,7 @@ export default function PropertyDetail() {
                 onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Tipo</Label>
                 <Select
@@ -3142,7 +3152,7 @@ export default function PropertyDetail() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Início *</Label>
                 <DateInput withTime
@@ -3167,27 +3177,29 @@ export default function PropertyDetail() {
                 onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
               />
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setEventDialogOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit">Criar evento</Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* ===== SEASON DIALOG ===== */}
-      <Dialog open={seasonDialogOpen} onOpenChange={setSeasonDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nova edição / temporada</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={seasonDialogOpen} onOpenChange={setSeasonDialogOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Nova edição / temporada</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               Cria uma nova edição vinculada a este projeto.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={createSeason} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <form onSubmit={createSeason} className="flex min-h-0 flex-1 flex-col">
+            <ResponsiveDialogBody className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Ano *</Label>
                 <Input
@@ -3208,7 +3220,7 @@ export default function PropertyDetail() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Início</Label>
                 <DateInput
@@ -3224,15 +3236,16 @@ export default function PropertyDetail() {
                 />
               </div>
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setSeasonDialogOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit">Criar edição</Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

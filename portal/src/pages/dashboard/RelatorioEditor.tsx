@@ -5,7 +5,8 @@ import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { ArrowLeft, Copy, ExternalLink, Loader2, Presentation, Send, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -147,12 +148,12 @@ export default function RelatorioEditor() {
       {!podeEditar && <SomenteLeitura module={MODULOS_DO_RELATORIO} />}
 
       <Tabs defaultValue="pagina">
-        <TabsList className="h-auto flex-wrap">
+        <AbasRolaveis>
           <TabsTrigger value="pagina">Página</TabsTrigger>
           <TabsTrigger value="posts">Posts e links</TabsTrigger>
           <TabsTrigger value="indicadores">Indicadores</TabsTrigger>
           <TabsTrigger value="fotos">Fotos</TabsTrigger>
-        </TabsList>
+        </AbasRolaveis>
         <TabsContent value="pagina" className="mt-6">
           <ConfiguracaoDaPagina
             key={relatorio.updated_at}

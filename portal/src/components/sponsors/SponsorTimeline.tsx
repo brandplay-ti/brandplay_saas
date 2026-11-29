@@ -14,8 +14,14 @@ import { DateInput } from "@/components/DateInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -189,14 +195,15 @@ export function SponsorTimeline({ sponsorId }: Props) {
             </Button>
           ))}
         </div>
-        {editable && <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-          <DialogTrigger asChild>
+        {editable && <ResponsiveDialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
+          <ResponsiveDialogTrigger asChild>
             <Button size="sm"><Plus className="h-4 w-4 mr-2" /> Registrar interação</Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle>Nova interação</DialogTitle></DialogHeader>
+          </ResponsiveDialogTrigger>
+          <ResponsiveDialogContent className="max-w-lg">
+            <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova interação</ResponsiveDialogTitle></ResponsiveDialogHeader>
+            <ResponsiveDialogBody>
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label>Tipo</Label>
                   <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v as Type })}>
@@ -239,12 +246,13 @@ export function SponsorTimeline({ sponsorId }: Props) {
                   onValueChange={(v) => setForm({ ...form, next_action_at: v })} />
               </div>
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
               <Button onClick={save} disabled={saving}>{saving ? "Salvando…" : "Registrar"}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>}
+            </ResponsiveDialogFooter>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>}
       </div>
 
       {!editable && <SomenteLeitura module="crm" />}

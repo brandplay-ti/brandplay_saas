@@ -30,13 +30,14 @@ import {
   SelectSeparator,
 } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Boxes, Plus, Search, Star, Trash2, ImagePlus, Upload, X, Settings, FileSpreadsheet, LayoutGrid, List, Rows3, Lock, MapPin } from "lucide-react";
 import AssetBulkImportDialog from "@/components/assets/AssetBulkImportDialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -740,24 +741,25 @@ export default function Assets() {
 
       {/* Novo ativo */}
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => {
+      <ResponsiveDialog open={dialogOpen} onOpenChange={(open) => {
         if (!open) {
           setForm({ name: "", category: CATEGORIES[0], unit_value: "0", quantity: "1", notes: "", property_id: "__none__", is_exclusive: false, exclusivity_terms: [], exclusive_sponsor_id: "__none__" });
           setCreateFiles([]);
         }
         setDialogOpen(open);
       }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo ativo</DialogTitle>
-            <DialogDescription>Cadastre um ativo no catálogo global.</DialogDescription>
-          </DialogHeader>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Novo ativo</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Cadastre um ativo no catálogo global.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
             <div>
               <Label>Nome</Label>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label>Categoria</Label>
                 <Select
@@ -908,14 +910,15 @@ export default function Assets() {
               )}
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
             <Button onClick={createAsset} disabled={!form.name || saving}>
               {saving ? "Criando…" : "Criar"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Detalhe */}
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
@@ -1148,12 +1151,13 @@ export default function Assets() {
       </Sheet>
 
       {/* Nova categoria */}
-      <Dialog open={newCategoryOpen} onOpenChange={setNewCategoryOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Nova categoria</DialogTitle>
-            <DialogDescription>Crie uma categoria personalizada para seus ativos.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={newCategoryOpen} onOpenChange={setNewCategoryOpen}>
+        <ResponsiveDialogContent className="sm:max-w-sm">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Nova categoria</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Crie uma categoria personalizada para seus ativos.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div>
             <Label>Nome da categoria</Label>
             <Input
@@ -1165,20 +1169,22 @@ export default function Assets() {
               placeholder="Ex.: Ativação digital"
             />
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setNewCategoryOpen(false)}>Cancelar</Button>
             <Button onClick={confirmNewCategory} disabled={!newCategoryName.trim()}>Adicionar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Gerenciar categorias */}
-      <Dialog open={manageCategoriesOpen} onOpenChange={setManageCategoriesOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Gerenciar categorias</DialogTitle>
-            <DialogDescription>Exclua categorias personalizadas que não são mais usadas.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={manageCategoriesOpen} onOpenChange={setManageCategoriesOpen}>
+        <ResponsiveDialogContent className="sm:max-w-sm">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Gerenciar categorias</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Exclua categorias personalizadas que não são mais usadas.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-2 max-h-72 overflow-y-auto">
             {allCategories.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma categoria cadastrada.</p>
@@ -1204,11 +1210,12 @@ export default function Assets() {
               ))
             )}
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setManageCategoriesOpen(false)}>Fechar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

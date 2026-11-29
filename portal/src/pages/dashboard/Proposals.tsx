@@ -19,8 +19,17 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { MissingInfoDialog, focusMissingField, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import { Switch } from "@/components/ui/switch";
 import { FileText, Plus, Search, Trash2, Send, FileDown, CheckCircle2, XCircle, RefreshCw, Briefcase, FileSignature, List, LayoutGrid, Rows3, Pencil, Lock, SlidersHorizontal } from "lucide-react";
@@ -1026,16 +1035,17 @@ export default function Proposals() {
       </Card>
 
       {/* Enviar para funil */}
-      <Dialog open={!!funnelTarget} onOpenChange={(o) => { if (!o && !funnelMandatory) { setFunnelTarget(null); } }}>
-        <DialogContent onInteractOutside={(e) => { if (funnelMandatory) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (funnelMandatory) e.preventDefault(); }}>
-          <DialogHeader>
-            <DialogTitle>{funnelMandatory ? "Escolha um novo funil" : "Enviar para funil"}</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={!!funnelTarget} onOpenChange={(o) => { if (!o && !funnelMandatory) { setFunnelTarget(null); } }}>
+        <ResponsiveDialogContent onInteractOutside={(e) => { if (funnelMandatory) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (funnelMandatory) e.preventDefault(); }}>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>{funnelMandatory ? "Escolha um novo funil" : "Enviar para funil"}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               {funnelMandatory
                 ? "A proposta foi recusada. Selecione obrigatoriamente o funil para onde esta oportunidade deve seguir."
                 : "Escolha o funil onde esta proposta deve aparecer no pipeline."}
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           {funnels.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum funil cadastrado. Crie um funil no Pipeline.</p>
           ) : (
@@ -1054,19 +1064,21 @@ export default function Proposals() {
               )}
             </div>
           )}
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             {!funnelMandatory && <Button variant="outline" onClick={() => setFunnelTarget(null)}>Cancelar</Button>}
             <Button onClick={sendToFunnel} disabled={!funnelChoice || sendingFunnel}>
               {sendingFunnel ? "Enviando…" : funnelMandatory ? "Confirmar funil" : "Enviar"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Nova proposta */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Nova proposta</DialogTitle><DialogDescription>Use um template para gerar um rascunho pronto para envio.</DialogDescription></DialogHeader>
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova proposta</ResponsiveDialogTitle><ResponsiveDialogDescription>Use um template para gerar um rascunho pronto para envio.</ResponsiveDialogDescription></ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
               <div><Label>Template</Label>
@@ -1078,7 +1090,7 @@ export default function Proposals() {
               <Button variant="outline" onClick={() => fillFromTemplate()}><FileText className="h-4 w-4 mr-2" /> Preencher</Button>
             </div>
             <div><Label>Título *</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Patrocinador</Label>
                 <Select value={form.sponsor_id || "none"} onValueChange={(v) => setForm({ ...form, sponsor_id: v === "none" ? "" : v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1092,15 +1104,16 @@ export default function Proposals() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Marca livre (se sem cadastro)</Label><Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></div>
               <div><Label>Válido até</Label><DateInput value={form.valid_until} onValueChange={(v) => setForm({ ...form, valid_until: v })} /></div>
             </div>
             <div><Label>Mensagem</Label><Textarea rows={6} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></div>
           </div>
-          <DialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.title}>Criar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.title}>Criar</Button></ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Detalhe / builder */}
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
@@ -1120,13 +1133,13 @@ export default function Proposals() {
               {!podeEditar && <div className="mt-4"><SomenteLeitura module="vendas" /></div>}
 
               <Tabs value={detailTab} onValueChange={setDetailTab} className="mt-6">
-                <TabsList className="grid grid-cols-5">
+                <AbasRolaveis className="md:grid md:grid-cols-5">
                   <TabsTrigger value="items">Itens</TabsTrigger>
                   <TabsTrigger value="versions">Versões IA</TabsTrigger>
                   <TabsTrigger value="actions">Ações</TabsTrigger>
                   <TabsTrigger value="info">Info</TabsTrigger>
                   <TabsTrigger value="ia">IA</TabsTrigger>
-                </TabsList>
+                </AbasRolaveis>
 
                 <TabsContent value="items" className="space-y-3 pt-4">
                   <fieldset disabled={!podeEditar} className="space-y-3">
@@ -1441,18 +1454,19 @@ export default function Proposals() {
       <MissingInfoDialog state={missingInfo} onOpenChange={(o) => !o && setMissingInfo(null)} />
 
       {/* Escolha após criar contrato */}
-      <Dialog open={contractChoice.open} onOpenChange={(o) => !o && setContractChoice((v) => ({ ...v, open: false }))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+      <ResponsiveDialog open={contractChoice.open} onOpenChange={(o) => !o && setContractChoice((v) => ({ ...v, open: false }))}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2">
               <FileSignature className="h-5 w-5 text-primary" />
               Contrato criado
-            </DialogTitle>
-            <DialogDescription>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               O contrato foi gerado a partir desta proposta. O que deseja fazer agora?
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button
               variant="outline"
               onClick={() => {
@@ -1472,16 +1486,18 @@ export default function Proposals() {
               Ir para o contrato
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogBody>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Editar item */}
-      <Dialog open={!!editingItem} onOpenChange={(o) => !o && setEditingItem(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar item</DialogTitle>
-            <DialogDescription>Ajuste nome, descrição, observação, quantidade e valor unitário do item da proposta.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={!!editingItem} onOpenChange={(o) => !o && setEditingItem(null)}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Editar item</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Ajuste nome, descrição, observação, quantidade e valor unitário do item da proposta.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           {editingItem && (
             <div className="space-y-3">
               <div><Label>Nome</Label><Input value={editingItem.name} onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })} /></div>
@@ -1499,14 +1515,15 @@ export default function Proposals() {
                 />
                 <p className="text-xs text-muted-foreground mt-1">Aparece logo abaixo da descrição do item em todas as etapas.</p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div><Label>Quantidade</Label><NumberInput min={1} value={editingItem.quantity} onValueChange={(v) => setEditingItem({ ...editingItem, quantity: Number(v) })} /></div>
                 <div><Label>Valor unitário</Label><CurrencyInput value={editingItem.unit_value} onValueChange={(v) => setEditingItem({ ...editingItem, unit_value: Number(v) })} /></div>
               </div>
               <div className="text-sm text-muted-foreground">Subtotal: <span className="font-medium text-foreground">{fmtBRL(editingItem.quantity * Number(editingItem.unit_value))}</span></div>
             </div>
           )}
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setEditingItem(null)}>Cancelar</Button>
             <Button
               onClick={async () => {
@@ -1521,16 +1538,17 @@ export default function Proposals() {
                 setEditingItem(null);
               }}
             >Salvar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Motivo da recusa</DialogTitle>
-            <DialogDescription>Informe por que a proposta foi recusada. Este campo é obrigatório.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Motivo da recusa</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Informe por que a proposta foi recusada. Este campo é obrigatório.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {REJECTION_REASONS.map((r) => (
@@ -1557,7 +1575,8 @@ export default function Proposals() {
               />
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancelar</Button>
             <Button
               variant="destructive"
@@ -1566,9 +1585,9 @@ export default function Proposals() {
             >
               Confirmar recusa
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
 
   );

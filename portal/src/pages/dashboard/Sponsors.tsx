@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import { withProfileNames } from "@/lib/profileNames";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,7 +18,15 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Users, Plus, Search, LayoutGrid, Rows3, Download, Archive, ArchiveRestore, Merge, ArrowUpDown } from "lucide-react";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
 import { SponsorProfileFields, emptySponsorProfile, sponsorProfileToPayload, type SponsorProfileValue } from "@/components/sponsors/SponsorProfileFields";
@@ -82,6 +91,7 @@ export default function Sponsors() {
     try { return JSON.parse(localStorage.getItem(VIEW_KEY) || "{}"); } catch { return {}; }
   })();
 
+  const isMobile = useIsMobile();
   const [layout, setLayout] = useState<"table" | "cards">(stored.layout === "cards" ? "cards" : "table");
   const [search, setSearch] = useFiltroSalvo("patrocinadores", "search", "");
   const [lifecycleFilter, setLifecycleFilter] = useFiltroSalvo("patrocinadores", "lifecycleFilter", "all");
@@ -431,7 +441,8 @@ export default function Sponsors() {
                 <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" />Nova conta</Button>
               )}
             />
-          ) : layout === "cards" ? (
+          ) : layout === "cards" || isMobile ? (
+            // No celular, sempre cartões (MOB-18): a tabela tem 9 colunas.
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((s) => (
                 <button key={s.id} onClick={() => navigate(`/dashboard/patrocinadores/${s.id}`)} className="text-left rounded-lg border bg-card p-4 hover:shadow-md transition-shadow">
@@ -517,16 +528,17 @@ export default function Sponsors() {
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Nova conta</DialogTitle><DialogDescription>Cadastre um patrocinador no CRM.</DialogDescription></DialogHeader>
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent className="max-w-2xl">
+          <ResponsiveDialogHeader><ResponsiveDialogTitle>Nova conta</ResponsiveDialogTitle><ResponsiveDialogDescription>Cadastre um patrocinador no CRM.</ResponsiveDialogDescription></ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div><Label>Razão social / nome *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Nome comercial</Label><Input value={form.trade_name} onChange={(e) => setForm({ ...form, trade_name: e.target.value })} /></div>
               <div><Label>Segmento</Label><Input value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} placeholder="Ex: Bebidas" /></div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Ciclo de vida</Label>
                 <Select value={form.lifecycle} onValueChange={(v: Lifecycle) => setForm({ ...form, lifecycle: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -540,36 +552,38 @@ export default function Sponsors() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><Label>Website</Label><Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://" /></div>
               <div><Label>Domínio</Label><Input value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="marca.com.br" /></div>
             </div>
             <div><Label>Notas internas</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
             <SponsorProfileFields value={profile} onChange={setProfile} />
           </div>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.name.trim()}>Criar</Button></ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-          <DialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={create} disabled={!form.name.trim()}>Criar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={mergeOpen} onOpenChange={setMergeOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Mesclar contas</DialogTitle>
-            <DialogDescription>Escolha a conta que permanecerá. As demais serão arquivadas e todo o histórico será transferido — nada é excluído.</DialogDescription>
-          </DialogHeader>
+      <ResponsiveDialog open={mergeOpen} onOpenChange={setMergeOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Mesclar contas</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Escolha a conta que permanecerá. As demais serão arquivadas e todo o histórico será transferido — nada é excluído.</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <Select value={mergeTarget} onValueChange={setMergeTarget}>
             <SelectTrigger><SelectValue placeholder="Conta principal" /></SelectTrigger>
             <SelectContent>
               {rows.filter((r) => selectedIds.includes(r.id)).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setMergeOpen(false)}>Cancelar</Button>
             <Button onClick={doMerge} disabled={!mergeTarget}>Mesclar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

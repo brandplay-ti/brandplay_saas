@@ -11,7 +11,8 @@ import { DateInput } from "@/components/DateInput";
 import { formatarNumero, isoParaData } from "@/lib/mascaras";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import {
   Select,
   SelectContent,
@@ -521,7 +522,7 @@ export default function Reports() {
       </div>
 
       <Tabs defaultValue="executivo">
-        <TabsList className="flex-wrap h-auto">
+        <AbasRolaveis>
           <TabsTrigger value="executivo">Executivo</TabsTrigger>
           <TabsTrigger value="analitico">Analítico</TabsTrigger>
 
@@ -531,7 +532,7 @@ export default function Reports() {
           <TabsTrigger value="patrocinadores">Patrocinadores</TabsTrigger>
           {!clienteMarca && <TabsTrigger value="sellout">Sell-out IA ✨</TabsTrigger>}
           <TabsTrigger value="bi">Inteligência ✨</TabsTrigger>
-        </TabsList>
+        </AbasRolaveis>
 
         {/* Executivo */}
         <TabsContent value="executivo" className="space-y-4">
