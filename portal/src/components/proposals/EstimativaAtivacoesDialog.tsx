@@ -6,7 +6,16 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import { Label } from "@/components/ui/label";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { AlertTriangle, Info, Loader2, Sparkles } from "lucide-react";
@@ -114,19 +123,21 @@ export function EstimativaAtivacoesDialog({ organizationId, ativacoes, proposalI
   };
 
   return (
-    <Dialog open={open} onOpenChange={abrir}>
-      <DialogTrigger asChild>
+    <ResponsiveDialog open={open} onOpenChange={abrir}>
+      <ResponsiveDialogTrigger asChild>
         <Button size="sm" variant="outline" disabled={!organizationId || !ativacoes.some(temConteudo)}>
           <Sparkles className="h-3 w-3 mr-1" /> Sugerir valores com IA
         </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Sugerir valores das ativações</DialogTitle>
-          <DialogDescription>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent className="max-w-2xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Sugerir valores das ativações</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             Opcional. Você confirma cada valor antes de ele ir para a ativação.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <Alert>
           <Info className="h-4 w-4" />
@@ -199,7 +210,9 @@ export function EstimativaAtivacoesDialog({ organizationId, ativacoes, proposalI
           </div>
         )}
 
-        <DialogFooter className="gap-2">
+        </ResponsiveDialogBody>
+       
+        <ResponsiveDialogFooter className="gap-2">
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={carregando}>Cancelar</Button>
           {linhas === null ? (
             <Button onClick={gerar} disabled={carregando || escolhidas.size === 0}>
@@ -211,8 +224,8 @@ export function EstimativaAtivacoesDialog({ organizationId, ativacoes, proposalI
               Aplicar valores selecionados ({confirmadas.length})
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

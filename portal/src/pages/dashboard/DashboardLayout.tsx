@@ -32,8 +32,8 @@ const DesktopHeader = () => (
 
 /**
  * Casca do painel. No celular (abaixo de 768px, MOB-01) troca o cabeçalho
- * pelo `MobileHeader` e põe a `BottomNav`; a barra lateral continua lá, aberta
- * pelo "Mais". Decide por `isMobile`, não por CSS: com os dois cabeçalhos na
+ * pelo `MobileHeader` e põe a `BottomNav`, cujo "Mais" abre o `MenuMobile`
+ * (MOB-02); a barra lateral fica só no desktop. Decide por `isMobile`, não por CSS: com os dois cabeçalhos na
  * página, a busca (Ctrl+K) e as notificações ficariam registradas duas vezes.
  */
 const Casca = () => {
@@ -41,11 +41,12 @@ const Casca = () => {
 
   return (
     <div className="min-h-screen flex w-full bg-surface-soft">
-      <AppSidebar />
+      {!isMobile && <AppSidebar />}
       <div className="flex-1 flex flex-col min-w-0">
         {isMobile ? <MobileHeader /> : <DesktopHeader />}
-        {/* pb-24 no celular: o conteúdo não fica embaixo da barra inferior (64px + área segura). */}
-        <main className="flex-1 p-4 pb-24 md:p-8">
+        {/* No celular, o fim da página fica acima da barra inferior (64px + área
+            segura) e do botão do assistente (48px + 16px de folga), MOB-06. */}
+        <main className="flex-1 p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] md:p-8">
           <SupportSessionBanner />
           <BillingGate>
             <Suspense fallback={<PageLoader />}>

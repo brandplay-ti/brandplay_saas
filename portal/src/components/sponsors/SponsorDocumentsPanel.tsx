@@ -10,8 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { FileUp, Download, Trash2, Sparkles, Loader2, FileText } from "lucide-react";
 import { useConfirm } from "@/hooks/useConfirm";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
@@ -250,14 +256,15 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
         )}
       </CardContent>
 
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) resetForm(); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Enviar arquivo</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) resetForm(); }}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Enviar arquivo</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               PDF, Word, Excel, PowerPoint ou imagem — até 20 MB.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Arquivo</Label>
@@ -276,7 +283,7 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
               <Label>Título</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Briefing de patrocínio 2027" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Categoria</Label>
                 <Select value={category} onValueChange={setCategory}>
@@ -317,15 +324,16 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
               <Switch checked={aiEnabled} onCheckedChange={setAiEnabled} />
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancelar</Button>
             <Button onClick={handleUpload} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Enviar
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </Card>
   );
 }

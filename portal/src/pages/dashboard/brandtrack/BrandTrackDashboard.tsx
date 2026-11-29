@@ -20,7 +20,8 @@ import {
   LineChart,
   Line,
 } from "recharts";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
@@ -212,12 +213,12 @@ const BrandTrackDashboard = () => {
             />
           ) : (
             <Tabs defaultValue="bes">
-              <TabsList>
+              <AbasRolaveis>
                 <TabsTrigger value="bes">BES</TabsTrigger>
                 <TabsTrigger value="time">Tempo</TabsTrigger>
                 <TabsTrigger value="appearances">Aparições</TabsTrigger>
                 <TabsTrigger value="screen">% de tela</TabsTrigger>
-              </TabsList>
+              </AbasRolaveis>
               <TabsContent value="bes"><BrandChart data={brands} dataKey="bes" /></TabsContent>
               <TabsContent value="time"><BrandChart data={brands} dataKey="duration" /></TabsContent>
               <TabsContent value="appearances"><BrandChart data={brands} dataKey="count" /></TabsContent>

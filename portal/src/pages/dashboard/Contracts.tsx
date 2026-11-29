@@ -21,14 +21,15 @@ import { type StatusTone } from "@/lib/statusTone";
 import { PaymentScheduleFields } from "@/components/contracts/PaymentScheduleFields";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "@/components/common/ResponsiveDialog";
 import {
   Sheet,
   SheetContent,
@@ -53,15 +54,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { toast } from "sonner";
 import {
   Plus,
@@ -89,7 +83,7 @@ import { buildContractClauses, CONTRACT_SECTION_TITLES } from "@/lib/contractCla
 
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/common/PageHeader";
-import { clicavel, FOCO_CLICAVEL } from "@/lib/clicavel";
+import { ListaResponsiva } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
@@ -376,17 +370,18 @@ export default function Contracts() {
         actions={
           <>
             {!podeEditar && <div className="max-w-md"><SomenteLeitura module={MODULOS_DO_CONTRATO} /></div>}
-            {podeEditar && <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
-              <DialogTrigger asChild>
+            {podeEditar && <ResponsiveDialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetForm(); }}>
+              <ResponsiveDialogTrigger asChild>
                 <Button><Plus className="h-4 w-4 mr-2" />Novo contrato</Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Novo contrato</DialogTitle>
-                  <DialogDescription>
+              </ResponsiveDialogTrigger>
+              <ResponsiveDialogContent className="max-w-2xl">
+                <ResponsiveDialogHeader>
+                  <ResponsiveDialogTitle>Novo contrato</ResponsiveDialogTitle>
+                  <ResponsiveDialogDescription>
                     {temVendas ? "Cadastre um contrato manual ou a partir de uma oportunidade." : "Cadastre o contrato de patrocínio."}
-                  </DialogDescription>
-                </DialogHeader>
+                  </ResponsiveDialogDescription>
+                </ResponsiveDialogHeader>
+                <ResponsiveDialogBody>
                 <div className="grid gap-4 py-2">
                   {temVendas && (
                     <div className="grid gap-2">
@@ -401,7 +396,7 @@ export default function Contracts() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="num">Número</Label>
                       <Input id="num" value={form.contract_number} onChange={(e) => setForm({ ...form, contract_number: e.target.value })} placeholder="CTR-2026-001" />
@@ -432,7 +427,7 @@ export default function Contracts() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label>Status</Label>
                       <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as Status })}>
@@ -498,12 +493,13 @@ export default function Contracts() {
                     <Textarea id="notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                   </div>
                 </div>
-                <DialogFooter>
+                </ResponsiveDialogBody>
+                <ResponsiveDialogFooter>
                   <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
                   <Button onClick={handleCreate}>Criar</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>}
+                </ResponsiveDialogFooter>
+              </ResponsiveDialogContent>
+            </ResponsiveDialog>}
           </>
         }
       />
@@ -565,62 +561,47 @@ export default function Contracts() {
           )}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Título</TableHead>
-                  <TableHead>Marca</TableHead>
-                  <TableHead>Projeto</TableHead>
-                  <TableHead>Vigência</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((c) => (
-                  <TableRow
-                    key={c.id}
-                    className={`cursor-pointer hover:bg-muted/50 ${FOCO_CLICAVEL}`}
-                    {...clicavel(() => setDetailId(c.id), { linha: true })}
-                  >
-                    <TableCell className="font-mono text-xs text-muted-foreground">{c.contract_number ?? "—"}</TableCell>
-                    <TableCell className="font-medium">{c.title}</TableCell>
-                    <TableCell>{c.brand}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {c.property_id ? propertiesById[c.property_id] ?? "—" : "—"}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDate(c.start_date)} → {formatDate(c.end_date)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">{formatBRL(Number(c.total_value))}</TableCell>
-                    <TableCell>
-                      <StatusBadge tone={STATUS_META[c.status].tone}>
-                        {STATUS_META[c.status].label}
-                      </StatusBadge>
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {isAdmin && (
-                        <Button
-                          aria-label="Excluir contrato"
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => setDeleteId(c.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+        // Tabela no desktop, cartões no celular (MOB-18): título, status, marca,
+        // valor e vigência; número e projeto ficam só na tabela e no detalhe.
+        <ListaResponsiva
+          itens={filtered}
+          chave={(c) => c.id}
+          onAbrir={(c) => setDetailId(c.id)}
+          nomeDoItem="contrato"
+          acoes={isAdmin ? [{ rotulo: "Excluir", icone: Trash2, destrutiva: true, onSelect: (c) => setDeleteId(c.id) }] : []}
+          colunas={[
+            { id: "numero", cabecalho: "Número", papel: "oculta", className: "font-mono text-xs text-muted-foreground", celula: (c) => c.contract_number ?? "—" },
+            { id: "titulo", cabecalho: "Título", papel: "titulo", className: "font-medium", celula: (c) => c.title },
+            { id: "marca", cabecalho: "Marca", celula: (c) => c.brand },
+            {
+              id: "projeto",
+              cabecalho: "Projeto",
+              papel: "oculta",
+              className: "text-muted-foreground",
+              celula: (c) => (c.property_id ? propertiesById[c.property_id] ?? "—" : "—"),
+            },
+            {
+              id: "vigencia",
+              cabecalho: "Vigência",
+              rotulo: "Vigência",
+              className: "text-xs text-muted-foreground whitespace-nowrap",
+              celula: (c) => `${formatDate(c.start_date)} → ${formatDate(c.end_date)}`,
+            },
+            {
+              id: "valor",
+              cabecalho: "Valor",
+              cabecalhoClassName: "text-right",
+              className: "text-right font-medium",
+              celula: (c) => formatBRL(Number(c.total_value)),
+            },
+            {
+              id: "status",
+              cabecalho: "Status",
+              papel: "status",
+              celula: (c) => <StatusBadge tone={STATUS_META[c.status].tone}>{STATUS_META[c.status].label}</StatusBadge>,
+            },
+          ]}
+        />
       )}
 
       <ContractDetail
@@ -1289,13 +1270,13 @@ function ContractDetail({
 
 
           <Tabs defaultValue="file">
-            <TabsList className="grid grid-cols-5">
+            <AbasRolaveis className="md:grid md:grid-cols-5">
               <TabsTrigger value="file">Arquivo</TabsTrigger>
               <TabsTrigger value="clauses">Cláusulas ({clauses.length})</TabsTrigger>
               <TabsTrigger value="assets">Ativos ({assets.length})</TabsTrigger>
               <TabsTrigger value="info">Detalhes</TabsTrigger>
               <TabsTrigger value="ia"><Sparkles className="h-3 w-3 mr-1" />IA</TabsTrigger>
-            </TabsList>
+            </AbasRolaveis>
 
             {/* Arquivo */}
             <TabsContent value="file" className="space-y-3 pt-4">
@@ -1307,41 +1288,45 @@ function ContractDetail({
                       <p className="font-medium truncate">{contract.file_name ?? "Contrato"}</p>
                       <p className="text-xs text-muted-foreground">Pré-visualização abaixo</p>
                     </div>
-                    <Dialog>
-                      <DialogTrigger asChild>
+                    <ResponsiveDialog>
+                      <ResponsiveDialogTrigger asChild>
                         <Button size="sm" variant="outline">
                           <Eye className="h-4 w-4 mr-1" />Ver
                         </Button>
-                      </DialogTrigger>
-                      <DialogContent className="max-w-5xl">
-                        <DialogHeader>
-                          <DialogTitle className="truncate">{contract.file_name ?? "Contrato"}</DialogTitle>
-                          <DialogDescription>Pré-visualização do arquivo</DialogDescription>
-                        </DialogHeader>
+                      </ResponsiveDialogTrigger>
+                      <ResponsiveDialogContent className="max-w-5xl">
+                        <ResponsiveDialogHeader>
+                          <ResponsiveDialogTitle className="truncate">{contract.file_name ?? "Contrato"}</ResponsiveDialogTitle>
+                          <ResponsiveDialogDescription>Pré-visualização do arquivo</ResponsiveDialogDescription>
+                        </ResponsiveDialogHeader>
+                        <ResponsiveDialogBody>
                         <ContractFileViewer
                           filePath={contract.file_path}
                           fileName={contract.file_name}
                         />
-                      </DialogContent>
-                    </Dialog>
-                    <Dialog>
-                      <DialogTrigger asChild>
+                        </ResponsiveDialogBody>
+                      </ResponsiveDialogContent>
+                    </ResponsiveDialog>
+                    <ResponsiveDialog>
+                      <ResponsiveDialogTrigger asChild>
                         <Button size="sm" variant="outline">
                           <Sparkles className="h-4 w-4 mr-1" />Resumo
                         </Button>
-                      </DialogTrigger>
-                      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-                        <DialogHeader>
-                          <DialogTitle>Resumo por IA</DialogTitle>
-                          <DialogDescription>Resumo executivo gerado a partir do contrato.</DialogDescription>
-                        </DialogHeader>
+                      </ResponsiveDialogTrigger>
+                      <ResponsiveDialogContent className="max-w-3xl">
+                        <ResponsiveDialogHeader>
+                          <ResponsiveDialogTitle>Resumo por IA</ResponsiveDialogTitle>
+                          <ResponsiveDialogDescription>Resumo executivo gerado a partir do contrato.</ResponsiveDialogDescription>
+                        </ResponsiveDialogHeader>
+                        <ResponsiveDialogBody>
                         <ContractAISummary
                           contractId={contract.id}
                           initialSummary={contract.ai_summary}
                           onSummaryUpdated={() => onChanged()}
                         />
-                      </DialogContent>
-                    </Dialog>
+                        </ResponsiveDialogBody>
+                      </ResponsiveDialogContent>
+                    </ResponsiveDialog>
                     <Button size="sm" variant="outline" onClick={handleDownload}>
                       <Download className="h-4 w-4 mr-1" />Baixar
                     </Button>
@@ -1725,12 +1710,13 @@ function EditContractDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Editar contrato</DialogTitle>
-          <DialogDescription>Atualize qualquer informação do contrato.</DialogDescription>
-        </DialogHeader>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-w-2xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Editar contrato</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>Atualize qualquer informação do contrato.</ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
         <div className="grid gap-4 py-2">
           {can("vendas") && (
             <div className="grid gap-2">
@@ -1745,7 +1731,7 @@ function EditContractDialog({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label>Número</Label>
               <Input value={form.contract_number} onChange={(e) => setForm({ ...form, contract_number: e.target.value })} />
@@ -1776,7 +1762,7 @@ function EditContractDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label>Status</Label>
               <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as Status })}>
@@ -1841,14 +1827,15 @@ function EditContractDialog({
             <Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
         </div>
-        <DialogFooter>
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? "Salvando..." : "Salvar alterações"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Button } from "@/components/ui/button";
 import { Users, Shield, History, Network } from "lucide-react";
 import { TeamManagement, type ControleDeEdicao } from "@/components/team/TeamManagement";
@@ -56,7 +57,7 @@ const Team = () => {
       />
 
       <Tabs defaultValue="members" className="space-y-4">
-        <TabsList>
+        <AbasRolaveis>
           <TabsTrigger value="members">
             <Users className="h-4 w-4 mr-2" /> Membros
           </TabsTrigger>
@@ -69,7 +70,7 @@ const Team = () => {
           <TabsTrigger value="audit">
             <History className="h-4 w-4 mr-2" /> Auditoria
           </TabsTrigger>
-        </TabsList>
+        </AbasRolaveis>
 
         <TabsContent value="members" forceMount className="space-y-4 data-[state=inactive]:hidden">
           <TeamManagement ref={membros} editando={editando} />

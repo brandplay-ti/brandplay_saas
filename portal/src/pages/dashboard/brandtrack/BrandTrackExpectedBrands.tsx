@@ -10,7 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ImagePlus, Plus, Search, Trash2, Users, WandSparkles } from "lucide-react";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
@@ -432,9 +439,10 @@ const BrandTrackExpectedBrands = () => {
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader><DialogTitle>{editing ? "Editar marca esperada" : "Nova marca esperada"}</DialogTitle></DialogHeader>
+      <ResponsiveDialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader><ResponsiveDialogTitle>{editing ? "Editar marca esperada" : "Nova marca esperada"}</ResponsiveDialogTitle></ResponsiveDialogHeader>
+          <ResponsiveDialogBody>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Buscar patrocinador do CRM</Label>
@@ -519,12 +527,13 @@ const BrandTrackExpectedBrands = () => {
               <Switch checked={form.isActive} onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))} />
             </div>
           </div>
-          <DialogFooter>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button onClick={save} disabled={!form.displayName.trim()}>Salvar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 };

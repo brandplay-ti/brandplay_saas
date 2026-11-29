@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -36,15 +37,17 @@ export function VerComoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Ver como</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-w-2xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Ver como</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             Projetos que a pessoa alcança pelas equipes. Hoje todos os papéis veem a organização inteira; esta lista é o
             que ela verá quando o papel dela passar para o escopo "Minhas equipes".
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+
+        <ResponsiveDialogBody>
 
         <div className="space-y-1.5">
           <Label htmlFor="ver-como-membro">Membro</Label>
@@ -108,7 +111,9 @@ export function VerComoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             )}
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+
+        </ResponsiveDialogBody>
+       </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

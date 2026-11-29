@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { NavModule } from "@/lib/navegacao";
 
-const setOpenMobile = vi.fn();
 let modulos: NavModule[] = [];
 let tipo: "agencia" | "marca" = "agencia";
 
@@ -16,7 +15,9 @@ vi.mock("@/hooks/useOrganization", () => ({
   }),
 }));
 vi.mock("@/hooks/usePlatformAdmin", () => ({ usePlatformRole: () => ({ isPlatformStaff: false }) }));
-vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ openMobile: false, setOpenMobile }) }));
+vi.mock("@/components/layout/MenuMobile", () => ({
+  MenuMobile: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Menu" /> : null),
+}));
 
 import { BottomNav } from "./BottomNav";
 
@@ -35,7 +36,6 @@ const rotulos = () =>
 
 describe("BottomNav", () => {
   beforeEach(() => {
-    setOpenMobile.mockClear();
     modulos = ["crm", "vendas", "operacional", "financeiro", "team"];
     tipo = "agencia";
   });
@@ -63,8 +63,11 @@ describe("BottomNav", () => {
 
   it("o Mais abre o menu completo", () => {
     tela("/dashboard");
-    fireEvent.click(screen.getByRole("button", { name: "Mais" }));
-    expect(setOpenMobile).toHaveBeenCalledWith(true);
+    const mais = screen.getByRole("button", { name: "Mais" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(mais);
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    expect(mais).toHaveAttribute("aria-expanded", "true");
   });
 
   it("marca: Contratos no lugar do Pipeline", () => {

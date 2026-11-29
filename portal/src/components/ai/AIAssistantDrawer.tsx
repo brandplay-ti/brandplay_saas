@@ -144,7 +144,8 @@ export function AIAssistantDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-xl flex flex-col p-0 gap-0"
+        // No celular, tela cheia (MOB-06): 100dvh acompanha a barra do navegador.
+        className="w-full h-[100dvh] sm:max-w-xl flex flex-col p-0 gap-0"
       >
         <SheetHeader className="border-b px-4 py-3">
           <div className="flex items-center justify-between">
@@ -280,7 +281,7 @@ export function AIAssistantDrawer({
                 e.preventDefault();
                 sendMessage(input);
               }}
-              className="border-t p-3 flex gap-2"
+              className="border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex gap-2"
             >
               <Input
                 value={input}

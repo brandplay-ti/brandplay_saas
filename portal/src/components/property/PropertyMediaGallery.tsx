@@ -7,13 +7,14 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/common/ResponsiveDialog";
 import {
   Select,
   SelectContent,
@@ -328,15 +329,16 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
         </div>
       )}
 
-      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Adicionar link externo</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Adicionar link externo</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               Cole o link de YouTube, Vimeo, Drive, álbum de fotos etc.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={addLink} className="space-y-3">
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <form onSubmit={addLink} className="flex min-h-0 flex-1 flex-col">
+            <ResponsiveDialogBody className="space-y-3">
             <div className="space-y-1.5">
               <Label>URL *</Label>
               <Input
@@ -356,15 +358,16 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
                 placeholder="Aftermovie 2024"
               />
             </div>
-            <DialogFooter>
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
               <Button type="button" variant="outline" onClick={() => setLinkOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit">Adicionar</Button>
-            </DialogFooter>
+            </ResponsiveDialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }
