@@ -84,6 +84,10 @@ estender esse fluxo.
   para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
   (D10, D11). Nunca o original nem caminho vindo do corpo.
   `R2_SECRET_ACCESS_KEY` só no serviço `functions`, nunca com `VITE_`.
+  **`limpar-r2-orfaos`** (0053) — sem usuário: só o token de
+  `r2_limpeza_config` (chamada do `pg_cron`/`pg_net`); apaga só o que está na
+  fila `r2_orphan_objects` e só chave no formato da 0049, nunca chave vinda do
+  corpo.
 - **Edge Functions de IA** (`ai-assistant`, `score-leads`, etc.) — usam a
   camada `_shared/ai/` (ADR-0010), não API de fornecedor direta. Confirme
   `organization_id` derivado do JWT/`organization_members`, nunca do body;

@@ -514,7 +514,10 @@ begin
        'platform_support_sessions',
        -- Chaves de IA cifradas: dado da plataforma, sem acesso nenhum pela
        -- API — nem do owner (0031).
-       'ai_credentials'
+       'ai_credentials',
+       -- Fila de objetos órfãos no R2: dado da plataforma, sem acesso pela
+       -- API; a organização pode já ter sido excluída (0053).
+       'r2_orphan_objects'
      ])
      and not exists (
        select 1 from pg_policy p

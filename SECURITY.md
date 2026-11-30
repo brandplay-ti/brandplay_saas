@@ -128,6 +128,13 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   banco. O tamanho gravado é o do HEAD no R2. `R2_SECRET_ACCESS_KEY` só no
   serviço `functions`, chave restrita ao bucket do ambiente. Roteiro de
   isolamento: `supabase/tools/testar-midia-r2.mjs` (só stack local).
+- **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
+  usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
+  pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva
+  401. Não recebe chave de objeto do corpo: apaga só o que está na fila
+  `r2_orphan_objects`, que só o gatilho de exclusão alimenta, e só chave no
+  formato montado pela 0049. Antes de apagar, confere que nenhuma linha voltou
+  a apontar para a chave.
 
 ## O que nunca deve vazar
 
