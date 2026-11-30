@@ -8,6 +8,7 @@
 - 0006 Padrão de infraestrutura da VPS (Dockploy + monorepo do central-check)
 - 0007 Cobrança por organização com Stripe (teste grátis, limites no banco)
 - 0008 Superadmin da plataforma (papel em tabela própria, leitura mínima, auditoria)
+- 0009 Backup externo diário com restic em VPS separada (append-only, restauração conferida no CI)
 - 0010 IA multi-fornecedor com chave por organização (substitui 0003)
 - 0011 Relatório de resultados em landing page (blocos, dados vivos, `report-view`)
 - 0012 Equipes de trabalho e escopo por projeto (sub-escopo dentro da organização)

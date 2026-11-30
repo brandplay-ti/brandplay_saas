@@ -613,6 +613,55 @@ services:
         '/app/bin/migrate && /app/bin/supavisor eval "$$(cat /etc/pooler/pooler.exs)" && /app/bin/server',
       ]
 
+  # Backup externo (ADR-0009, docs/runbooks/backup.md). Todo dia em
+  # `BACKUP_CRON`, dump do banco inteiro + Storage + db-config, cifrado e
+  # enviado ao rest-server da VPS de backup em modo append-only.
+  #
+  # So existe com o profile `backup` (`COMPOSE_PROFILES=backup`). Sem ele —
+  # ambiente local, CI fora do teste de backup — nada e construido nem sobe, e
+  # o `supabase:up` nao depende da rede para baixar o restic.
+  #
+  #   producao:     profile ligado e BACKUP_* preenchidas;
+  #   homologacao:  profile ligado e BACKUP_REPOSITORY vazio — o container sobe
+  #                 e nao agenda nada; existe para o ensaio de restauracao
+  #                 (docs/runbooks/restore.md, cenario 3).
+  backup:
+    profiles: ['backup']
+    build:
+      context: ../backup
+    # Sem `image:` e com `build`, pelo mesmo motivo do `functions`: cada
+    # ambiente e um projeto Compose proprio no mesmo daemon, e uma tag fixa
+    # deixaria um ambiente rodar os scripts do outro.
+    pull_policy: build
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Com escrita, e nao `:ro`: a restauracao (`restaurar.sh`) devolve os
+      # arquivos por aqui. O container ja tem a senha de superusuario do banco;
+      # tirar a escrita do Storage nao reduziria o que ele pode fazer.
+      - storage-data:/dados/storage
+      - db-config:/dados/db-config:ro
+      - backup-estado:/estado
+    environment:
+      # Horario da agenda. O padrao e 01:00 de Brasilia.
+      TZ: ${BACKUP_TZ:-America/Sao_Paulo}
+      BACKUP_CRON: ${BACKUP_CRON:-0 1 * * *}
+      # Identidade do ambiente no repositorio (host do restic). Fixa por
+      # ambiente: sem ela cada container novo seria uma origem diferente e o
+      # backup deixaria de ser incremental.
+      BACKUP_ORIGEM: ${COMPOSE_PROJECT_NAME:-brandplay-supabase}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_RESTIC_PASSWORD:-}
+      RESTIC_REST_USERNAME: ${BACKUP_REST_USUARIO:-}
+      RESTIC_REST_PASSWORD: ${BACKUP_REST_SENHA:-}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
 # Tudo que precisa sobreviver a um redeploy fica aqui, e nao em bind mount.
 #
 # O Dockploy refaz o diretorio da aplicacao a cada deploy: qualquer caminho
@@ -625,3 +674,4 @@ volumes:
   db-config:
   deno-cache:
   redis-data:
+  backup-estado: # status e cache do restic do servico `backup`

@@ -76,6 +76,12 @@ credenciais. Sem Deno instalado, rode localmente pela imagem:
    cadastro (`handle_new_user`) e `supabase:test` roda as suítes de
    `supabase/tests/`: `seguranca.sql` (RLS e isolamento), `cobranca.sql`,
    `superadmin.sql` e `ia.sql` (chaves, uso e guardas da IA).
+5. **Backup e restauração (ponta a ponta)** — `supabase:test:backup`
+   (`docker/backup/testar.sh`, ADR-0009) sobe o serviço `backup` (profile
+   `backup`) e faz backup para um rest-server descartável. Depois estraga
+   banco e Storage e restaura. Por fim, compara o md5 de cada tabela de
+   `public`/`auth`/`storage`, os buckets e um objeto lido pela API do Storage
+   com o estado de antes. Fica por último porque é destrutivo para o stack.
 
 O que o CI **não** cobre hoje: testes E2E (dependem do stack completo e de
 dados), isolamento entre organizações com usuários reais (roteiro comentado em

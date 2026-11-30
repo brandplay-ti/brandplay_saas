@@ -167,6 +167,15 @@ jobs:
       - name: Testes de seguranca (RLS)
         run: npm run supabase:test
 
+      # Backup -> estrago -> restauracao, com o conteudo de cada tabela e um
+      # objeto do Storage comparados aos de antes (docker/backup/testar.sh).
+      # Fica por ultimo porque apaga e restaura os dados do stack. E o que
+      # prova, a cada PR, que o restaurar.sh ainda funciona com o schema atual.
+      - name: Backup e restauracao (ponta a ponta)
+        env:
+          BACKUP_TESTE_DESTRUTIVO: sim
+        run: npm run supabase:test:backup
+
       - name: Encerrar o stack
         if: always()
         run: npm run supabase:down
