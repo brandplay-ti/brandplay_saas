@@ -72,9 +72,16 @@ com multipart e URL pré-assinada.
 - Envio interrompido deixa partes no R2 até a regra de lifecycle abortar o
   multipart; a linha do objeto fica `erro` ou `enviando` e o próximo
   `iniciar` da mesma variante aborta o anterior e recomeça.
-- Sem política de limpeza de objetos (D3): o custo cresce com o uso até o
+- Sem política de limpeza do material (D3): o custo cresce com o uso até o
   limite por plano existir. O consumo já aparece em Plano e cobrança
-  (BP-7.17).
+  (BP-7.17). Mídia arquivada continua no R2.
+- **Órfãos saem do R2 depois de 30 dias** (BP-7.20, 0053). Excluir um
+  projeto, uma edição ou uma organização apaga as linhas em cascata; um
+  gatilho guarda a chave do objeto numa fila, e o job `limpar-r2-orfaos` do
+  `pg_cron` chama, pelo `pg_net` e com um token gerado no banco, a Edge
+  Function `limpar-r2-orfaos`, que apaga do R2 o que venceu. Se a chave voltou
+  a existir no banco (restore), a remoção é cancelada. Restaurar um backup com
+  mais de 30 dias traz a linha sem o arquivo.
 - O MinIO comunitário parou de publicar imagens em 2025. Ele fica só no
   ambiente local, com tag fixa; se a tag deixar de existir, troca-se por
   outro S3 local sem mudar a função.

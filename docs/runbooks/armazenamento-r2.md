@@ -226,8 +226,11 @@ cima** dele (o último `--env-file` vence).
    npm run supabase:r2:testar
    ```
 
-   É o mesmo roteiro da seção seguinte, com os dois arquivos. Os objetos de
-   teste são apagados no fim; o bucket fica vazio.
+   É o mesmo roteiro da seção seguinte, com os dois arquivos. **Ele não
+   esvazia o bucket**: apaga as linhas do banco, mas a `midia-r2` não tem ação
+   de apagar objeto, e o arquivo enviado (~7 MiB por rodada) fica no R2. O E2E
+   de envio deixa ~140 MiB por rodada. Depois de testar, apague pelo painel da
+   Cloudflare o que estiver no bucket de dev.
 
 6. Para voltar ao MinIO: `npm run supabase:r2:sair` (recria o `functions` só
    com o `.env`). Um `npm run supabase:up` comum também volta, porque o compose
@@ -252,7 +255,8 @@ Com o seed aplicado, o roteiro cria um projeto de teste e faz um envio
 multipart de verdade (2 partes), a retomada, a conclusão, a leitura e o
 download. Confere que o tamanho gravado é o do armazenamento e que outra
 organização, um financeiro (sem módulo) e uma mídia arquivada não recebem URL.
-No fim apaga o que criou. Só roda contra `localhost`: ele usa a service role
+No fim apaga o que criou no banco (o objeto no armazenamento fica). Só roda
+contra `localhost`: ele usa a service role
 do `.env` local.
 
 ### Envio pelo navegador (E2E)
@@ -270,22 +274,101 @@ com o mesmo arquivo sem reenviar a parte que já subiu. Se o Node recusar
 conexão em `localhost` (ECONNRESET), use `127.0.0.1` em `E2E_SUPABASE_URL` e
 em `VITE_PUBLIC_SUPABASE_URL`.
 
-## Limites e custos para conferir
+## Limites e custos
 
-Valores de referência, a confirmar na página de preços da Cloudflare antes de
-contratar:
+Conferidos em 2026-11-30 nas páginas oficiais da Cloudflare
+([preços](https://developers.cloudflare.com/r2/pricing/),
+[limites](https://developers.cloudflare.com/r2/platform/limits/),
+[classes](https://developers.cloudflare.com/r2/buckets/storage-classes/)).
+Confira de novo antes de mudar de plano ou de classe.
 
-- Armazenamento Standard: ~US$ 0,015 por GB-mês. Download sem custo.
-- Operações classe A (escrita, incluindo cada parte do multipart): ~US$ 4,50
-  por milhão. Classe B (leitura): ~US$ 0,36 por milhão.
-- Faixa grátis por mês: 10 GB armazenados, 1 milhão de classe A e 10 milhões
-  de classe B.
-- Multipart: parte mínima de 5 MiB (menos a última), máxima de 5 GiB, até
-  10.000 partes. Com partes de 64–100 MB, uma edição de 60 GB dá de 600 a
-  940 partes.
+| | Standard | Infrequent Access |
+| --- | --- | --- |
+| Armazenamento | US$ 0,015 por GB-mês | US$ 0,01 por GB-mês |
+| Classe A (por milhão) | US$ 4,50 | US$ 9,00 |
+| Classe B (por milhão) | US$ 0,36 | US$ 0,90 |
+| Leitura de dados | sem custo | US$ 0,01 por GB |
+| Download (egress) | sem custo | sem custo |
+| Faixa grátis por mês | 10 GB, 1 milhão de A, 10 milhões de B | **nenhuma** |
+| Permanência mínima | nenhuma | **30 dias** (cobrados mesmo se apagar antes) |
+
+- **Classe A**: `CreateMultipartUpload`, cada `UploadPart`, `ListParts`,
+  `CompleteMultipartUpload`, `PutObject` e `ListObjects`. **Classe B**:
+  `GetObject` e `HeadObject`. Sem custo: `DeleteObject` e
+  `AbortMultipartUpload`. Pedido recusado na autenticação não é cobrado.
+- Uma edição de 60 GB em partes de 64 MiB dá ~940 partes, ou seja, ~940
+  operações classe A (US$ 0,004), mais ~US$ 0,90 por mês de armazenamento
+  Standard. O custo é dominado pelo armazenamento, não pelas operações.
+- A Infrequent Access só compensa para material que fica parado por meses: a
+  leitura é cobrada por GB, e cada análise ou download de vídeo lê tudo.
+  Lifecycle passa de Standard para IA, mas não volta. Fica para quando houver
+  limite por plano (D3).
+- Objeto de até 5 TiB. Parte de até 5 GiB, até 10.000 partes. O mínimo de
+  5 MiB por parte (menos a última) é o do S3: a página da Cloudflare não diz
+  qual é, e o spike só usou partes de 5 MiB ou mais.
+- Escrita concorrente na **mesma chave**: 1 por segundo (acima disso, 429).
+  Partes do mesmo multipart não contam como escrita na chave.
+- Durabilidade declarada: 11 noves por ano, em todas as classes. A página de
+  SLA da Cloudflare (`/r2-sla/`) respondeu 404, e as páginas de referência não
+  dão um número de disponibilidade. Se o contrato com o cliente depender
+  disso, peça o SLA à Cloudflare.
 - URL pré-assinada funciona só pelo endereço da API
   (`<ACCOUNT_ID>.r2.cloudflarestorage.com`), não por domínio próprio, e não
   passa pelo cache da CDN.
+
+## Spike contra o R2 de verdade (BP-7.01, 2026-11-30)
+
+Bucket `brandplay-midia-dev`, chave Object Read & Write restrita a ele, a
+partir de uma conexão residencial no Brasil.
+
+**Direto na API S3**, com a assinatura do `_shared/s3.ts`:
+
+- PUT, HEAD, GET e DELETE de objeto simples: ok.
+- Multipart com partes de 64 MiB (320 MiB no total): **19,3 MiB/s de envio**,
+  uma parte por vez. **Download a 58,4 MiB/s**, com o sha256 conferindo.
+- Retomada: o envio parou na metade, o `ListParts` devolveu as partes já
+  enviadas com o ETag e o envio terminou sem reenviar nada.
+- `AbortMultipartUpload`: ok.
+- Nesse ritmo, 60 GB levam por volta de 53 minutos com uma parte por vez. O
+  navegador manda partes em paralelo, o que deve encurtar o tempo se a banda
+  do usuário permitir. Decidimos não medir com um arquivo de 10 a 60 GB: o
+  multipart e a retomada não mudam com o tamanho, e a estimativa acima basta.
+
+**Pela Edge Function `midia-r2`**, num stack local isolado apontando para o
+bucket (`testar-midia-r2.mjs`): todos os itens passaram ("TUDO OK"). Isso inclui URL
+pré-assinada de envio multipart, tamanho gravado a partir do HEAD no R2, uso
+de armazenamento, leitura e download com nome do arquivo, abort, recomeço, e
+recusa para outra organização, para o financeiro e para mídia arquivada.
+
+**Na conta da Cloudflare** (feito pelo painel; a chave da aplicação não lê
+nem muda a configuração do bucket):
+
+- Lifecycle: a regra "Abort incomplete multipart uploads after 7 days" está
+  ativa no `brandplay-midia-dev`, conferida no painel.
+- CORS do `brandplay-midia-dev` com a origem `http://localhost:8080`: o
+  preflight responde 204 e o PUT expõe o `ETag`. Outras origens, inclusive
+  `http://127.0.0.1:8080`, continuam recusadas, por isso abra o portal local
+  por `localhost`.
+- **Envio pelo navegador contra o R2**: o E2E `envio-de-midia.spec.ts`
+  (chromium, `E2E_MIDIA=1`), com o portal em `localhost:8080` e o
+  `functions` apontando para o bucket, passou nos 3 cenários: vídeo de 70 MiB
+  em duas partes, foto com a versão de relatório e retomada depois de
+  recarregar.
+- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem a política, o R2
+  responde 403 com `CORS not configured for this bucket`, e o envio pelo
+  navegador falha mesmo com a função assinando certo:
+
+  ```bash
+  curl -si -X OPTIONS -H "Origin: http://localhost:8080" \
+    -H "Access-Control-Request-Method: PUT" \
+    "https://<ACCOUNT_ID>.r2.cloudflarestorage.com/brandplay-midia-dev/x" | head -1
+  ```
+
+- Os buckets e as chaves de `-hml` e `-producao` ficam para quando esses
+  ambientes forem ligados. O teste da chave de dev num bucket
+  `brandplay-midia-producao` deu 404, porque o bucket ainda não existe. Por
+  isso a restrição da chave a um único bucket não foi provada: confira quando
+  os outros buckets existirem.
 
 ## Trocar uma chave
 
@@ -297,3 +380,52 @@ contratar:
 
 URLs já emitidas com a chave antiga param de valer quando ela é apagada. Por
 isso a troca é feita fora do horário de envio de material.
+
+## Limpeza de objetos órfãos (BP-7.20)
+
+Excluir um projeto, uma edição ou uma organização apaga as linhas da mídia em
+cascata, mas não o arquivo no R2. Desde a 0053, a chave do objeto entra na
+fila `r2_orphan_objects` e sai do R2 **30 dias** depois. Mídia arquivada não
+entra: o material do cliente fica (D3).
+
+Como funciona: o job `limpar-r2-orfaos` do `pg_cron` roda todo dia às 04:30
+UTC. Se houver item vencido, ele chama a Edge Function `limpar-r2-orfaos` pelo
+`pg_net`, no endereço interno `http://functions:9000/limpar-r2-orfaos`, com o
+token de `r2_limpeza_config`. O token é gerado pela própria migration, e não
+há nada a configurar no Dockploy. A função cancela o item cuja chave voltou a
+existir no banco (restore), aborta o multipart pendente e apaga o objeto.
+
+Conferir num ambiente (SQL Editor do Studio, só leitura):
+
+```sql
+-- Fila: pendentes, vencidos, apagados, cancelados e com erro.
+select count(*) filter (where purged_at is null and cancelled_at is null) as pendentes,
+       count(*) filter (where purged_at is null and cancelled_at is null and purge_after <= now()) as vencidos,
+       count(*) filter (where purged_at is not null) as apagados,
+       count(*) filter (where cancelled_at is not null) as cancelados,
+       count(*) filter (where attempts >= 5 and purged_at is null) as desistidos
+  from public.r2_orphan_objects;
+
+-- Últimas rodadas do job e respostas da função.
+select d.start_time, d.status, d.return_message
+  from cron.job_run_details d join cron.job j using (jobid)
+ where j.jobname = 'limpar-r2-orfaos'
+ order by d.start_time desc limit 10;
+select created, status_code, content from net._http_response order by created desc limit 10;
+```
+
+Item com 5 tentativas sai da rodada e fica com o `last_error` (status do R2,
+sem URL). Corrija a causa (chave do R2 trocada, bucket errado) e devolva o
+item à fila:
+
+```sql
+update public.r2_orphan_objects set attempts = 0, last_error = null
+ where purged_at is null and cancelled_at is null and attempts >= 5;
+```
+
+Para não esperar o dia seguinte, quem opera o banco roda
+`select public.disparar_limpeza_r2();`. Ele só chama a função se houver item
+vencido.
+
+Órfãos de exclusões **anteriores** à 0053 não estão na fila: a limpeza não
+varre o bucket. Apague-os pelo painel da Cloudflare.

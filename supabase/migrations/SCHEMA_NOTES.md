@@ -1264,3 +1264,42 @@ Suposições:
   não traz as do projeto raiz.
 - Foto do R2 nunca é a capa do projeto (`capa = false`): a capa continua da
   galeria ou de `public_cover_path`.
+
+## Limpeza de objetos órfãos no R2 (0053, BP-7.20)
+
+Excluir um projeto, uma edição ou uma organização apaga em cascata
+`edition_media_objects`, mas o arquivo continua no R2. A 0053 guarda a chave
+e agenda a remoção. Só órfãos: mídia arquivada fica guardada (D3).
+
+- `r2_orphan_objects`: a fila. O gatilho `trg_edition_media_objects_orfao`
+  (AFTER DELETE, inclusive em cascata) grava `object_key`, `upload_id`,
+  `size_bytes` e a organização de origem (sem FK, que ela pode já ter saído).
+  - `purge_after` = exclusão + **30 dias** (carência para restore de backup e
+    erro de quem excluiu).
+  - Estado: `purged_at` (apagado no R2) ou `cancelled_at` (a chave voltou a
+    existir em `edition_media_objects`); `attempts` e `last_error` nas falhas,
+    até 5 tentativas.
+  - Dado da plataforma: RLS ligada, nenhuma policy, nada para `anon` e
+    `authenticated`; `service_role` só `select` e `update` (a inclusão é do
+    gatilho). Sem `billing_access_restrictive`: exceção no teste (m) de
+    `cobranca.sql`.
+- `r2_limpeza_config`: uma linha com o token da chamada (gerado pela
+  migration, 64 caracteres hexadecimais, diferente em cada banco) e a URL
+  interna `http://functions:9000/limpar-r2-orfaos`. Só `service_role` lê;
+  ninguém da API escreve.
+- `disparar_limpeza_r2()`: chama a Edge Function `limpar-r2-orfaos` pelo
+  `pg_net`, só se houver item vencido. Fora da API (como a 0047). Job
+  `limpar-r2-orfaos` do `pg_cron`, diário às 04:30 UTC.
+- A Edge Function confere o token, lê até 200 itens vencidos, cancela os que
+  voltaram a existir no banco, recusa chave fora do formato da 0049, aborta o
+  multipart pendente e apaga o objeto. 204 e 404 contam como feito.
+
+Testes em `supabase/tests/limpeza_r2.sql` e
+`supabase/functions/_shared/limpeza_r2_test.ts`.
+
+Suposições:
+
+- Objeto apagado antes da 0053 (exclusões já feitas) não está na fila: a
+  limpeza não varre o bucket. Órfão antigo se apaga pelo painel da Cloudflare.
+- Restaurar um backup com mais de 30 dias traz de volta linhas cujo arquivo já
+  saiu do R2: a mídia aparece e não abre. Aceito na decisão da carência.
