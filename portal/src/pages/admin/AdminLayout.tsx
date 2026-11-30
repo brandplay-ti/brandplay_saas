@@ -2,7 +2,7 @@ import { Link, Outlet, useNavigate } from "react-router-dom";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/PageLoader";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Building2, LayoutDashboard, Loader2, LogOut, Package, ShieldAlert, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Building2, Gauge, LayoutDashboard, Loader2, LogOut, Package, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
@@ -24,6 +24,7 @@ const NAV = [
   { title: "IA", to: "/admin/ia", icon: Sparkles, end: false, somenteSuperadmin: true },
   { title: "Logs de falhas", to: "/admin/logs-falhas", icon: AlertTriangle, end: false, somenteSuperadmin: true },
   { title: "Equipe", to: "/admin/equipe", icon: Users, end: false, somenteSuperadmin: true },
+  { title: "Bancada de vídeo", to: "/admin/bancada-video", icon: Gauge, end: false, somenteSuperadmin: true },
 ];
 
 /**

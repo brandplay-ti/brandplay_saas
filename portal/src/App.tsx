@@ -73,6 +73,7 @@ const AdminAiClientDetail = lazyPage(() => import("./pages/admin/AdminAiClientDe
 const AdminAiPrecos = lazyPage(() => import("./pages/admin/AdminAiPrecos"));
 const AdminTeam = lazyPage(() => import("./pages/admin/AdminTeam"));
 const AdminFailureLogs = lazyPage(() => import("./pages/admin/AdminFailureLogs"));
+const AdminBancadaVideo = lazyPage(() => import("./pages/admin/AdminBancadaVideo"));
 const NotFound = lazyPage(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient();
@@ -165,6 +166,7 @@ const App = () => (
             <Route path="ia/precos" element={<SomenteSuperadmin><AdminAiPrecos /></SomenteSuperadmin>} />
             <Route path="equipe" element={<SomenteSuperadmin><AdminTeam /></SomenteSuperadmin>} />
             <Route path="logs-falhas" element={<SomenteSuperadmin><AdminFailureLogs /></SomenteSuperadmin>} />
+            <Route path="bancada-video" element={<SomenteSuperadmin><AdminBancadaVideo /></SomenteSuperadmin>} />
           </Route>
           <Route path="/campo" element={<FieldLayout />}>
             <Route index element={<FieldDeliveries />} />

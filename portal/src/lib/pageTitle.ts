@@ -60,6 +60,7 @@ const TITULOS: [padrao: string, titulo: string | null][] = [
   ["/admin/faturamento", "Faturamento · Admin da plataforma"],
   ["/admin/equipe", "Equipe · Admin da plataforma"],
   ["/admin/logs-falhas", "Logs de falhas · Admin da plataforma"],
+  ["/admin/bancada-video", "Bancada de vídeo · Admin da plataforma"],
 
   ["/campo", "Entregas · App de Campo"],
   ["/campo/entregas/:id", "Entrega · App de Campo"],
