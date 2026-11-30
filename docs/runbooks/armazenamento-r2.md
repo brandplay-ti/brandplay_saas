@@ -270,22 +270,83 @@ com o mesmo arquivo sem reenviar a parte que já subiu. Se o Node recusar
 conexão em `localhost` (ECONNRESET), use `127.0.0.1` em `E2E_SUPABASE_URL` e
 em `VITE_PUBLIC_SUPABASE_URL`.
 
-## Limites e custos para conferir
+## Limites e custos
 
-Valores de referência, a confirmar na página de preços da Cloudflare antes de
-contratar:
+Conferidos em 2026-11-30 nas páginas oficiais da Cloudflare
+([preços](https://developers.cloudflare.com/r2/pricing/),
+[limites](https://developers.cloudflare.com/r2/platform/limits/),
+[classes](https://developers.cloudflare.com/r2/buckets/storage-classes/)).
+Confira de novo antes de mudar de plano ou de classe.
 
-- Armazenamento Standard: ~US$ 0,015 por GB-mês. Download sem custo.
-- Operações classe A (escrita, incluindo cada parte do multipart): ~US$ 4,50
-  por milhão. Classe B (leitura): ~US$ 0,36 por milhão.
-- Faixa grátis por mês: 10 GB armazenados, 1 milhão de classe A e 10 milhões
-  de classe B.
-- Multipart: parte mínima de 5 MiB (menos a última), máxima de 5 GiB, até
-  10.000 partes. Com partes de 64–100 MB, uma edição de 60 GB dá de 600 a
-  940 partes.
+| | Standard | Infrequent Access |
+| --- | --- | --- |
+| Armazenamento | US$ 0,015 por GB-mês | US$ 0,01 por GB-mês |
+| Classe A (por milhão) | US$ 4,50 | US$ 9,00 |
+| Classe B (por milhão) | US$ 0,36 | US$ 0,90 |
+| Leitura de dados | sem custo | US$ 0,01 por GB |
+| Download (egress) | sem custo | sem custo |
+| Faixa grátis por mês | 10 GB, 1 milhão de A, 10 milhões de B | **nenhuma** |
+| Permanência mínima | nenhuma | **30 dias** (cobrados mesmo se apagar antes) |
+
+- **Classe A**: `CreateMultipartUpload`, cada `UploadPart`, `ListParts`,
+  `CompleteMultipartUpload`, `PutObject` e `ListObjects`. **Classe B**:
+  `GetObject` e `HeadObject`. Sem custo: `DeleteObject` e
+  `AbortMultipartUpload`. Pedido recusado na autenticação não é cobrado.
+- Uma edição de 60 GB em partes de 64 MiB dá ~940 partes, ou seja, ~940
+  operações classe A (US$ 0,004), mais ~US$ 0,90 por mês de armazenamento
+  Standard. O custo é dominado pelo armazenamento, não pelas operações.
+- A Infrequent Access só compensa para material que fica parado por meses: a
+  leitura é cobrada por GB, e cada análise ou download de vídeo lê tudo.
+  Lifecycle passa de Standard para IA, mas não volta. Fica para quando houver
+  limite por plano (D3).
+- Objeto de até 5 TiB. Parte de até 5 GiB, até 10.000 partes. O mínimo de
+  5 MiB por parte (menos a última) é o do S3: a página da Cloudflare não diz
+  qual é, e o spike só usou partes de 5 MiB ou mais.
+- Escrita concorrente na **mesma chave**: 1 por segundo (acima disso, 429).
+  Partes do mesmo multipart não contam como escrita na chave.
+- Durabilidade declarada: 11 noves por ano, em todas as classes. A página de
+  SLA da Cloudflare (`/r2-sla/`) respondeu 404, e as páginas de referência não
+  dão um número de disponibilidade. Se o contrato com o cliente depender
+  disso, peça o SLA à Cloudflare.
 - URL pré-assinada funciona só pelo endereço da API
   (`<ACCOUNT_ID>.r2.cloudflarestorage.com`), não por domínio próprio, e não
   passa pelo cache da CDN.
+
+## Spike contra o R2 de verdade (BP-7.01, 2026-11-30)
+
+Bucket `brandplay-midia-dev`, chave Object Read & Write restrita a ele, a
+partir de uma conexão residencial no Brasil.
+
+**Direto na API S3**, com a assinatura do `_shared/s3.ts`:
+
+- PUT, HEAD, GET e DELETE de objeto simples: ok.
+- Multipart com partes de 64 MiB (320 MiB no total): **19,3 MiB/s de envio**,
+  uma parte por vez. **Download a 58,4 MiB/s**, com o sha256 conferindo.
+- Retomada: o envio parou na metade, o `ListParts` devolveu as partes já
+  enviadas com o ETag e o envio terminou sem reenviar nada.
+- `AbortMultipartUpload`: ok.
+- Nesse ritmo, 60 GB levam por volta de 53 minutos com uma parte por vez. O
+  navegador manda partes em paralelo, o que deve encurtar o tempo se a banda
+  do usuário permitir. A medição com um arquivo de 10 a 60 GB pelo navegador
+  fica para depois do CORS (abaixo).
+
+**Pela Edge Function `midia-r2`**, num stack local isolado apontando para o
+bucket (`testar-midia-r2.mjs`): todos os itens passaram ("TUDO OK"). Isso inclui URL
+pré-assinada de envio multipart, tamanho gravado a partir do HEAD no R2, uso
+de armazenamento, leitura e download com nome do arquivo, abort, recomeço, e
+recusa para outra organização, para o financeiro e para mídia arquivada.
+
+**Pendente na conta da Cloudflare** (só o painel ou uma chave de administração
+fazem isso; a chave da aplicação não deve poder):
+
+- **CORS do bucket**: o preflight de `http://localhost:8080` responde 403.
+  Sem a política do passo 3, o envio pelo navegador falha, mesmo com a função
+  assinando certo.
+- Conferir a regra de lifecycle que aborta multipart incompleto (passo 2).
+- Buckets e chaves de `-hml` e `-producao`. O teste com a chave de dev num
+  bucket `brandplay-midia-producao` deu 404, o que indica que esse bucket
+  ainda não existe. Por isso o teste não prova a restrição da chave a um único
+  bucket. Confira a restrição quando os outros buckets existirem.
 
 ## Trocar uma chave
 
