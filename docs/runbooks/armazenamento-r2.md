@@ -327,8 +327,8 @@ partir de uma conexão residencial no Brasil.
 - `AbortMultipartUpload`: ok.
 - Nesse ritmo, 60 GB levam por volta de 53 minutos com uma parte por vez. O
   navegador manda partes em paralelo, o que deve encurtar o tempo se a banda
-  do usuário permitir. A medição com um arquivo de 10 a 60 GB pelo navegador
-  fica para depois do CORS (abaixo).
+  do usuário permitir. Decidimos não medir com um arquivo de 10 a 60 GB: o
+  multipart e a retomada não mudam com o tamanho, e a estimativa acima basta.
 
 **Pela Edge Function `midia-r2`**, num stack local isolado apontando para o
 bucket (`testar-midia-r2.mjs`): todos os itens passaram ("TUDO OK"). Isso inclui URL
@@ -336,17 +336,26 @@ pré-assinada de envio multipart, tamanho gravado a partir do HEAD no R2, uso
 de armazenamento, leitura e download com nome do arquivo, abort, recomeço, e
 recusa para outra organização, para o financeiro e para mídia arquivada.
 
-**Pendente na conta da Cloudflare** (só o painel ou uma chave de administração
-fazem isso; a chave da aplicação não deve poder):
+**Na conta da Cloudflare** (feito pelo painel; a chave da aplicação não lê
+nem muda a configuração do bucket):
 
-- **CORS do bucket**: o preflight de `http://localhost:8080` responde 403.
-  Sem a política do passo 3, o envio pelo navegador falha, mesmo com a função
-  assinando certo.
-- Conferir a regra de lifecycle que aborta multipart incompleto (passo 2).
-- Buckets e chaves de `-hml` e `-producao`. O teste com a chave de dev num
-  bucket `brandplay-midia-producao` deu 404, o que indica que esse bucket
-  ainda não existe. Por isso o teste não prova a restrição da chave a um único
-  bucket. Confira a restrição quando os outros buckets existirem.
+- Lifecycle: a regra "Abort incomplete multipart uploads after 7 days" está
+  ativa no `brandplay-midia-dev`, conferida no painel.
+- **CORS**: para ver se está valendo, faça um preflight. Sem a política, o R2
+  responde 403 com `CORS not configured for this bucket`, e o envio pelo
+  navegador falha mesmo com a função assinando certo:
+
+  ```bash
+  curl -si -X OPTIONS -H "Origin: http://localhost:8080" \
+    -H "Access-Control-Request-Method: PUT" \
+    "https://<ACCOUNT_ID>.r2.cloudflarestorage.com/brandplay-midia-dev/x" | head -1
+  ```
+
+- Os buckets e as chaves de `-hml` e `-producao` ficam para quando esses
+  ambientes forem ligados. O teste da chave de dev num bucket
+  `brandplay-midia-producao` deu 404, porque o bucket ainda não existe. Por
+  isso a restrição da chave a um único bucket não foi provada: confira quando
+  os outros buckets existirem.
 
 ## Trocar uma chave
 
