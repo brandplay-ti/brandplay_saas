@@ -79,9 +79,11 @@ estender esse fluxo.
 - **Mídia da edição no R2** (`midia-r2`, ADR-0015) — assina URL só depois de
   ler a mídia com o token do usuário (sem linha visível pela RLS, sem URL);
   envio exige escrita em `crm`/`operacional`; caminho do objeto só o do banco,
-  nunca do corpo; tamanho gravado é o do HEAD no R2. Patrocinador não recebe
-  URL até a integração com o relatório (D11, BP-7.16). `R2_SECRET_ACCESS_KEY`
-  só no serviço `functions`, nunca com `VITE_`.
+  nunca do corpo; tamanho gravado é o do HEAD no R2. Patrocinador e visitante
+  só recebem URL do R2 pela `report-view`: versão `relatorio` de foto marcada
+  para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
+  (D10, D11). Nunca o original nem caminho vindo do corpo.
+  `R2_SECRET_ACCESS_KEY` só no serviço `functions`, nunca com `VITE_`.
 - **Edge Functions de IA** (`ai-assistant`, `score-leads`, etc.) — usam a
   camada `_shared/ai/` (ADR-0010), não API de fornecedor direta. Confirme
   `organization_id` derivado do JWT/`organization_members`, nunca do body;

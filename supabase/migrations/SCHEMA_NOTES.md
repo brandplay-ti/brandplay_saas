@@ -1226,3 +1226,41 @@ Suposições:
   `resposta_invalida`) não mudam o estado na tela: a chave segue "ativa".
 - "Revogada pelo suporte" só aparece enquanto o cliente não cadastrar outra.
   Para os demais membros, ela some (não há chave em uso).
+
+## Fotos da edição no relatório (0052, BP-7.16)
+
+As fotos da mídia da edição no R2 entram no relatório em landing page ao lado
+das da galeria do projeto. Os cortes de vídeo ficam para depois da revisão de
+segmentos (BP-7.13).
+
+- `edition_media` ganha a curadoria da galeria (`property_media`, 0040):
+  `caption`, `event_id`, `sponsor_id`, `tags` (até 12) e `contains_minors`,
+  mais `in_report`.
+  - `in_report` só em foto (`edition_media_in_report_check`) e desligado por
+    padrão: uma edição tem dezenas de GB, e a galeria, que põe toda foto no
+    relatório, não é modelo para isso.
+  - Escrita pelo padrão 7 da 0049 (crm ou operacional). Financeiro lê e não
+    muda.
+  - Patrocinador e momento validados pelo `tg_relatorio_vinculos`
+    (`trg_edition_media_20_vinculos`, depois do `10_regras`).
+- `report_landing_fotos_r2(_report_id, _publico)`: as fotos para a
+  `report-view`, só `service_role`.
+  - Entra a foto marcada, não arquivada, do mesmo projeto e organização do
+    relatório, com a variante `relatorio` enviada.
+  - Mesmas regras da galeria em `report_landing_data`: no modo público, sem
+    `contains_minors` (D10); relatório de patrocinador sem foto de outro
+    patrocinador.
+  - Devolve a chave do objeto, nunca URL: a `report-view` assina por uma hora
+    (`VALIDADE_LEITURA`) e aceita só chave de versão `relatorio` no formato do
+    banco (`_shared/fotos_do_relatorio.ts`).
+  - Até 200 fotos por relatório, as do patrocinador primeiro.
+
+Testes em `supabase/tests/fotos_r2_relatorio.sql`.
+
+Suposições:
+
+- A foto é do relatório do **mesmo** `property_id`, como a galeria: o
+  relatório do projeto raiz não traz as fotos das edições, e o de uma edição
+  não traz as do projeto raiz.
+- Foto do R2 nunca é a capa do projeto (`capa = false`): a capa continua da
+  galeria ou de `public_cover_path`.

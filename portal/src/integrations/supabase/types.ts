@@ -2093,58 +2093,83 @@ export type Database = {
         Row: {
           archived_at: string | null
           archived_by: string | null
+          caption: string | null
+          contains_minors: boolean
           created_at: string
           created_by: string | null
           declared_size_bytes: number | null
           error_message: string | null
+          event_id: string | null
           file_name: string
           folder_id: string | null
           id: string
+          in_report: boolean
           kind: string
           mime_type: string | null
           organization_id: string
           property_id: string
+          sponsor_id: string | null
           status: string
           storage_prefix: string
+          tags: string[]
           updated_at: string
         }
         Insert: {
           archived_at?: string | null
           archived_by?: string | null
+          caption?: string | null
+          contains_minors?: boolean
           created_at?: string
           created_by?: string | null
           declared_size_bytes?: number | null
           error_message?: string | null
+          event_id?: string | null
           file_name: string
           folder_id?: string | null
           id?: string
+          in_report?: boolean
           kind: string
           mime_type?: string | null
           organization_id: string
           property_id: string
+          sponsor_id?: string | null
           status?: string
           storage_prefix?: string
+          tags?: string[]
           updated_at?: string
         }
         Update: {
           archived_at?: string | null
           archived_by?: string | null
+          caption?: string | null
+          contains_minors?: boolean
           created_at?: string
           created_by?: string | null
           declared_size_bytes?: number | null
           error_message?: string | null
+          event_id?: string | null
           file_name?: string
           folder_id?: string | null
           id?: string
+          in_report?: boolean
           kind?: string
           mime_type?: string | null
           organization_id?: string
           property_id?: string
+          sponsor_id?: string | null
           status?: string
           storage_prefix?: string
+          tags?: string[]
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "edition_media_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "property_events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "edition_media_folder_fkey"
             columns: ["property_id", "folder_id"]
@@ -2165,6 +2190,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sports_properties"
             referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "edition_media_sponsor_id_fkey"
+            columns: ["sponsor_id"]
+            isOneToOne: false
+            referencedRelation: "sponsors"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -6687,6 +6719,10 @@ export type Database = {
         }[]
       }
       report_landing_data: {
+        Args: { _publico: boolean; _report_id: string }
+        Returns: Json
+      }
+      report_landing_fotos_r2: {
         Args: { _publico: boolean; _report_id: string }
         Returns: Json
       }
