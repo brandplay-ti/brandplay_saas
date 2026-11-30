@@ -157,7 +157,10 @@ FK composta `(property_id, id)`. O caminho do objeto no R2
 nunca aceito do cliente. Status, erro e tamanho da mídia e tudo de
 `edition_media_objects` são escritos só pelo servidor (service role); uso de
 armazenamento é a soma de `size_bytes` lido no R2, nunca o tamanho que o
-navegador informou.
+navegador informou. Linha de `edition_media_objects` apagada (inclusive em
+cascata) põe a chave na fila `r2_orphan_objects` (0053), que a
+`limpar-r2-orfaos` esvazia no R2 depois de 30 dias. Não apague objeto do R2
+por outro caminho, e não ponha mídia arquivada nessa fila (D3).
 
 Uma tabela nova que represente algo **limitado por plano** precisa de gatilho
 `trg_zz_billing_limit` no padrão da `0024` (erro com

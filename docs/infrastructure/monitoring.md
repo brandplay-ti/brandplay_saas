@@ -20,6 +20,12 @@ select d.start_time, d.status, d.return_message
  limit 10;
 ```
 
+O job `limpar-r2-orfaos` (0053, BP-7.20) roda às 04:30 UTC e apaga do R2 os
+objetos de mídia excluída há mais de 30 dias. Ele chama uma Edge Function pelo
+`pg_net`, então a resposta fica em `net._http_response`, não em
+`cron.job_run_details`. Consultas e como reprocessar um item com erro:
+`docs/runbooks/armazenamento-r2.md`, seção "Limpeza de objetos órfãos".
+
 Checagem rápida de um ambiente, só leitura (produção; em homologação,
 `teste.db.brandplay.com.br` e `teste.brandplay.com.br`):
 

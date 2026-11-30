@@ -367,3 +367,52 @@ nem muda a configuração do bucket):
 
 URLs já emitidas com a chave antiga param de valer quando ela é apagada. Por
 isso a troca é feita fora do horário de envio de material.
+
+## Limpeza de objetos órfãos (BP-7.20)
+
+Excluir um projeto, uma edição ou uma organização apaga as linhas da mídia em
+cascata, mas não o arquivo no R2. Desde a 0053, a chave do objeto entra na
+fila `r2_orphan_objects` e sai do R2 **30 dias** depois. Mídia arquivada não
+entra: o material do cliente fica (D3).
+
+Como funciona: o job `limpar-r2-orfaos` do `pg_cron` roda todo dia às 04:30
+UTC. Se houver item vencido, ele chama a Edge Function `limpar-r2-orfaos` pelo
+`pg_net`, no endereço interno `http://functions:9000/limpar-r2-orfaos`, com o
+token de `r2_limpeza_config`. O token é gerado pela própria migration, e não
+há nada a configurar no Dockploy. A função cancela o item cuja chave voltou a
+existir no banco (restore), aborta o multipart pendente e apaga o objeto.
+
+Conferir num ambiente (SQL Editor do Studio, só leitura):
+
+```sql
+-- Fila: pendentes, vencidos, apagados, cancelados e com erro.
+select count(*) filter (where purged_at is null and cancelled_at is null) as pendentes,
+       count(*) filter (where purged_at is null and cancelled_at is null and purge_after <= now()) as vencidos,
+       count(*) filter (where purged_at is not null) as apagados,
+       count(*) filter (where cancelled_at is not null) as cancelados,
+       count(*) filter (where attempts >= 5 and purged_at is null) as desistidos
+  from public.r2_orphan_objects;
+
+-- Últimas rodadas do job e respostas da função.
+select d.start_time, d.status, d.return_message
+  from cron.job_run_details d join cron.job j using (jobid)
+ where j.jobname = 'limpar-r2-orfaos'
+ order by d.start_time desc limit 10;
+select created, status_code, content from net._http_response order by created desc limit 10;
+```
+
+Item com 5 tentativas sai da rodada e fica com o `last_error` (status do R2,
+sem URL). Corrija a causa (chave do R2 trocada, bucket errado) e devolva o
+item à fila:
+
+```sql
+update public.r2_orphan_objects set attempts = 0, last_error = null
+ where purged_at is null and cancelled_at is null and attempts >= 5;
+```
+
+Para não esperar o dia seguinte, quem opera o banco roda
+`select public.disparar_limpeza_r2();`. Ele só chama a função se houver item
+vencido.
+
+Órfãos de exclusões **anteriores** à 0053 não estão na fila: a limpeza não
+varre o bucket. Apague-os pelo painel da Cloudflare.
