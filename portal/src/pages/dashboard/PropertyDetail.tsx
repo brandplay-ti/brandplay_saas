@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { LogoFrame, logoFrameIconClass } from "@/components/LogoFrame";
 import {
   Trophy,
@@ -35,11 +35,15 @@ import {
   ClipboardPaste,
   FileSpreadsheet,
   FileDown,
-
+  FolderOpen,
 } from "lucide-react";
 
 import PropertyMediaGallery from "@/components/property/PropertyMediaGallery";
 import PropertyChecklist from "@/components/property/PropertyChecklist";
+import { BotaoDoGuiaDaTela, PainelDoGuiaDaTela } from "@/components/guia/PainelDoGuiaDaTela";
+import { useGuiaDaTela } from "@/hooks/useGuiaDaTela";
+import { AdicionarAtivoNaCota } from "@/components/property/AdicionarAtivoNaCota";
+import EditionMediaFolders from "@/components/property/EditionMediaFolders";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -229,6 +233,24 @@ interface ActiveSponsor {
 
 type TierTemplate = { name: string; level: string; color: string };
 
+/** Abas que `?aba=` pode abrir. */
+const ABAS_DO_PROJETO = [
+  "dashboard",
+  "tiers",
+  "assets",
+  "agenda",
+  "seasons",
+  "proposals",
+  "contracts",
+  "sponsors",
+  "gallery",
+  "material",
+  "checklist",
+  "public",
+  "leads",
+  "about",
+] as const;
+
 const DEFAULT_TIER_TEMPLATES: TierTemplate[] = [
   { name: "Master", level: "master", color: "#facc15" },
   { name: "Ouro", level: "gold", color: "#f59e0b" },
@@ -270,22 +292,30 @@ const ASSET_STATUS_COLOR: Record<string, string> = {
 
 export default function PropertyDetail() {
   // Propostas, media kit público e leads são do funil: a marca não tem (0043).
-  const { can, canWrite } = useOrganization();
+  const { can, canWrite, orgName } = useOrganization();
   const temVendas = can("vendas");
   // Projeto, agenda, temporadas, página pública e mapa de ativos gravam com
   // Entregas ou CRM; cotas, vendas de cota e quantidades por cota, só com CRM
   // (0017). Ver o módulo não basta (BP-29).
   const podeEditar = MODULOS_DA_OPERACAO.some((m) => canWrite(m));
   const podeEditarCotas = canWrite("crm");
+  // Material da edição: escrita em CRM ou Operacional, como a RLS da 0049
+  // (padrão 7). Só experiência: quem decide é o banco.
+  const podeEditarMaterial = podeEditar;
   const confirm = useConfirm();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<string>(
-    () => localStorage.getItem(`propertyTab:${id}`) || "dashboard"
-  );
+  // `?aba=` (ex.: o passo das cotas do guia, BP-49) vence a última aba usada.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const aba = searchParams.get("aba");
+    if (aba && (ABAS_DO_PROJETO as readonly string[]).includes(aba)) return aba;
+    return localStorage.getItem(`propertyTab:${id}`) || "dashboard";
+  });
+  const guiaDasCotas = useGuiaDaTela("projeto-cotas");
   useEffect(() => {
     try { localStorage.setItem(`propertyTab:${id}`, activeTab); } catch { /* ignore */ }
   }, [activeTab, id]);
@@ -810,6 +840,17 @@ export default function PropertyDetail() {
     setTierTemplates(DEFAULT_TIER_TEMPLATES);
   };
 
+
+  // Ativo criado ou trazido do catálogo no diálogo da cota (BP-50): já entra
+  // marcado, com quantidade 1, e a lista do projeto recarrega sem perder a cota.
+  const incluirAtivoNaCota = async (assetId: string) => {
+    setTierForm((f) => ({
+      ...f,
+      selectedAssets: f.selectedAssets.includes(assetId) ? f.selectedAssets : [...f.selectedAssets, assetId],
+      assetQty: { ...f.assetQty, [assetId]: f.assetQty[assetId] || 1 },
+    }));
+    await loadAll();
+  };
 
   const saveTier = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1354,6 +1395,15 @@ export default function PropertyDetail() {
     return <LoadingSkeleton variant="detalhe" className="mx-auto max-w-7xl" />;
   }
 
+  // Cliente › Projeto › Edição, com os nomes (D10). Projeto raiz sem edição:
+  // só Cliente › Projeto.
+  const projetoRaiz = property.parent_property_id
+    ? seasons.find((s) => s.id === property.parent_property_id)
+    : null;
+  const trilhaDoMaterial = [orgName, projetoRaiz?.name, property.name].filter(
+    (nome): nome is string => !!nome,
+  );
+
   const upcomingEvents = events.filter((e) => new Date(e.starts_at) >= new Date());
   const pastEvents = events.filter((e) => new Date(e.starts_at) < new Date());
 
@@ -1496,6 +1546,10 @@ export default function PropertyDetail() {
           <TabsTrigger value="gallery">
             <ImageIcon className="h-3.5 w-3.5 mr-1" />
             Galeria
+          </TabsTrigger>
+          <TabsTrigger value="material">
+            <FolderOpen className="h-3.5 w-3.5 mr-1" />
+            Material
           </TabsTrigger>
           <TabsTrigger value="checklist">
             <ListChecks className="h-3.5 w-3.5 mr-1" />
@@ -1737,18 +1791,27 @@ export default function PropertyDetail() {
 
         {/* TIERS */}
         <TabsContent value="tiers" className="space-y-4 mt-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               Pacotes de patrocínio com ativos inclusos e vagas disponíveis.
             </p>
-            {podeEditarCotas ? (
-              <Button onClick={() => openTierDialog()} size="sm">
-                <Plus className="h-4 w-4 mr-1" /> Nova cota
-              </Button>
-            ) : (
-              <div className="max-w-md"><SomenteLeitura module="crm" /></div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!guiaDasCotas.aberto && (
+                <BotaoDoGuiaDaTela onAbrir={guiaDasCotas.abrir} aberto={guiaDasCotas.aberto} />
+              )}
+              {podeEditarCotas ? (
+                <Button onClick={() => openTierDialog()} size="sm">
+                  <Plus className="h-4 w-4 mr-1" /> Nova cota
+                </Button>
+              ) : (
+                <div className="max-w-md"><SomenteLeitura module="crm" /></div>
+              )}
+            </div>
           </div>
+
+          {guiaDasCotas.aberto && (
+            <PainelDoGuiaDaTela guia={guiaDasCotas.guia} passo={guiaDasCotas.passo} onFechar={guiaDasCotas.fechar} />
+          )}
 
           {tiers.length === 0 ? (
             <Card>
@@ -2724,6 +2787,15 @@ export default function PropertyDetail() {
           {user && <PropertyMediaGallery propertyId={property.id} ownerId={user.id} />}
         </TabsContent>
 
+        {/* MATERIAL DA EDIÇÃO (BP-7) */}
+        <TabsContent value="material" className="space-y-4 mt-4">
+          <EditionMediaFolders
+            propertyId={property.id}
+            trilha={trilhaDoMaterial}
+            podeEditar={podeEditarMaterial}
+          />
+        </TabsContent>
+
         {/* CHECKLIST */}
         <TabsContent value="checklist" className="space-y-4 mt-4">
           {user && <PropertyChecklist propertyId={property.id} ownerId={user.id} />}
@@ -2969,6 +3041,9 @@ export default function PropertyDetail() {
 
             <div className="space-y-1.5">
               <Label>Ativos inclusos ({tierForm.selectedAssets.length})</Label>
+              {podeEditarCotas && id && (
+                <AdicionarAtivoNaCota propertyId={id} alocados={assets} onAdicionado={incluirAtivoNaCota} />
+              )}
               <div className="flex flex-col sm:flex-row gap-2">
                 <Input
                   placeholder="Buscar ativo por nome ou categoria..."
@@ -3035,7 +3110,7 @@ export default function PropertyDetail() {
                   if (assets.length === 0)
                     return (
                       <p className="text-xs text-muted-foreground text-center py-4">
-                        Nenhum ativo alocado neste projeto.
+                        Nenhum ativo alocado neste projeto. Use Novo ativo ou Do catálogo.
                       </p>
                     );
                   if (list.length === 0)

@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { AbasRolaveis } from "@/components/common/AbasRolaveis";
 import { Users, Building2, ArrowRight, Sparkles } from "lucide-react";
 import { IaConsumoCard } from "@/components/settings/IaConsumoCard";
+import { ChavePropriaIaCard } from "@/components/settings/ChavePropriaIaCard";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -11,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { OrganizationForm } from "@/components/organization/OrganizationForm";
 import { BrandKitCard } from "@/components/organization/BrandKitCard";
 import { CreateOrganizationDialog } from "@/components/organization/CreateOrganizationDialog";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 
 const Settings = () => {
   const { orgId, isAdmin } = useOrganization();
@@ -38,7 +39,8 @@ const Settings = () => {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-fade-in">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="configuracoes"
         title="Configurações"
         description="Gerencie sua organização e equipe."
         actions={
@@ -56,11 +58,11 @@ const Settings = () => {
           <TabsTrigger value="team">
             <Users className="h-4 w-4 mr-2" /> Usuários & Permissões
           </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="ia">
-              <Sparkles className="h-4 w-4 mr-2" /> IA
-            </TabsTrigger>
-          )}
+          {/* Todos os membros veem se a organização usa chave própria; consumo
+              e gestão da chave são de owner/admin (BP-7.19). */}
+          <TabsTrigger value="ia">
+            <Sparkles className="h-4 w-4 mr-2" /> IA
+          </TabsTrigger>
         </AbasRolaveis>
 
         <TabsContent value="organization" className="space-y-4">
@@ -68,11 +70,10 @@ const Settings = () => {
           <BrandKitCard />
         </TabsContent>
 
-        {isAdmin && (
-          <TabsContent value="ia">
-            <IaConsumoCard />
-          </TabsContent>
-        )}
+        <TabsContent value="ia" className="space-y-4">
+          <IaConsumoCard />
+          <ChavePropriaIaCard />
+        </TabsContent>
 
         <TabsContent value="team" className="space-y-4">
           <Card>

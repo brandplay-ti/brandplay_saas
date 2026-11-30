@@ -1,6 +1,6 @@
 # ADR-0010: IA multi-fornecedor com chave por organização
 
-Status: Accepted
+Status: Accepted (revisada pela [ADR-0016](0016-chave-de-ia-propria-pelo-cliente.md) no cadastro da chave exclusiva)
 
 Substitui: [ADR-0003](0003-ia-via-anthropic.md) (IA via Anthropic API única)
 

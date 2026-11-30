@@ -7,7 +7,7 @@ import { TeamManagement, type ControleDeEdicao } from "@/components/team/TeamMan
 import { PermissionsMatrix } from "@/components/team/PermissionsMatrix";
 import { TeamAuditLog } from "@/components/team/TeamAuditLog";
 import { WorkTeams } from "@/components/team/WorkTeams";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageHeaderComGuia } from "@/components/guia/PageHeaderComGuia";
 import { useOrganization } from "@/hooks/useOrganization";
 
 const Team = () => {
@@ -33,7 +33,8 @@ const Team = () => {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto animate-fade-in">
-      <PageHeader
+      <PageHeaderComGuia
+        guia="equipe"
         title="Usuários & Permissões"
         description="Gerencie quem tem acesso, com qual papel, e acompanhe o histórico de alterações."
         actions={

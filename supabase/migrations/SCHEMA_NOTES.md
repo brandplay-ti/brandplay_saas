@@ -1098,3 +1098,169 @@ Suposições:
   (ver `docs/architecture/plano-equipes.md`, seção 3).
 - Os `comment on` antigos que dizem "propriedade" ficam; só os da 0048 usam o
   nome novo.
+
+## Mídia da edição (0049, BP-7.03)
+
+Base de dados da feature BP-7 (upload de vídeos e corte inteligente). Quatro
+objetos novos:
+
+- `edition_folders` — pastas e subpastas da edição (D12), em árvore
+  (`parent_folder_id`). Só no banco: mover ou renomear não toca no R2.
+- `edition_media` — um arquivo (vídeo ou foto) da edição, na raiz ou numa
+  pasta. Guarda o `storage_prefix` do R2
+  (`<organizacao>/<projeto raiz>/<edicao>/<midia>`), montado pelo gatilho
+  `tg_midia_edicao_regras` com identificadores e fixo depois de criado.
+- `edition_media_objects` — cada objeto no R2 de uma mídia (variante
+  `original`, `analise`, `miniatura`, `relatorio`...), com a chave montada
+  pelo gatilho `tg_midia_edicao_objetos` e o tamanho real lido no R2.
+- `edition_storage_usage` — view (`security_invoker`) com a soma dos objetos
+  enviados por organização e projeto (D3, RF12).
+
+RLS: pastas e mídia no padrão 7 (leitura por membro; criar e alterar com
+`crm` ou `operacional` de escrita), sem DELETE. Objetos: leitura por membro,
+sem policy nem grant de escrita para `authenticated` (só service role). As
+três tabelas têm `billing_access_restrictive`. Sem leitura pelo portal do
+patrocinador e sem `anon`.
+
+Suposições:
+
+- A mídia aceita tanto uma edição (`parent_property_id` preenchido) quanto
+  um projeto raiz sem edições. A feature fala em edição (D1), mas nada no
+  modelo exige isso, e o relatório já é por `sports_properties`. Quando é o
+  próprio projeto raiz, raiz e edição se repetem no caminho.
+- O "projeto" do caminho é o topo da cadeia de `parent_property_id` (há
+  cadeias de mais de um nível desde a 0042). Se a edição mudar de mãe
+  depois, o caminho não muda: identificadores não mudam e o objeto no R2 não
+  se move.
+- Pasta só arquiva vazia (sem subpasta nem mídia ativa); nada entra em pasta
+  arquivada nem sai do arquivo com a pasta-mãe arquivada. A demanda não diz
+  o que acontece com o conteúdo de uma pasta arquivada; assim nada fica
+  escondido sem dono.
+- Nome de pasta é único entre as pastas ativas do mesmo nível, sem
+  diferenciar maiúsculas.
+- Status do envio (`aguardando_envio` → `enviando` → `enviado` →
+  `processando` → `pronto`/`erro`), `error_message` e `declared_size_bytes`
+  são do servidor: com `auth.uid()` o gatilho recusa a mudança (42501) e, na
+  criação, força o status inicial. O tamanho declarado é o que o navegador
+  informou ao criar a mídia; só serve para a tela (RNF2).
+- Quem avança o status é a `midia-r2` ao concluir cada variante, pelo que
+  já está `enviado` em `edition_media_objects` e não pela ordem dos envios
+  (`statusDaMidiaAposEnvio`, BP-7.09): original no R2 → `enviado`; **foto**
+  com original e `relatorio` no R2 → `pronto` (foto não tem outro
+  processamento). Foto em formato que o navegador não abre (HEIC no Chrome,
+  RAW, TIFF) sobe só com o original e fica `enviado` até o plano B gerar a
+  versão de relatório (BP-7.10). Vídeo fica `enviado` até o processamento da
+  BP-7.08. Status posterior (`processando`, `pronto`) não volta atrás.
+- O `upload_id` do multipart do R2 fica legível para os membros: sozinho não
+  serve para nada sem a chave do R2, que só a Edge Function tem.
+- Segmentos (corte inteligente) ficam para a BP-7.12, porque dependem das
+  categorias em aberto (D6). Metadados do vídeo (duração, codec, resolução)
+  entram com o processamento (BP-7.08).
+
+## Guias de tela dispensados (0050, BP-49)
+
+`user_page_guides` guarda quais painéis "Como funciona esta tela" cada membro
+já dispensou, por organização: chave `(user_id, organization_id, page)`, com
+`dismissed_at`. O painel abre sozinho enquanto não há linha; "Entendi" ou o X
+gravam a linha (upsert). Reabrir pelo botão da tela não apaga nada. Regras em
+`docs/business/primeiros-passos.md`; ids das telas em
+`portal/src/lib/guiasDeTela.ts`.
+
+RLS no padrão 3 (escopo por usuário), como `user_dashboard_preferences`:
+`user_page_guides_own` exige `user_id = auth.uid()` e `is_org_member`, para
+ler e para gravar. Um owner/admin não vê nem altera o guia de outro membro, e
+o membro revogado perde as próprias linhas. Entra no bloqueio de cobrança
+(`billing_access_restrictive`, formato da 0026). Testes em
+`supabase/tests/guias_de_tela.sql`.
+
+Suposições:
+
+- `user_id` tem default `auth.uid()`: o portal não manda o usuário, e a
+  policy recusa qualquer outro.
+- `page` só confere o formato (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 40
+  caracteres), não uma lista fechada: tela nova no portal não pede migration.
+  Renomear um id no portal faz o guia daquela tela reaparecer.
+- Sem limite por plano e sem retenção: no máximo uma linha por tela, membro
+  e organização.
+
+## Chave de IA própria pelo cliente (0051, BP-7.19, ADR-0016)
+
+O owner/admin cadastra, testa, troca e remove a chave de IA da própria
+organização pela Edge Function `ia-chave-propria`. `ai_credentials` continua
+sem nenhuma policy para `authenticated`: a gravação é da função, com service
+role, depois de conferir papel e cobrança com o token do usuário.
+
+- `ai_credentials.revoked_origin`: por que a chave saiu de uso. Valores:
+  - `cliente`: o owner/admin removeu;
+  - `suporte`: o superadmin revogou pela `admin-ai`;
+  - `troca`: outra chave entrou no lugar, por qualquer um dos dois.
+
+  Só existe em chave revogada. As revogadas antes da 0051 ficam sem origem.
+- `ai_credential_events`: auditoria das ações do cliente (`cadastrada`,
+  `trocada`, `removida`), com ator, fornecedor, final da chave e, na troca, o
+  final anterior.
+  - Leitura: `has_org_role(owner, admin)` mais o bloqueio de cobrança (0026).
+  - Escrita: nenhuma para `authenticated`.
+  - As ações do superadmin seguem em `platform_admin_audit_log`.
+- `ia_chave_propria(_org_id)`: a leitura do portal.
+  - Owner/admin recebem fornecedor, final da chave, estado e datas.
+  - Os demais membros recebem só `existe` e `fornecedor`.
+  - Quem não é membro, ou está em organização bloqueada, recebe
+    `insufficient_privilege`.
+
+  O estado sai da linha mais recente (a ativa primeiro):
+
+  | Situação da linha | Estado |
+  | --- | --- |
+  | ativa, `last_error = chave_invalida` | `invalida` |
+  | ativa, `last_error = sem_saldo` | `sem_saldo` |
+  | ativa, outro `last_error` ou nenhum | `ativa` |
+  | revogada pelo suporte | `revogada_suporte` |
+  | removida pelo cliente ou trocada | nenhuma chave |
+
+Testes em `supabase/tests/chave_ia_propria.sql`.
+
+Suposições:
+
+- Erros passageiros do fornecedor (`limite_taxa`, `indisponivel`,
+  `resposta_invalida`) não mudam o estado na tela: a chave segue "ativa".
+- "Revogada pelo suporte" só aparece enquanto o cliente não cadastrar outra.
+  Para os demais membros, ela some (não há chave em uso).
+
+## Fotos da edição no relatório (0052, BP-7.16)
+
+As fotos da mídia da edição no R2 entram no relatório em landing page ao lado
+das da galeria do projeto. Os cortes de vídeo ficam para depois da revisão de
+segmentos (BP-7.13).
+
+- `edition_media` ganha a curadoria da galeria (`property_media`, 0040):
+  `caption`, `event_id`, `sponsor_id`, `tags` (até 12) e `contains_minors`,
+  mais `in_report`.
+  - `in_report` só em foto (`edition_media_in_report_check`) e desligado por
+    padrão: uma edição tem dezenas de GB, e a galeria, que põe toda foto no
+    relatório, não é modelo para isso.
+  - Escrita pelo padrão 7 da 0049 (crm ou operacional). Financeiro lê e não
+    muda.
+  - Patrocinador e momento validados pelo `tg_relatorio_vinculos`
+    (`trg_edition_media_20_vinculos`, depois do `10_regras`).
+- `report_landing_fotos_r2(_report_id, _publico)`: as fotos para a
+  `report-view`, só `service_role`.
+  - Entra a foto marcada, não arquivada, do mesmo projeto e organização do
+    relatório, com a variante `relatorio` enviada.
+  - Mesmas regras da galeria em `report_landing_data`: no modo público, sem
+    `contains_minors` (D10); relatório de patrocinador sem foto de outro
+    patrocinador.
+  - Devolve a chave do objeto, nunca URL: a `report-view` assina por uma hora
+    (`VALIDADE_LEITURA`) e aceita só chave de versão `relatorio` no formato do
+    banco (`_shared/fotos_do_relatorio.ts`).
+  - Até 200 fotos por relatório, as do patrocinador primeiro.
+
+Testes em `supabase/tests/fotos_r2_relatorio.sql`.
+
+Suposições:
+
+- A foto é do relatório do **mesmo** `property_id`, como a galeria: o
+  relatório do projeto raiz não traz as fotos das edições, e o de uma edição
+  não traz as do projeto raiz.
+- Foto do R2 nunca é a capa do projeto (`capa = false`): a capa continua da
+  galeria ou de `public_cover_path`.

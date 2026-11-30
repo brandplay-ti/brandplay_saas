@@ -76,11 +76,23 @@ estender esse fluxo.
   parcela ou cota, nota interna ou conteúdo de outro patrocinador; no modo
   público, nada marcado com menores nem evidência privada. Embed de rede
   social só pelo id validado (`external_id`), nunca pela URL crua.
+- **Mídia da edição no R2** (`midia-r2`, ADR-0015) — assina URL só depois de
+  ler a mídia com o token do usuário (sem linha visível pela RLS, sem URL);
+  envio exige escrita em `crm`/`operacional`; caminho do objeto só o do banco,
+  nunca do corpo; tamanho gravado é o do HEAD no R2. Patrocinador e visitante
+  só recebem URL do R2 pela `report-view`: versão `relatorio` de foto marcada
+  para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
+  (D10, D11). Nunca o original nem caminho vindo do corpo.
+  `R2_SECRET_ACCESS_KEY` só no serviço `functions`, nunca com `VITE_`.
 - **Edge Functions de IA** (`ai-assistant`, `score-leads`, etc.) — usam a
   camada `_shared/ai/` (ADR-0010), não API de fornecedor direta. Confirme
   `organization_id` derivado do JWT/`organization_members`, nunca do body;
   nunca logue prompt, resposta ou chave. **`admin-ai`** — só superadmin ativo;
   auditar em `platform_admin_audit_log`; resposta e auditoria só com `key_hint`.
+  **`ia-chave-propria`** (ADR-0016) — só owner/admin ativo da organização,
+  conferido com o token do usuário (o `organization_id` do corpo só escolhe);
+  organização bloqueada pela cobrança recusada; auditar em
+  `ai_credential_events`; resposta, aviso e log só com `key_hint`.
 - **Suporte da plataforma** (`platform_admins.role = 'suporte'`, 0046) — lê
   pela `is_platform_staff()`/`platform_staff_require()` só o que a demanda deu
   a ele (clientes, ficha, desconto, baixa, sessão de suporte). Função ou Edge

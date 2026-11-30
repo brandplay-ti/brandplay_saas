@@ -154,3 +154,14 @@ Repita os passos 2 a 6 com branch `main`, `COMPOSE_PROJECT_NAME=brandplay-produc
 os domínios de produção e um **conjunto novo de segredos**. Antes de abrir para
 usuários: backup inicial (`docs/runbooks/backup.md`) e, se for o corte do
 Lovable, o procedimento de `docs/architecture/plano-migracao-dados-lovable-vps.md`.
+
+### Backup externo (só produção)
+
+1. Provisione a VPS de backup: `docs/runbooks/vps-de-backup.md`.
+2. No `supabase-producao`, acrescente `COMPOSE_PROFILES=backup` e as
+   `BACKUP_*` (`docs/runbooks/backup.md`, "Ativar em produção"). A chave de
+   cifra vai **primeiro** para o cofre.
+3. Rode o primeiro backup à mão e faça o ensaio de restauração em
+   homologação (`docs/runbooks/restore.md`, cenário 3). Para isso,
+   `supabase-hml` também recebe `COMPOSE_PROFILES=backup`, sem
+   `BACKUP_REPOSITORY`.

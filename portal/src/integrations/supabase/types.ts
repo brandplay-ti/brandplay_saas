@@ -50,6 +50,47 @@ export type Database = {
           },
         ]
       }
+      ai_credential_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          key_hint: string
+          organization_id: string
+          previous_key_hint: string | null
+          provider: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          key_hint: string
+          organization_id: string
+          previous_key_hint?: string | null
+          provider: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          key_hint?: string
+          organization_id?: string
+          previous_key_hint?: string | null
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credential_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_credentials: {
         Row: {
           created_at: string
@@ -69,6 +110,7 @@ export type Database = {
           provider: string
           revoked_at: string | null
           revoked_by: string | null
+          revoked_origin: string | null
           status: string
           updated_at: string
         }
@@ -90,6 +132,7 @@ export type Database = {
           provider: string
           revoked_at?: string | null
           revoked_by?: string | null
+          revoked_origin?: string | null
           status?: string
           updated_at?: string
         }
@@ -111,6 +154,7 @@ export type Database = {
           provider?: string
           revoked_at?: string | null
           revoked_by?: string | null
+          revoked_origin?: string | null
           status?: string
           updated_at?: string
         }
@@ -1977,6 +2021,238 @@ export type Database = {
           },
           {
             foreignKeyName: "delivery_attachments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      edition_folders: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          parent_folder_id: string | null
+          property_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          parent_folder_id?: string | null
+          property_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          parent_folder_id?: string | null
+          property_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_folders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_folders_parent_fkey"
+            columns: ["property_id", "parent_folder_id"]
+            isOneToOne: false
+            referencedRelation: "edition_folders"
+            referencedColumns: ["property_id", "id"]
+          },
+          {
+            foreignKeyName: "edition_folders_property_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "sports_properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      edition_media: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          caption: string | null
+          contains_minors: boolean
+          created_at: string
+          created_by: string | null
+          declared_size_bytes: number | null
+          error_message: string | null
+          event_id: string | null
+          file_name: string
+          folder_id: string | null
+          id: string
+          in_report: boolean
+          kind: string
+          mime_type: string | null
+          organization_id: string
+          property_id: string
+          sponsor_id: string | null
+          status: string
+          storage_prefix: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          caption?: string | null
+          contains_minors?: boolean
+          created_at?: string
+          created_by?: string | null
+          declared_size_bytes?: number | null
+          error_message?: string | null
+          event_id?: string | null
+          file_name: string
+          folder_id?: string | null
+          id?: string
+          in_report?: boolean
+          kind: string
+          mime_type?: string | null
+          organization_id: string
+          property_id: string
+          sponsor_id?: string | null
+          status?: string
+          storage_prefix?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          caption?: string | null
+          contains_minors?: boolean
+          created_at?: string
+          created_by?: string | null
+          declared_size_bytes?: number | null
+          error_message?: string | null
+          event_id?: string | null
+          file_name?: string
+          folder_id?: string | null
+          id?: string
+          in_report?: boolean
+          kind?: string
+          mime_type?: string | null
+          organization_id?: string
+          property_id?: string
+          sponsor_id?: string | null
+          status?: string
+          storage_prefix?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_media_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "property_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_media_folder_fkey"
+            columns: ["property_id", "folder_id"]
+            isOneToOne: false
+            referencedRelation: "edition_folders"
+            referencedColumns: ["property_id", "id"]
+          },
+          {
+            foreignKeyName: "edition_media_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_media_property_fkey"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "sports_properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "edition_media_sponsor_id_fkey"
+            columns: ["sponsor_id"]
+            isOneToOne: false
+            referencedRelation: "sponsors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      edition_media_objects: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          media_id: string
+          mime_type: string | null
+          object_key: string
+          organization_id: string
+          size_bytes: number | null
+          status: string
+          updated_at: string
+          upload_id: string | null
+          variant: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          media_id: string
+          mime_type?: string | null
+          object_key: string
+          organization_id: string
+          size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_id?: string | null
+          variant: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          media_id?: string
+          mime_type?: string | null
+          object_key?: string
+          organization_id?: string
+          size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_id?: string | null
+          variant?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_media_objects_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "edition_media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_media_objects_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -5650,6 +5926,41 @@ export type Database = {
           },
         ]
       }
+      user_page_guides: {
+        Row: {
+          created_at: string
+          dismissed_at: string
+          organization_id: string
+          page: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dismissed_at?: string
+          organization_id: string
+          page: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          dismissed_at?: string
+          organization_id?: string
+          page?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_page_guides_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -5843,6 +6154,15 @@ export type Database = {
           entity_type: string | null
           label: string | null
           organization_id: string | null
+        }
+        Relationships: []
+      }
+      edition_storage_usage: {
+        Row: {
+          object_count: number | null
+          organization_id: string | null
+          property_id: string | null
+          total_bytes: number | null
         }
         Relationships: []
       }
@@ -6274,6 +6594,7 @@ export type Database = {
         Returns: boolean
       }
       ia_consumo_detalhado: { Args: { _org_id: string }; Returns: Json }
+      ia_chave_propria: { Args: { _org_id: string }; Returns: Json }
       ia_consumo_organizacao: { Args: { _org_id: string }; Returns: Json }
       ia_parametros: {
         Args: { _org_id: string }
@@ -6398,6 +6719,10 @@ export type Database = {
         }[]
       }
       report_landing_data: {
+        Args: { _publico: boolean; _report_id: string }
+        Returns: Json
+      }
+      report_landing_fotos_r2: {
         Args: { _publico: boolean; _report_id: string }
         Returns: Json
       }

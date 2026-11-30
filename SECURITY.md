@@ -25,7 +25,9 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   `estimate-activation-values`, entre outras) passam pela camada `_shared/ai/` (ADR-0010): credencial por
   organização (OpenAI, Gemini ou Anthropic), guardas de orçamento e registro em
   `ai_usage_events`. Chaves de fornecedor ficam cifradas em `ai_credentials`;
-  a Edge Function `admin-ai` grava e testa credenciais (superadmin). Nunca
+  a Edge Function `admin-ai` grava e testa credenciais (superadmin), e a
+  `ia-chave-propria` deixa o owner/admin cadastrar a chave da própria
+  organização (ADR-0016), conferindo papel e cobrança pelo token. Nunca
   exponha `AI_KEYS_MASTER_KEY`, `AI_DEFAULT_API_KEY` nem chaves de cliente no
   client (`VITE_*`) ou em logs.
 
@@ -114,7 +116,18 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   interna nem dado de outro patrocinador; no modo público, nunca foto marcada
   com menores nem evidência de entrega (D10). Campo novo na página = campo
   novo nessa função, com o teste de `supabase/tests/relatorios.sql`.
+  As fotos da edição no R2 vêm de `report_landing_fotos_r2` (0052): só as
+  marcadas para o relatório, pela versão `relatorio`, com as mesmas regras de
+  menores e de patrocinador. A `report-view` assina cada uma por uma hora;
+  teste em `supabase/tests/fotos_r2_relatorio.sql`.
   Embeds de redes sociais são montados pelo id validado, nunca pela URL crua.
+- **Mídia da edição no R2** (Edge Function `midia-r2`, ADR-0015). Assina URLs
+  de envio e leitura do Cloudflare R2. Antes de assinar, lê a mídia com o
+  token do usuário (sem linha visível pela RLS da 0049, sem URL), exige escrita
+  no módulo `crm` ou `operacional` para enviar e usa só o caminho gravado no
+  banco. O tamanho gravado é o do HEAD no R2. `R2_SECRET_ACCESS_KEY` só no
+  serviço `functions`, chave restrita ao bucket do ambiente. Roteiro de
+  isolamento: `supabase/tools/testar-midia-r2.mjs` (só stack local).
 
 ## O que nunca deve vazar
 
@@ -123,6 +136,7 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   cadastradas em `ai_credentials`)
 - `RESEND_API_KEY`
 - `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`
+- `R2_SECRET_ACCESS_KEY` (e o par `R2_ACCESS_KEY_ID`) do armazenamento de mídia
 - `YOUTUBE_API_KEY`
 - JWT secret, senha do Postgres, qualquer credencial de infraestrutura
 - Tokens de sessão, cookies, headers de autorização em logs

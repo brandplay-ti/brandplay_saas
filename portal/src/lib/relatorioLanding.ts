@@ -271,7 +271,7 @@ export const BLOCOS: Bloco[] = [
   { id: "transmissao", titulo: "Transmissão", exige: "1 indicador da categoria Transmissão" },
   { id: "conteudos", titulo: "Conteúdos e posts", exige: "1 post ou vídeo cadastrado" },
   { id: "publico", titulo: "Perfil do público", exige: "1 indicador da categoria Público" },
-  { id: "acervo", titulo: "Acervo de fotos", exige: "1 foto na galeria do projeto" },
+  { id: "acervo", titulo: "Acervo de fotos", exige: "1 foto da galeria ou da mídia da edição" },
   { id: "imprensa", titulo: "Na imprensa", exige: "1 matéria cadastrada" },
   { id: "contrapartidas", titulo: "Contrapartidas", exige: "relatório de patrocinador com 1 entrega" },
   { id: "contato", titulo: "Contato e download", exige: "botão de contato ou link do relatório completo" },

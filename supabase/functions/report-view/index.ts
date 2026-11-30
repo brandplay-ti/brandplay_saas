@@ -9,6 +9,10 @@
 //   - usuário do portal do patrocinador do relatório, se publicado;
 //   - qualquer pessoa, se publicado no modo público. Aí a página sai sem foto
 //     marcada com menores e sem evidência de entrega (D10).
+// Fotos de duas origens (BP-7.16): a galeria do projeto, por URL pública, e as
+// fotos da edição no R2 marcadas para o relatório, por URL pré-assinada de uma
+// hora (`report_landing_fotos_r2`, 0052). O patrocinador só recebe URL de mídia
+// do R2 por aqui, num relatório publicado da marca dele (D11).
 // Relatório excluído responde 410 com a mensagem de indisponível. O resto,
 // 404, sem dizer se o endereço existe.
 //
@@ -22,6 +26,8 @@ import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.103.3/cors";
 import { logContexto } from "../_shared/observabilidade.ts";
 import { atualizarMetricasYoutube } from "../_shared/metricas_youtube.ts";
 import { comOrigemPublica, slugValido, urlPublica } from "../_shared/relatorio.ts";
+import { configDoAmbiente } from "../_shared/s3.ts";
+import { assinarFotosDoR2, juntarFotos, lerFotosDoR2 } from "../_shared/fotos_do_relatorio.ts";
 
 const MENSAGEM_EXCLUIDO =
   "Este relatório não está mais disponível. Entre em contato com o responsável pela conta.";
@@ -148,15 +154,25 @@ Deno.serve(async (req) => {
     });
 
     const publico = tipo === "publico";
-    const { data: bruto, error: erroDados } = await admin.rpc("report_landing_data", {
-      _report_id: acesso.id,
-      _publico: publico,
-    });
+    const [{ data: bruto, error: erroDados }, { data: brutoR2, error: erroR2 }] = await Promise.all([
+      admin.rpc("report_landing_data", { _report_id: acesso.id, _publico: publico }),
+      admin.rpc("report_landing_fotos_r2", { _report_id: acesso.id, _publico: publico }),
+    ]);
     if (erroDados || !bruto) {
       console.error("report-view: falha ao montar a página");
       return json({ error: "erro interno" }, 500);
     }
     const dados = bruto as Dados;
+
+    // Fotos do R2: sem a função ou sem o armazenamento configurado, a página
+    // sai só com a galeria, em vez de cair inteira.
+    if (erroR2) console.error("report-view: falha ao ler as fotos do R2");
+    const fotosDoR2 = lerFotosDoR2(brutoR2);
+    const cfgR2 = fotosDoR2.length > 0 ? configDoAmbiente((nome) => Deno.env.get(nome)) : null;
+    if (fotosDoR2.length > 0 && !cfgR2) {
+      console.error("report-view: armazenamento de mídia não configurado; fotos do R2 fora da página");
+    }
+    const fotosAssinadasDoR2 = cfgR2 ? await assinarFotosDoR2(cfgR2, fotosDoR2) : [];
 
     // Evidência de entrega mora em bucket privado: URL assinada de uma hora.
     const evidencias = dados.contrapartidas.flatMap((c) => c.evidencias.map((e) => e.path));
@@ -201,11 +217,14 @@ Deno.serve(async (req) => {
         logo_url: p.logo_path ? urlPublica(base, "sponsor-logos", p.logo_path) : null,
       })),
       momentos: dados.momentos,
-      fotos: dados.fotos.map(({ path, ...f }) => ({
-        ...f,
-        url: urlPublica(base, "property-media", path, 1920),
-        miniatura: urlPublica(base, "property-media", path, 720),
-      })),
+      fotos: juntarFotos(
+        dados.fotos.map(({ path, ...f }) => ({
+          ...f,
+          url: urlPublica(base, "property-media", path, 1920),
+          miniatura: urlPublica(base, "property-media", path, 720),
+        })),
+        fotosAssinadasDoR2,
+      ),
       posts: dados.posts,
       indicadores: dados.indicadores,
       contrapartidas: dados.contrapartidas.map((c) => ({

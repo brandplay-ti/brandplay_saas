@@ -125,7 +125,9 @@ O npm roda em workspaces: os comandos do portal (`dev`, `build`, `lint`,
 - **IA multi-fornecedor** (ADR-0010): OpenAI, Google Gemini e Anthropic via
   camada `_shared/ai/`; credenciais cifradas no banco (`AI_KEYS_MASTER_KEY`);
   semente opcional `AI_DEFAULT_*`; gestão em `/admin/ia` e Edge Function
-  `admin-ai`. Runbook: `docs/runbooks/ia.md`.
+  `admin-ai`; o owner/admin cadastra a chave da própria organização em
+  Configurações → IA, pela `ia-chave-propria` (ADR-0016). Runbook:
+  `docs/runbooks/ia.md`.
 - Resend (e-mail transacional) — chave apenas em Edge Functions.
 - Stripe (cobrança da organização: planos, teste grátis, assinatura) —
   `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` apenas em Edge Functions
@@ -135,6 +137,11 @@ O npm roda em workspaces: os comandos do portal (`dev`, `build`, `lint`,
   ADR-0011) — `YOUTUBE_API_KEY` apenas em Edge Functions; opcional. Regras do
   relatório em `docs/business/relatorios.md`, operação em
   `docs/runbooks/relatorios.md`.
+- Cloudflare R2 (mídia da edição, BP-7, ADR-0015) — vídeo e foto vão direto
+  entre navegador e R2 por URL pré-assinada pela Edge Function `midia-r2`;
+  `R2_*` apenas em Edge Functions, um bucket e uma chave por ambiente.
+  Localmente, MinIO no profile `midia`. Runbook:
+  `docs/runbooks/armazenamento-r2.md`.
 
 ### Infraestrutura
 
@@ -173,7 +180,10 @@ npm run supabase:migrate       # aplica migrations pendentes
 npm run supabase:migrate:status
 npm run supabase:seed          # usuário de exemplo (só local)
 npm run supabase:test          # testes de segurança/RLS, cobrança, superadmin e IA (supabase/tests/)
+BACKUP_TESTE_DESTRUTIVO=sim npm run supabase:test:backup   # backup → estrago → restauração (apaga dados do stack; ADR-0009)
 npm run supabase:superadmin -- -v email=<e-mail> -v comentario=<motivo>   # concede superadmin (local)
+npm run supabase:midia         # MinIO local no lugar do R2 (profile midia) e o bucket
+npm run supabase:testar-midia  # roteiro de ponta a ponta da midia-r2 (só stack local)
 npm run supabase:down / :reset
 npm run supabase:bundle        # migrations achatadas para o SQL Editor do Studio
 npm run supabase:checar -- <url> <anon_key> [--portal <url>]   # diagnóstico de um ambiente
@@ -181,7 +191,8 @@ npm run supabase:diagnosticar   # homologação só leitura: migrations, erros, 
 ```
 
 Portas locais (bloco próprio, convive com o central-check): portal 8080, API
-8010, Studio 54325, Postgres 54324, Redis 6380, Mailpit 8026.
+8010, Studio 54325, Postgres 54324, Redis 6380, Mailpit 8026, MinIO 9010
+(console 9011).
 
 ### Convenções de teste
 
@@ -442,8 +453,9 @@ feature/* → PR → dev → PR → hml (homologação) → PR → main (produç
 
 - **CI** (`.github/workflows/ci.yml`): portal (lint não bloqueante por dívida
   herdada, type-check, test, build), funcoes (`deno test` de
-  `supabase/functions/_shared/`, `admin-ai/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
-  limpo, idempotência, seed, testes de RLS).
+  `supabase/functions/_shared/`, `admin-ai/`, `ia-chave-propria/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
+  limpo, idempotência, seed, testes de RLS, backup e restauração de ponta a
+  ponta).
 - **CD**: o Dockploy publica cada ambiente a partir da branch dele. O
   workflow `Deploy (VPS)` é manual e **não escreve no banco** — só lista
   migrations pendentes, dispara o webhook do portal e faz health check.

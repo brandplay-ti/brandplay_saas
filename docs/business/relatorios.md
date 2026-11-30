@@ -74,10 +74,22 @@ Entregue ou aprovada, e não reprovada pelo patrocinador.
 
 ## Fotos
 
-As fotos são as da galeria do projeto. No editor, cada foto recebe
-legenda, momento, patrocinador, etiquetas e a marcação **"contém menores de
-idade"**. Foto com menores nunca aparece num relatório **público**; nos
-demais acessos, aparece.
+As fotos vêm de duas origens, na aba Fotos do editor:
+
+- **Galeria do projeto**: toda foto entra no relatório.
+- **Mídia da edição** (BP-7.16): as fotos enviadas pela mídia da edição, no
+  Cloudflare R2 (ADR-0015). Só entram as que têm **"Usar no relatório"**
+  ligado, que vem desligado: uma edição tem dezenas de GB. A página usa a
+  versão leve gerada no envio (BP-7.09); a foto sem essa versão não aparece.
+
+Nas duas, cada foto recebe legenda, momento, patrocinador, etiquetas e a
+marcação **"contém menores de idade"**. Foto com menores nunca aparece num
+relatório **público**; nos demais acessos, aparece. Na página, as fotos do
+patrocinador do relatório vêm primeiro; depois a galeria, depois a mídia da
+edição. Até 200 fotos da mídia da edição por relatório.
+
+Cortes de vídeo da edição ainda não entram: dependem da revisão de segmentos
+(BP-7.13).
 
 Evidências das entregas (fotos do App de Campo) aparecem nas contrapartidas
 só para a equipe e para o patrocinador. No relatório público, nunca: para

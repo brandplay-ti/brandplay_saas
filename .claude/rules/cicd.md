@@ -22,7 +22,8 @@ Todo PR e todo push em `dev`, `hml` e `main` executam:
 
 **`funcoes`**: `deno test --no-run` (download e tipos, com até 5 tentativas por
 causa do `esm.sh`) → `deno test --allow-read supabase/functions/_shared/
-supabase/functions/admin-ai/ supabase/functions/estimate-activation-values/
+supabase/functions/admin-ai/ supabase/functions/ia-chave-propria/
+supabase/functions/estimate-activation-values/
 supabase/functions/fetch-social-stats/` com o
 Deno fixado (`v2.1.4`). Teste
 novo de Edge Function compartilhada vai para `_shared/` como `*_test.ts`, sem
@@ -33,7 +34,10 @@ entra na lista do job.
 (`-- destrutivo: aprovado por <nome> em <data>` na primeira linha) → guarda de
 autorregistro (`checar-autorregistro.mjs`, da `0045` em diante) → sobe o
 mesmo stack de `docker/supabase/` → aplica as migrations → exige idempotência →
-seed local → `supabase/tests/seguranca.sql`.
+seed local → `supabase/tests/seguranca.sql` → backup e restauração de ponta a
+ponta (`docker/backup/testar.sh`, ADR-0009). Tabela ou bucket novo não exige
+mexer no backup — a restauração lê o catálogo —, mas o teste quebra se a
+restauração deixar de devolver o conteúdo idêntico.
 
 Não introduza código que aumente a contagem de erros de lint. Não torne um
 passo não bloqueante para fazer um PR passar.

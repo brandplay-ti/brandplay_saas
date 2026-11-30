@@ -108,3 +108,60 @@ Os logs JSON saem no stdout do container `functions`. O coletor da outra VPS
 (Promtail ou equivalente) lê esse stdout; um painel no Grafana filtra
 `evento="request.fim"` e `status >= 500`. Reiniciar o container zera os
 contadores em memória. O histórico fica no Prometheus.
+
+## Backup
+
+O backup externo (ADR-0009) **não** entra no Prometheus. O central coleta só
+pela API pública de cada ambiente. Os containers de backup não têm porta
+publicada nem rota no Kong:
+
+- **produção:** serviço `backup` do stack do Supabase (profile `backup`);
+- **VPS de backup:** serviço `manutencao`.
+
+O alerta, por enquanto, é o ping de "estou vivo" de cada lado:
+
+- produção: `BACKUP_PING_URL`, chamado a cada backup bem-sucedido;
+- VPS de backup: `VERIFICACAO_PING_URL`, chamado a cada verificação
+  bem-sucedida. A verificação falha quando o último backup tem mais de 26 h.
+  Por isso este ping também cobre a produção fora do ar e o profile `backup`
+  esquecido.
+
+Funciona com Healthchecks.io ou com o push do Uptime Kuma, configurado para
+esperar um ping a cada 24 h com tolerância de 2 h. O ping só sai no sucesso:
+container parado, VPS fora do ar e falha geram o mesmo alerta. **Sem as duas
+URLs configuradas, uma falha de backup passa em silêncio.**
+
+Cada container grava um arquivo de status no formato texto do Prometheus, em
+`/estado/metricas/metricas.prom`. Ele serve ao healthcheck, ao teste de ponta
+a ponta e a quem opera
+(`docker exec <container> cat /estado/metricas/metricas.prom`):
+
+| Métrica                                                     | Onde          | Significado                                             |
+| ----------------------------------------------------------- | ------------- | ------------------------------------------------------- |
+| `brandplay_backup_configurado`                              | ambos         | 1 se alguma tarefa está agendada                        |
+| `brandplay_backup_ultimo_sucesso_timestamp_seconds{tarefa}` | ambos         | epoch do último sucesso (sobrevive a falhas e restarts) |
+| `brandplay_backup_ultimo_status{tarefa}`                    | ambos         | 1 sucesso, 0 falha na última execução                   |
+| `brandplay_backup_duracao_seconds{tarefa}`                  | ambos         | duração da última execução                              |
+| `brandplay_backup_banco_bytes` / `_storage_bytes`           | produção      | tamanho do dump e do Storage                            |
+| `brandplay_backup_enviado_bytes`                            | produção      | bytes novos enviados no último backup                   |
+| `brandplay_backup_idade_ultimo_snapshot_seconds{origem}`    | VPS de backup | idade do último backup recebido                         |
+| `brandplay_backup_linhas_ultimo_snapshot{origem}`           | VPS de backup | total de linhas do último dump                          |
+
+O rótulo `tarefa` vale `backup`, `retencao` ou `verificacao`.
+
+**Lacuna:** para levar essas séries ao Grafana, o central teria de alcançá-las.
+Há dois caminhos, e nenhum foi adotado:
+
+- publicar o status do `backup` pela rota `metricas` das Edge Functions, que
+  já tem token;
+- ou um exportador na VPS de backup, aberto só para o IP do monitoramento.
+
+Com a coleta, os alertas sugeridos seriam:
+
+```promql
+# backup de produção não terminou nas últimas 26 h
+time() - brandplay_backup_ultimo_sucesso_timestamp_seconds{tarefa="backup"} > 26 * 3600
+
+# a última execução falhou
+brandplay_backup_ultimo_status == 0
+```

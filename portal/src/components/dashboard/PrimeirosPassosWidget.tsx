@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import type { GuiaDePrimeirosPassos, PassoComSituacao } from "@/lib/primeirosPassos";
+import { urlDoPasso, type GuiaDePrimeirosPassos, type PassoComSituacao } from "@/lib/primeirosPassos";
 
 type Props = {
   guia: GuiaDePrimeirosPassos;
@@ -94,7 +94,7 @@ const ItemDoPasso = ({ passo, numero, destaque }: { passo: PassoComSituacao; num
     </div>
     {!passo.concluido && (
       <Button asChild size="sm" variant={destaque ? "default" : "outline"} className="shrink-0 gap-1.5 self-start sm:self-center">
-        <Link to={passo.url}>
+        <Link to={urlDoPasso(passo)}>
           {passo.rotuloDaAcao} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </Button>
