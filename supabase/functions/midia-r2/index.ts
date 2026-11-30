@@ -20,9 +20,9 @@
 //     nunca do corpo;
 //   - o tamanho gravado é o do HEAD no R2, nunca o informado pelo navegador.
 //
-// Leitura pelo patrocinador, só de mídia em relatório publicado da marca dele
-// (D11), entra com a integração do relatório (BP-7.16). Até lá ele não recebe
-// URL: as tabelas da 0049 não têm policy para o portal.
+// O patrocinador não recebe URL por aqui: as tabelas da 0049 não têm policy
+// para o portal. Ele vê as fotos do R2 só pelo relatório publicado da marca
+// dele, que a `report-view` assina (BP-7.16, D11).
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.103.3";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.103.3/cors";
