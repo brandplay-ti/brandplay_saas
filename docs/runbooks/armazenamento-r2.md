@@ -226,8 +226,11 @@ cima** dele (o último `--env-file` vence).
    npm run supabase:r2:testar
    ```
 
-   É o mesmo roteiro da seção seguinte, com os dois arquivos. Os objetos de
-   teste são apagados no fim; o bucket fica vazio.
+   É o mesmo roteiro da seção seguinte, com os dois arquivos. **Ele não
+   esvazia o bucket**: apaga as linhas do banco, mas a `midia-r2` não tem ação
+   de apagar objeto, e o arquivo enviado (~7 MiB por rodada) fica no R2. O E2E
+   de envio deixa ~140 MiB por rodada. Depois de testar, apague pelo painel da
+   Cloudflare o que estiver no bucket de dev.
 
 6. Para voltar ao MinIO: `npm run supabase:r2:sair` (recria o `functions` só
    com o `.env`). Um `npm run supabase:up` comum também volta, porque o compose
@@ -252,7 +255,8 @@ Com o seed aplicado, o roteiro cria um projeto de teste e faz um envio
 multipart de verdade (2 partes), a retomada, a conclusão, a leitura e o
 download. Confere que o tamanho gravado é o do armazenamento e que outra
 organização, um financeiro (sem módulo) e uma mídia arquivada não recebem URL.
-No fim apaga o que criou. Só roda contra `localhost`: ele usa a service role
+No fim apaga o que criou no banco (o objeto no armazenamento fica). Só roda
+contra `localhost`: ele usa a service role
 do `.env` local.
 
 ### Envio pelo navegador (E2E)
@@ -341,7 +345,16 @@ nem muda a configuração do bucket):
 
 - Lifecycle: a regra "Abort incomplete multipart uploads after 7 days" está
   ativa no `brandplay-midia-dev`, conferida no painel.
-- **CORS**: para ver se está valendo, faça um preflight. Sem a política, o R2
+- CORS do `brandplay-midia-dev` com a origem `http://localhost:8080`: o
+  preflight responde 204 e o PUT expõe o `ETag`. Outras origens, inclusive
+  `http://127.0.0.1:8080`, continuam recusadas, por isso abra o portal local
+  por `localhost`.
+- **Envio pelo navegador contra o R2**: o E2E `envio-de-midia.spec.ts`
+  (chromium, `E2E_MIDIA=1`), com o portal em `localhost:8080` e o
+  `functions` apontando para o bucket, passou nos 3 cenários: vídeo de 70 MiB
+  em duas partes, foto com a versão de relatório e retomada depois de
+  recarregar.
+- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem a política, o R2
   responde 403 com `CORS not configured for this bucket`, e o envio pelo
   navegador falha mesmo com a função assinando certo:
 
