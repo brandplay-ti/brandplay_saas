@@ -10,17 +10,25 @@
 // auditoria (só key_hint e metadados).
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { cifrarChave, ErroDeCifra, finalDaChave } from "../_shared/ai-crypto.ts";
-import { chamarAnthropic } from "../_shared/ai/anthropic.ts";
-import { ErroDeIA } from "../_shared/ai/erros.ts";
-import { MODELOS_PADRAO } from "../_shared/ai/modelos.ts";
-import { chamarOpenAICompat } from "../_shared/ai/openai.ts";
+import { ErroDeCifra, finalDaChave } from "../_shared/ai-crypto.ts";
 import {
-  FORNECEDORES,
-  type Fornecedor,
-  type PedidoDeIA,
-} from "../_shared/ai/tipos.ts";
+  ErroDeNegocio,
+  gravarCredencial,
+  lerAtiva,
+  type ModelosInformados,
+  parseChaveApi,
+  parseFornecedor,
+  revogarAtivas,
+  testarConexao,
+} from "../_shared/ai/gestao_de_chave.ts";
+import { MODELOS_PADRAO } from "../_shared/ai/modelos.ts";
+import type { Fornecedor } from "../_shared/ai/tipos.ts";
 import { adminClient, corsHeaders, json } from "../_shared/billing.ts";
+
+// Validação e teste de conexão moraram aqui até a BP-7.19; os testes da
+// admin-ai continuam importando deste arquivo.
+export { parseChaveApi, parseFornecedor, testarConexao };
+export type { MetadadosCredencial, ModelosInformados } from "../_shared/ai/gestao_de_chave.ts";
 
 type Acao =
   | "testar"
@@ -70,32 +78,6 @@ export interface ConfiguracaoCliente {
   hard_limit: boolean | null;
 }
 
-export interface ModelosInformados {
-  rapido: string;
-  padrao: string;
-  visao: string | null;
-}
-
-/** Metadados expostos ao superadmin — nunca a cifra nem a chave. */
-export interface MetadadosCredencial {
-  id: string;
-  organization_id: string | null;
-  provider: Fornecedor;
-  model_rapido: string;
-  model_padrao: string;
-  model_visao: string | null;
-  key_hint: string;
-  status: string;
-  last_validated_at: string | null;
-  last_error: string | null;
-}
-
-class ErroDeNegocio extends Error {
-  constructor(message: string, public status: number, public code?: string) {
-    super(message);
-  }
-}
-
 export function exigeComentario(acao: Acao, comentario: string | undefined): string {
   if (acao === "testar") return "";
   const texto = comentario?.trim() ?? "";
@@ -103,14 +85,6 @@ export function exigeComentario(acao: Acao, comentario: string | undefined): str
     throw new ErroDeNegocio("Informe um comentário de pelo menos 3 caracteres.", 400, "comentario_obrigatorio");
   }
   return texto;
-}
-
-export function parseFornecedor(valor: unknown): Fornecedor {
-  const p = typeof valor === "string" ? valor.trim() : "";
-  if (!(FORNECEDORES as readonly string[]).includes(p)) {
-    throw new ErroDeNegocio("Fornecedor inválido. Use openai, gemini ou anthropic.", 400);
-  }
-  return p as Fornecedor;
 }
 
 function parseModelo(valor: unknown, campo: string, obrigatorio: boolean): string | null {
@@ -130,66 +104,6 @@ export function parseModelos(corpo: Corpo, fornecedor: Fornecedor): ModelosInfor
     rapido: parseModelo(corpo.model_rapido, "model_rapido", false) ?? padraoFornecedor.rapido,
     padrao: parseModelo(corpo.model_padrao, "model_padrao", false) ?? padraoFornecedor.padrao,
     visao: parseModelo(corpo.model_visao, "model_visao", false) ?? padraoFornecedor.visao,
-  };
-}
-
-export function parseChaveApi(valor: unknown): string {
-  const chave = typeof valor === "string" ? valor.trim() : "";
-  if (chave.length < 12) {
-    throw new ErroDeNegocio("Chave de API inválida ou curta demais.", 400);
-  }
-  return chave;
-}
-
-function pedidoDeTeste(): PedidoDeIA {
-  return {
-    funcionalidade: "admin_ai_teste",
-    nivel: "rapido",
-    sistema: "Responda com uma única palavra em português.",
-    mensagens: [{ papel: "usuario", conteudo: "Diga: ok" }],
-    maxTokens: 32,
-  };
-}
-
-/** Chamada mínima ao fornecedor; não grava nada. */
-export async function testarConexao(
-  fornecedor: Fornecedor,
-  chave: string,
-  modelos: ModelosInformados,
-  fetchImpl: typeof fetch = fetch,
-): Promise<void> {
-  const pedido = pedidoDeTeste();
-  const modelo = modelos.rapido;
-  try {
-    if (fornecedor === "anthropic") {
-      await chamarAnthropic({ fornecedor, chave, modelo, pedido, fetch: fetchImpl, timeoutMs: 45_000 });
-    } else {
-      await chamarOpenAICompat({ fornecedor, chave, modelo, pedido, fetch: fetchImpl, timeoutMs: 45_000 });
-    }
-  } catch (e) {
-    if (e instanceof ErroDeIA) {
-      throw new ErroDeNegocio(
-        `Teste de conexão falhou: ${e.mensagemAoUsuario}`,
-        400,
-        e.codigo,
-      );
-    }
-    throw e;
-  }
-}
-
-function metadadosDeLinha(row: Record<string, unknown>): MetadadosCredencial {
-  return {
-    id: String(row.id),
-    organization_id: row.organization_id == null ? null : String(row.organization_id),
-    provider: row.provider as Fornecedor,
-    model_rapido: String(row.model_rapido),
-    model_padrao: String(row.model_padrao),
-    model_visao: row.model_visao == null ? null : String(row.model_visao),
-    key_hint: String(row.key_hint),
-    status: String(row.status),
-    last_validated_at: row.last_validated_at == null ? null : String(row.last_validated_at),
-    last_error: row.last_error == null ? null : String(row.last_error),
   };
 }
 
@@ -217,64 +131,10 @@ async function auditar(
   if (error) console.error(`[admin-ai] auditoria de ${acao} falhou: ${error.message}`);
 }
 
-async function lerAtiva(db: SupabaseClient, orgId: string | null): Promise<MetadadosCredencial | null> {
-  let q = db.from("ai_credentials").select("*").eq("status", "ativa");
-  if (orgId === null) q = q.is("organization_id", null);
-  else q = q.eq("organization_id", orgId);
-  const { data, error } = await q.maybeSingle();
-  if (error) throw new Error(`ai_credentials: ${error.message}`);
-  return data ? metadadosDeLinha(data as Record<string, unknown>) : null;
-}
-
-async function revogarAtivas(db: SupabaseClient, orgId: string | null, adminId: string) {
-  let q = db
-    .from("ai_credentials")
-    .update({ status: "revogada", revoked_at: new Date().toISOString(), revoked_by: adminId })
-    .eq("status", "ativa");
-  if (orgId === null) q = q.is("organization_id", null);
-  else q = q.eq("organization_id", orgId);
-  const { error } = await q;
-  if (error) throw new Error(`ai_credentials (revogar): ${error.message}`);
-}
-
 async function garantirOrganizacao(db: SupabaseClient, orgId: string) {
   const { data, error } = await db.from("organizations").select("id").eq("id", orgId).maybeSingle();
   if (error) throw new Error(`organizations: ${error.message}`);
   if (!data) throw new ErroDeNegocio("Organização não encontrada.", 404);
-}
-
-async function gravarCredencial(
-  db: SupabaseClient,
-  adminId: string,
-  orgId: string | null,
-  fornecedor: Fornecedor,
-  chave: string,
-  modelos: ModelosInformados,
-): Promise<MetadadosCredencial> {
-  const cifrada = await cifrarChave(chave, orgId);
-  const agora = new Date().toISOString();
-  const { data, error } = await db
-    .from("ai_credentials")
-    .insert({
-      organization_id: orgId,
-      provider: fornecedor,
-      key_ciphertext: cifrada.ciphertext,
-      key_iv: cifrada.iv,
-      key_version: cifrada.version,
-      key_hint: cifrada.hint,
-      model_rapido: modelos.rapido,
-      model_padrao: modelos.padrao,
-      model_visao: modelos.visao,
-      status: "ativa",
-      last_validated_at: agora,
-      last_error: null,
-      last_error_at: null,
-      created_by: adminId,
-    })
-    .select("*")
-    .single();
-  if (error) throw new Error(`ai_credentials (insert): ${error.message}`);
-  return metadadosDeLinha(data as Record<string, unknown>);
 }
 
 async function acaoTestar(corpo: Corpo) {
@@ -306,7 +166,7 @@ async function acaoDefinir(
   await testarConexao(fornecedor, chave, modelos);
 
   const antes = await lerAtiva(db, orgId);
-  await revogarAtivas(db, orgId, adminId);
+  await revogarAtivas(db, orgId, adminId, "troca");
   const depois = await gravarCredencial(db, adminId, orgId, fornecedor, chave, modelos);
   await auditar(db, adminId, acaoAudit, orgId, "ai_credential", depois.id, antes, depois, comentario);
   return { credential: depois };
@@ -491,7 +351,8 @@ async function acaoRevogarCliente(db: SupabaseClient, adminId: string, corpo: Co
   const antes = await lerAtiva(db, orgId);
   if (!antes) throw new ErroDeNegocio("Esta organização não tem chave exclusiva ativa.", 404);
 
-  await revogarAtivas(db, orgId, adminId);
+  // O cliente vê "revogada pelo suporte" (ia_chave_propria, 0051).
+  await revogarAtivas(db, orgId, adminId, "suporte");
   await auditar(
     db,
     adminId,

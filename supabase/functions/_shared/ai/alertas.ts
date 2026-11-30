@@ -31,7 +31,7 @@ function brl(valor: number): string {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-async function nomeOrganizacao(admin: SupabaseClient, orgId: string): Promise<string> {
+export async function nomeOrganizacao(admin: SupabaseClient, orgId: string): Promise<string> {
   const { data } = await admin.from("organizations").select("name").eq("id", orgId).maybeSingle();
   return data?.name?.trim() || "Organização";
 }
@@ -248,6 +248,28 @@ export async function alertaFalhaChaveExclusiva(
     action_url: `/admin/ia/clientes/${orgId}`,
     dedupe_key: dedupe,
   });
+
+  // Desde a BP-7.19 o owner/admin cadastra a própria chave: ele também é
+  // avisado, porque é quem corrige (a falha não cai na chave da plataforma).
+  await notificarUsuarios(admin, await idsAdminsDaOrganizacao(admin, orgId), orgId, {
+    category: "ia_chave_exclusiva",
+    priority: "alta",
+    title: "A chave de IA da organização foi recusada",
+    description: evento.error_code === "sem_saldo"
+      ? "O fornecedor recusou a chave por saldo ou limite. Enquanto isso, os recursos de IA ficam parados. Confira em Configurações → IA."
+      : "O fornecedor recusou a chave. Enquanto isso, os recursos de IA ficam parados. Confira ou troque a chave em Configurações → IA.",
+    action_url: "/dashboard/configuracoes",
+    dedupe_key: `${dedupe}_org`,
+  });
+}
+
+/** Aviso in-app (e e-mail, se o superadmin aceita) a todos os superadmins ativos. */
+export async function avisarSuperadmins(
+  admin: SupabaseClient,
+  orgId: string,
+  aviso: { category: string; title: string; description: string; action_url: string; dedupe_key: string },
+): Promise<void> {
+  await notificarUsuarios(admin, await idsSuperadmins(admin), orgId, { ...aviso, priority: "media" });
 }
 
 /** Fire-and-forget seguro após registrar uso na camada de IA. */
