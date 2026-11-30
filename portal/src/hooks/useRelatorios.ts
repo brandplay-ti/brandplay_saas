@@ -13,6 +13,15 @@ export type IndicadorDaPropriedade = Tables<"property_indicators">;
 export type FotoDaPropriedade = Tables<"property_media">;
 
 /**
+ * Foto da edição no R2 (0049) com a curadoria do relatório (0052). Só as que
+ * já têm a versão `relatorio` enviada: é a única que a página mostra.
+ */
+export type FotoDoR2 = Pick<
+  Tables<"edition_media">,
+  "id" | "file_name" | "caption" | "event_id" | "sponsor_id" | "tags" | "contains_minors" | "in_report" | "created_at"
+>;
+
+/**
  * O tipo gerado exige `organization_id` no insert, mas o gatilho
  * `tg_relatorio_vinculos` sempre o troca pela organização do projeto. O
  * uuid nulo não existe em `organizations`: se o gatilho sumir, o insert falha
@@ -27,6 +36,8 @@ export const relatorioKeys = {
   posts: (propertyId: string | undefined) => ["relatorios", "posts", propertyId] as const,
   indicadores: (propertyId: string | undefined) => ["relatorios", "indicadores", propertyId] as const,
   fotos: (propertyId: string | undefined) => ["relatorios", "fotos", propertyId] as const,
+  fotosDoR2: (propertyId: string | undefined) => ["relatorios", "fotos-r2", propertyId] as const,
+  urlDaFotoDoR2: (mediaId: string) => ["relatorios", "fotos-r2", "url", mediaId] as const,
   apoio: (orgId: string | null, propertyId?: string) => ["relatorios", "apoio", orgId, propertyId] as const,
 };
 
@@ -346,6 +357,72 @@ export function useEnviarFotos(propertyId: string | undefined, userId: string | 
       return { enviadas, falhas };
     },
     onSuccess: () => invalidarConteudo(qc, relatorioKeys.fotos(propertyId)),
+  });
+}
+
+// ─── Fotos da edição no R2 (BP-7.16) ──────────────────────────────────────────
+
+export function useFotosDoR2(propertyId: string | undefined) {
+  return useQuery({
+    queryKey: relatorioKeys.fotosDoR2(propertyId),
+    enabled: !!propertyId,
+    queryFn: async (): Promise<FotoDoR2[]> => {
+      const { data, error } = await supabase
+        .from("edition_media")
+        .select(
+          "id, file_name, caption, event_id, sponsor_id, tags, contains_minors, in_report, created_at, objetos:edition_media_objects(variant, status)",
+        )
+        .eq("property_id", propertyId!)
+        .eq("kind", "foto")
+        .is("archived_at", null)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? [])
+        .filter((m) => m.objetos.some((o) => o.variant === "relatorio" && o.status === "enviado"))
+        .map(({ objetos: _objetos, ...foto }) => foto);
+    },
+  });
+}
+
+export function useSalvarFotoDoR2(propertyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...campos
+    }: Pick<TablesUpdate<"edition_media">, "caption" | "event_id" | "sponsor_id" | "tags" | "contains_minors" | "in_report"> & {
+      id: string;
+    }) => {
+      const { error } = await supabase.from("edition_media").update(campos).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => invalidarConteudo(qc, relatorioKeys.fotosDoR2(propertyId)),
+  });
+}
+
+/** Validade da URL de leitura do R2 (`VALIDADE_LEITURA` da midia-r2): 60 min. */
+const VALIDADE_DA_URL_MS = 60 * 60 * 1000;
+
+/** URL de leitura da versão de relatório, assinada pela `midia-r2`. */
+export function useUrlDaFotoDoR2(mediaId: string) {
+  return useQuery({
+    queryKey: relatorioKeys.urlDaFotoDoR2(mediaId),
+    // Renova antes de a URL vencer.
+    staleTime: VALIDADE_DA_URL_MS - 10 * 60 * 1000,
+    gcTime: VALIDADE_DA_URL_MS - 5 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("midia-r2", {
+        body: { acao: "ler", media_id: mediaId, variante: "relatorio" },
+      });
+      if (error) {
+        const corpo = await readEdgeFunctionError(error, data);
+        throw new Error(corpo.error ?? "Não foi possível carregar a foto.");
+      }
+      const url = (data as { url?: unknown } | null)?.url;
+      if (typeof url !== "string") throw new Error("Não foi possível carregar a foto.");
+      return url;
+    },
   });
 }
 

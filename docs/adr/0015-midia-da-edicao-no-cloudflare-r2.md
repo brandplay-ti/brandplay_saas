@@ -61,9 +61,11 @@ com multipart e URL pré-assinada.
   checagem de RLS acima e pelo roteiro de ponta a ponta
   `supabase/tools/testar-midia-r2.mjs` (outra organização, papel sem módulo,
   mídia arquivada, sem login).
-- O patrocinador ainda não recebe URL nenhuma. Leitura pelo portal só de mídia
-  em relatório publicado da marca dele (D11), quando a integração com o
-  relatório existir (BP-7.16).
+- O patrocinador não recebe URL pela `midia-r2`. Desde a BP-7.16 (0052), ele
+  e o visitante do relatório público recebem, pela `report-view`, a URL de
+  leitura (uma hora) da versão `relatorio` das fotos marcadas para o
+  relatório, com as regras da galeria: sem menores no público, sem foto de
+  outro patrocinador (D10, D11).
 - URL pré-assinada do R2 só funciona pelo endereço da API
   (`<conta>.r2.cloudflarestorage.com`), sem cache da CDN. Se um dia for
   preciso servir mídia pública com cache, é outra decisão.

@@ -116,6 +116,10 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   interna nem dado de outro patrocinador; no modo público, nunca foto marcada
   com menores nem evidência de entrega (D10). Campo novo na página = campo
   novo nessa função, com o teste de `supabase/tests/relatorios.sql`.
+  As fotos da edição no R2 vêm de `report_landing_fotos_r2` (0052): só as
+  marcadas para o relatório, pela versão `relatorio`, com as mesmas regras de
+  menores e de patrocinador. A `report-view` assina cada uma por uma hora;
+  teste em `supabase/tests/fotos_r2_relatorio.sql`.
   Embeds de redes sociais são montados pelo id validado, nunca pela URL crua.
 - **Mídia da edição no R2** (Edge Function `midia-r2`, ADR-0015). Assina URLs
   de envio e leitura do Cloudflare R2. Antes de assinar, lê a mídia com o

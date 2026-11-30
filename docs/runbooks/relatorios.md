@@ -65,7 +65,14 @@ fluxo de conexão.
   (rascunho só a equipe vê) e `access_mode` em `reports`; para o
   patrocinador, `sponsor_portal_access.status = 'ativo'` do mesmo
   `sponsor_id`.
-- Foto que não aparece no público: `property_media.contains_minors`.
+- Foto que não aparece no público: `contains_minors` em `property_media`
+  (galeria) ou em `edition_media` (mídia da edição).
+- Foto da mídia da edição que não aparece em nenhum relatório:
+  - `edition_media.in_report` desligado, ou `archived_at` preenchido;
+  - sem objeto `relatorio` com `status = 'enviado'` em
+    `edition_media_objects` (o envio da versão leve falhou: reenvie a foto);
+  - R2 não configurado no serviço `functions`: o log da `report-view` mostra
+    "armazenamento de mídia não configurado; fotos do R2 fora da página".
 - Log da `report-view`: linhas `request.contexto` com `code`
   `report_view_organizacao`, `report_view_patrocinador` ou
   `report_view_publico` (`docs/infrastructure/monitoring.md`).
