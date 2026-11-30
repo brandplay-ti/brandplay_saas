@@ -243,6 +243,23 @@ O `robots.txt` de homologação pede aos buscadores que não rastreiem, mas não
 impede o acesso. Quem precisa de homologação fechada põe autenticação no
 Traefik/Dockploy.
 
+## Backup externo
+
+Produção tem backup diário cifrado numa **segunda VPS** (ADR-0009). O serviço
+`backup` do compose só existe com o profile `backup`. Ligá-lo é configuração
+do Dockploy, não do repositório:
+
+| Variável                                         | Homologação                       | Produção                                          |
+| ------------------------------------------------ | --------------------------------- | ------------------------------------------------- |
+| `COMPOSE_PROFILES`                               | `backup` (só para o ensaio)       | `backup`                                          |
+| `BACKUP_REPOSITORY`                              | não declarar                      | `rest:https://<vps-de-backup>/brandplay/producao` |
+| `BACKUP_RESTIC_PASSWORD`, `BACKUP_REST_*`        | não declarar                      | só no Dockploy e no cofre                         |
+| `BACKUP_PING_URL`                                | não declarar                      | URL do Healthchecks/Uptime Kuma                   |
+
+A VPS de backup é outro Dockploy, com `docker/backup-servidor/docker-compose.yml`
+(`docs/runbooks/vps-de-backup.md`). Ativação, rotina e falhas:
+`docs/runbooks/backup.md`. Restauração: `docs/runbooks/restore.md`.
+
 ## Deploy
 
 O Dockploy publica a partir do repositório (push na branch do ambiente, ou o

@@ -34,7 +34,10 @@ entra na lista do job.
 (`-- destrutivo: aprovado por <nome> em <data>` na primeira linha) → guarda de
 autorregistro (`checar-autorregistro.mjs`, da `0045` em diante) → sobe o
 mesmo stack de `docker/supabase/` → aplica as migrations → exige idempotência →
-seed local → `supabase/tests/seguranca.sql`.
+seed local → `supabase/tests/seguranca.sql` → backup e restauração de ponta a
+ponta (`docker/backup/testar.sh`, ADR-0009). Tabela ou bucket novo não exige
+mexer no backup — a restauração lê o catálogo —, mas o teste quebra se a
+restauração deixar de devolver o conteúdo idêntico.
 
 Não introduza código que aumente a contagem de erros de lint. Não torne um
 passo não bloqueante para fazer um PR passar.

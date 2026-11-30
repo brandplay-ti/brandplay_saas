@@ -1,0 +1,65 @@
+# Lado da VPS DE BACKUP (ADR-0009, docs/runbooks/vps-de-backup.md).
+#
+# Nada daqui roda na VPS de producao nem no ambiente local. Na VPS de backup,
+# instancie como servico Compose do Dockploy (o mesmo padrao do resto do
+# projeto) com dominio apontando para `rest-server:8000`.
+#
+#   rest-server  recebe os snapshots. `--append-only`: quem envia pode criar,
+#                nunca apagar nem sobrescrever — uma producao invadida nao
+#                consegue destruir os proprios backups. `--private-repos`: cada
+#                usuario so enxerga /<usuario>/..., entao outros projetos podem
+#                dividir esta VPS sem ver os repositorios do BrandPlay.
+#
+#   manutencao   a mesma imagem do servico `backup` do stack, com outras
+#                tarefas: retencao (a unica coisa que apaga) e verificacao
+#                diaria. Le o repositorio direto do volume, sem passar pelo
+#                rest-server — e por isso precisa da senha de cifra.
+
+name: ${COMPOSE_PROJECT_NAME:-brandplay-backup}
+
+services:
+  rest-server:
+    image: restic/rest-server:0.13.0
+    restart: unless-stopped
+    expose:
+      - 8000
+    volumes:
+      - repositorios:/data
+    environment:
+      OPTIONS: --append-only --private-repos
+    healthcheck:
+      # Sem credencial a resposta e 401 — o que ja prova o processo de pe.
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8000/ 2>&1 | grep -q 401']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  manutencao:
+    build:
+      context: ../backup
+    pull_policy: build
+    restart: unless-stopped
+    volumes:
+      - repositorios:/repositorios
+      - manutencao-estado:/estado
+    environment:
+      TZ: ${BACKUP_TZ:-America/Sao_Paulo}
+      # Caminho no volume = /<usuario do rest-server>/<repositorio>, o mesmo do
+      # final de BACKUP_REPOSITORY na producao.
+      RESTIC_REPOSITORY: /repositorios/${REPOSITORIO:-brandplay/producao}
+      RESTIC_PASSWORD: ${BACKUP_RESTIC_PASSWORD:-}
+      # Depois da janela do backup (01:00): o prune pega lock exclusivo do
+      # repositorio e faria o backup daquela noite esperar ou falhar.
+      RETENCAO_CRON: ${RETENCAO_CRON:-0 5 * * *}
+      RETENCAO_DIARIOS: ${RETENCAO_DIARIOS:-7}
+      RETENCAO_SEMANAIS: ${RETENCAO_SEMANAIS:-4}
+      RETENCAO_MENSAIS: ${RETENCAO_MENSAIS:-6}
+      VERIFICACAO_CRON: ${VERIFICACAO_CRON:-0 6 * * *}
+      VERIFICACAO_ORIGEM: ${VERIFICACAO_ORIGEM:-brandplay-producao}
+      VERIFICACAO_IDADE_MAXIMA_HORAS: ${VERIFICACAO_IDADE_MAXIMA_HORAS:-26}
+      VERIFICACAO_AMOSTRA: ${VERIFICACAO_AMOSTRA:-5%}
+      VERIFICACAO_PING_URL: ${VERIFICACAO_PING_URL:-}
+
+volumes:
+  repositorios: # os snapshots — e o que esta VPS existe para guardar
+  manutencao-estado:

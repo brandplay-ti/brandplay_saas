@@ -180,6 +180,7 @@ npm run supabase:migrate       # aplica migrations pendentes
 npm run supabase:migrate:status
 npm run supabase:seed          # usuário de exemplo (só local)
 npm run supabase:test          # testes de segurança/RLS, cobrança, superadmin e IA (supabase/tests/)
+BACKUP_TESTE_DESTRUTIVO=sim npm run supabase:test:backup   # backup → estrago → restauração (apaga dados do stack; ADR-0009)
 npm run supabase:superadmin -- -v email=<e-mail> -v comentario=<motivo>   # concede superadmin (local)
 npm run supabase:midia         # MinIO local no lugar do R2 (profile midia) e o bucket
 npm run supabase:testar-midia  # roteiro de ponta a ponta da midia-r2 (só stack local)
@@ -453,7 +454,8 @@ feature/* → PR → dev → PR → hml (homologação) → PR → main (produç
 - **CI** (`.github/workflows/ci.yml`): portal (lint não bloqueante por dívida
   herdada, type-check, test, build), funcoes (`deno test` de
   `supabase/functions/_shared/`, `admin-ai/`, `ia-chave-propria/`, `estimate-activation-values/` e `fetch-social-stats/`) e migrations (guarda destrutiva, autorregistro, banco
-  limpo, idempotência, seed, testes de RLS).
+  limpo, idempotência, seed, testes de RLS, backup e restauração de ponta a
+  ponta).
 - **CD**: o Dockploy publica cada ambiente a partir da branch dele. O
   workflow `Deploy (VPS)` é manual e **não escreve no banco** — só lista
   migrations pendentes, dispara o webhook do portal e faz health check.
