@@ -1303,3 +1303,48 @@ Suposições:
   limpeza não varre o bucket. Órfão antigo se apaga pelo painel da Cloudflare.
 - Restaurar um backup com mais de 30 dias traz de volta linhas cujo arquivo já
   saiu do R2: a mídia aparece e não abre. Aceito na decisão da carência.
+
+## Segmentos do corte inteligente (0054, BP-7.12, D6)
+
+Modelo dos trechos que a análise sugere em cada vídeo da edição e que a
+organização revisa (BP-7.13). Feito antes do spike de corte (BP-7.11): a
+classificação pela IA e a tela vêm depois.
+
+- `edition_segments`: um trecho de um vídeo (`edition_media.kind = 'video'`).
+  - `start_ms`/`end_ms` (fim depois do início), `categories` (uma ou mais da
+    lista base fixa da D6, validada por `check`), `status` (`sugerido`,
+    `aprovado`, `descartado`), `score` e `technical_quality` (0–100),
+    `brands` (até 20 nomes), `reason` (até 500), `origin` (`ia`/`manual`),
+    `contains_minors` (manual), `reviewed_by`/`reviewed_at`.
+  - Organização e projeto vêm do vídeo, por gatilho; FK composta com
+    `sports_properties (organization_id, id)`.
+  - Criado só pelo servidor (sem `auth.uid()`); a tela não cria trecho. O
+    cliente altera tempos, categorias, situação e menores; nota, marcas,
+    motivo, qualidade e origem são da análise e o gatilho recusa a troca.
+  - "Descartável" não se combina com outra categoria: o gatilho tira o
+    `descartavel` da lista quando há outra (D6). Categorias repetidas viram
+    uma; marcas são aparadas e unificadas sem diferença de maiúsculas.
+  - Descartar não apaga (D3). Sem DELETE.
+- `organization_tags`: etiquetas livres da organização. Nome aparado, de 1 a
+  40 caracteres, único entre as ativas da organização (sem diferença de
+  maiúsculas). Arquiva por `archived_at` (data do banco), sem DELETE.
+- `edition_segment_tags`: etiquetas de cada trecho. A organização vem do
+  trecho; a FK composta `(organization_id, tag_id)` exige etiqueta da mesma
+  organização; etiqueta arquivada é recusada. Tirar a etiqueta apaga só a
+  ligação.
+- RLS no padrão 7 (`crm` ou `operacional`), leitura por membro, com
+  `billing_access_restrictive` nas três. Sem acesso pelo portal do
+  patrocinador (D11).
+
+Testes em `supabase/tests/segmentos.sql`.
+
+Suposições (a revisar depois do spike da BP-7.11):
+
+- Tempos em milissegundos, relativos ao vídeo original.
+- Marcas vistas como texto, do jeito que a IA as nomeia, e não como
+  `sponsor_id`. Ligar ao cadastro de patrocinadores fica para o BrandTrack
+  (BP-7.15).
+- Qualidade técnica como um número de 0 a 100, não como foco e luz
+  separados.
+- Revisão não cria trecho manual. Se a BP-7.13 precisar, uma migration abre
+  o INSERT com `origin = 'manual'` e os campos da IA vazios.

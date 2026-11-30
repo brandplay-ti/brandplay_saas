@@ -162,6 +162,14 @@ cascata) põe a chave na fila `r2_orphan_objects` (0053), que a
 `limpar-r2-orfaos` esvazia no R2 depois de 30 dias. Não apague objeto do R2
 por outro caminho, e não ponha mídia arquivada nessa fila (D3).
 
+Segmentos (BP-7.12, `0054`): `edition_segments` (trechos de vídeo),
+`organization_tags` (etiquetas livres da organização) e
+`edition_segment_tags` seguem o padrão 7 (`crm` ou `operacional`), sem
+`DELETE` de trecho nem de etiqueta. Trecho é criado só pelo servidor; nota,
+marcas, motivo, qualidade e origem são da análise. A lista base de categorias
+(D6) é `check`, não tabela: mudar a lista é migration nova. Etiqueta de
+outra organização não liga a trecho (FK composta).
+
 Uma tabela nova que represente algo **limitado por plano** precisa de gatilho
 `trg_zz_billing_limit` no padrão da `0024` (erro com
 `hint = 'limite_plano:<recurso>'` e plano sugerido em `detail`) e de uma

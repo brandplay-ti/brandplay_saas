@@ -2260,6 +2260,140 @@ export type Database = {
           },
         ]
       }
+      edition_segment_tags: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          organization_id: string
+          segment_id: string
+          tag_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          organization_id: string
+          segment_id: string
+          tag_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          organization_id?: string
+          segment_id?: string
+          tag_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_segment_tags_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_segment_tags_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "edition_segments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_segment_tags_tag_fk"
+            columns: ["organization_id", "tag_id"]
+            isOneToOne: false
+            referencedRelation: "organization_tags"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      edition_segments: {
+        Row: {
+          brands: string[]
+          categories: string[]
+          contains_minors: boolean
+          created_at: string
+          end_ms: number
+          id: string
+          media_id: string
+          organization_id: string
+          origin: string
+          property_id: string
+          reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          score: number | null
+          start_ms: number
+          status: string
+          technical_quality: number | null
+          updated_at: string
+        }
+        Insert: {
+          brands?: string[]
+          categories: string[]
+          contains_minors?: boolean
+          created_at?: string
+          end_ms: number
+          id?: string
+          media_id: string
+          organization_id: string
+          origin?: string
+          property_id: string
+          reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score?: number | null
+          start_ms: number
+          status?: string
+          technical_quality?: number | null
+          updated_at?: string
+        }
+        Update: {
+          brands?: string[]
+          categories?: string[]
+          contains_minors?: boolean
+          created_at?: string
+          end_ms?: number
+          id?: string
+          media_id?: string
+          organization_id?: string
+          origin?: string
+          property_id?: string
+          reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score?: number | null
+          start_ms?: number
+          status?: string
+          technical_quality?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "edition_segments_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "edition_media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_segments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edition_segments_property_fk"
+            columns: ["organization_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "sports_properties"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       error_reports: {
         Row: {
           component_stack: string | null
@@ -3199,6 +3333,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "organization_role_grants_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_tags: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_tags_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -4327,6 +4499,75 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      r2_limpeza_config: {
+        Row: {
+          created_at: string
+          id: boolean
+          token: string
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: boolean
+          token?: string
+          updated_at?: string
+          url?: string
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          token?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
+      r2_orphan_objects: {
+        Row: {
+          attempts: number
+          cancelled_at: string | null
+          created_at: string
+          id: string
+          last_error: string | null
+          object_key: string
+          organization_id: string | null
+          purge_after: string
+          purged_at: string | null
+          size_bytes: number | null
+          updated_at: string
+          upload_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          cancelled_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          object_key: string
+          organization_id?: string | null
+          purge_after?: string
+          purged_at?: string | null
+          size_bytes?: number | null
+          updated_at?: string
+          upload_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          cancelled_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          object_key?: string
+          organization_id?: string | null
+          purge_after?: string
+          purged_at?: string | null
+          size_bytes?: number | null
+          updated_at?: string
+          upload_id?: string | null
+        }
+        Relationships: []
       }
       reports: {
         Row: {
@@ -6164,7 +6405,15 @@ export type Database = {
           property_id: string | null
           total_bytes: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "edition_media_objects_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
@@ -6525,6 +6774,7 @@ export type Database = {
         Returns: string
       }
       debug_table_policies: { Args: { _table_name: string }; Returns: Json }
+      disparar_limpeza_r2: { Args: never; Returns: number }
       generate_contract_deliveries: {
         Args: { _contract_id: string }
         Returns: undefined
@@ -6593,8 +6843,8 @@ export type Database = {
         Args: { target_sponsor_id: string }
         Returns: boolean
       }
-      ia_consumo_detalhado: { Args: { _org_id: string }; Returns: Json }
       ia_chave_propria: { Args: { _org_id: string }; Returns: Json }
+      ia_consumo_detalhado: { Args: { _org_id: string }; Returns: Json }
       ia_consumo_organizacao: { Args: { _org_id: string }; Returns: Json }
       ia_parametros: {
         Args: { _org_id: string }
