@@ -24,7 +24,7 @@ conta segue os passos 1 a 4 nela e depois a seção
 | ----------- | -------------------------- | ------------------------------- | ---------------------------------------- |
 | local       | `brandplay-midia-dev`      | `http://localhost:8080`         | `docker/supabase/.env.r2-dev` (fora do Git) |
 | homologação | `brandplay-midia-hml`      | `https://teste.brandplay.com.br` | Dockploy, Compose do Supabase de hml     |
-| produção    | `brandplay-midia-producao` | `https://brandplay.com.br`      | Dockploy, Compose do Supabase de produção |
+| produção    | `brandplay-midia-prd`      | `https://brandplay.com.br`      | Dockploy, Compose do Supabase de produção |
 
 Um bucket e uma chave por ambiente. A chave de um ambiente nunca abre o bucket
 de outro, e o material de teste nunca se mistura com o de cliente. Dentro do
@@ -364,11 +364,19 @@ nem muda a configuração do bucket):
     "https://<ACCOUNT_ID>.r2.cloudflarestorage.com/brandplay-midia-dev/x" | head -1
   ```
 
-- Os buckets e as chaves de `-hml` e `-producao` ficam para quando esses
-  ambientes forem ligados. O teste da chave de dev num bucket
-  `brandplay-midia-producao` deu 404, porque o bucket ainda não existe. Por
-  isso a restrição da chave a um único bucket não foi provada: confira quando
-  os outros buckets existirem.
+- Os buckets `brandplay-midia-hml` e `brandplay-midia-prd` foram criados em
+  2026-12-01. A **restrição da chave** foi conferida com a chave de dev:
+  PUT, GET e HEAD dão 200 no `-dev` e **403** no `-hml` e no `-prd`. A
+  primeira chave de dev, criada com escopo "All buckets", abria os três
+  buckets. Foi trocada e apagada.
+- Ainda falta configurar o CORS do `-hml` e do `-prd` (passo 3, com a origem
+  do ambiente; produção sem `localhost`) e conferir o lifecycle neles. Os
+  dois respondem `CORS not configured for this bucket`.
+
+**Conferir a restrição de uma chave nova:** com a chave de um ambiente, um
+PUT assinado em outro bucket tem de dar **403**. 404 quer dizer que o bucket
+não existe, e 200 quer dizer que a chave não está restrita: troque-a na hora
+(seção "Trocar uma chave"), porque ela abre o material dos outros ambientes.
 
 ## Trocar uma chave
 
