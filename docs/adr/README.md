@@ -16,6 +16,7 @@
 - 0014 Rotinas agendadas no banco com `pg_cron` (retenção dos logs de falha)
 - 0015 Mídia da edição no Cloudflare R2, por URL pré-assinada (`midia-r2`)
 - 0016 Chave de IA própria cadastrada pelo cliente (`ia-chave-propria`; revisa a 0010)
+- 0017 Cloudflare R2 como armazenamento único de arquivos (revisa a 0015; Supabase Storage descontinuado)
 
 Use `NNNN-titulo-curto.md`. Status possíveis: Proposed, Accepted, Superseded,
 Deprecated. Não apague decisões históricas; supersede-as com uma ADR nova que
