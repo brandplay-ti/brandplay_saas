@@ -1,6 +1,6 @@
 # ADR-0015: Mídia da edição no Cloudflare R2, por URL pré-assinada
 
-Status: Accepted
+Status: Accepted (revisada pela [ADR-0017](0017-r2-como-armazenamento-unico.md): os buckets do Supabase Storage também migram para o R2)
 
 ## Contexto
 
