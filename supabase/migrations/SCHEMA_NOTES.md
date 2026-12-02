@@ -1348,3 +1348,62 @@ Suposições (a revisar depois do spike da BP-7.11):
   separados.
 - Revisão não cria trecho manual. Se a BP-7.13 precisar, uma migration abre
   o INSERT com `origin = 'manual'` e os campos da IA vazios.
+
+## Armazenamento no /admin (0055, BP-54.02, ADR-0017)
+
+Funções que dão à equipe da plataforma (superadmin e suporte, decisão D7 de
+`docs/architecture/plano-armazenamento-admin.md`) a visão do armazenamento de
+cada cliente no R2. Base das telas BP-54.03–05. Regras em
+`docs/business/armazenamento.md`.
+
+- `admin_armazenamento_clientes(_filtros jsonb)`: uma linha por organização,
+  com nome, tipo de cliente, plano, status da assinatura, `total_bytes`,
+  `video_bytes`, `foto_bytes`, `arquivos`, `objetos`,
+  `projetos_com_arquivos`, `ultimo_envio_em`, `arquivos_com_erro` e
+  `envios_parados` (objeto `enviando` há mais de 24 horas). Filtros:
+  `busca`, `plano`, `status_cobranca` (`sem_assinatura` para nenhuma),
+  `tipo_cliente`, `min_bytes`, `max_bytes`, `com_erro`, `sem_envio_dias`.
+- `admin_armazenamento_cliente(_org_id)` (`jsonb`, nulo se a organização não
+  existe): totais, tamanho médio e mediano, maior arquivo, por tipo, formato e
+  variante, árvore projeto → edição, pendências, arquivados, divergência entre
+  o declarado e o original lido no R2, histograma (`ate_10mb`, `10mb_100mb`,
+  `100mb_1gb`, `1gb_10gb`, `acima_10gb`) e envios dos últimos 12 meses.
+- `admin_armazenamento_arquivos(_org_id, _filtros, _ordem, _pagina,
+  _por_pagina)` (`jsonb` com `total` e `itens`): uma mídia por item, paginada
+  no servidor (1 a 200 por página). Ordem `mais_pesados` (padrão),
+  `mais_leves` ou `recentes`. Filtros: `projeto_id`, `edicao_id`, `pasta_id`,
+  `tipo`, `formato`, `status`, `variante`, `enviado_de`, `enviado_ate`,
+  `min_bytes`, `max_bytes`, `arquivados`, `no_relatorio`.
+- Todas começam por `platform_staff_require()`; `revoke all` de `public`,
+  `anon` e `authenticated` e `execute` só para `authenticated`. Filtro com
+  chave desconhecida ou valor fora do domínio dá erro `22023`; valor nulo ou
+  texto vazio vale como ausente.
+- Auxiliares sem `execute` para nenhum papel do cliente:
+  `armazenamento_checar_filtros`, `armazenamento_numeracao` e
+  `armazenamento_arquivos_base`.
+- Índices `edition_media_objects (organization_id, status)` e
+  `edition_media (organization_id, created_at desc)`. Os índices só por
+  `organization_id` da 0049 ficaram: tirá-los é operação destrutiva e fica
+  para depois de conferir o plano de execução com o volume do teste de carga.
+
+Testes em `supabase/tests/armazenamento_admin.sql`.
+
+Suposições:
+
+- Só métricas e ids (D7, ADR-0008): nenhum nome de projeto, edição, pasta ou
+  arquivo, legenda, etiqueta, mensagem de erro, caminho, chave do objeto nem
+  URL. O nome da organização sai, como em `admin_clientes`. Nomes só com a
+  D-B (BP-54.17).
+- Tamanho é a soma de `size_bytes` dos objetos `enviado` (D5), original e
+  versões. Arquivados contam no total, porque ocupam o R2, e aparecem também à
+  parte. A lista traz também mídia sem objeto enviado (0 bytes), para o
+  filtro de status achar envio parado ou com erro.
+- Número do projeto = ordem de criação entre os projetos raiz da organização;
+  número da edição = ordem de criação entre os descendentes do projeto. Vem da
+  árvore atual de `parent_property_id`, calculado a cada chamada: excluir um
+  projeto mais antigo renumera os seguintes. `projetos_com_arquivos` conta o
+  projeto raiz gravado no caminho da mídia na criação (0049).
+- Data de envio do arquivo = o primeiro objeto concluído; filtros por data e
+  envios por mês no fuso de Brasília.
+- "Com erro" = mídia com status `erro` ou com objeto em `erro`, ou envio
+  parado.
