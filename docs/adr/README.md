@@ -18,6 +18,7 @@
 - 0016 Chave de IA própria cadastrada pelo cliente (`ia-chave-propria`; revisa a 0010)
 - 0017 Cloudflare R2 como armazenamento único de arquivos (revisa a 0015; Supabase Storage descontinuado)
 - 0018 Arquivos públicos servidos do R2 por URL pré-assinada (media kit e relatório; bucket sempre privado)
+- 0019 Backup do Cloudflare R2 por espelho na VPS de backup (chave só leitura, versões por 90 dias; complementa a 0009)
 
 Use `NNNN-titulo-curto.md`. Status possíveis: Proposed, Accepted, Superseded,
 Deprecated. Não apague decisões históricas; supersede-as com uma ADR nova que
