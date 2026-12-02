@@ -1348,3 +1348,60 @@ Suposições (a revisar depois do spike da BP-7.11):
   separados.
 - Revisão não cria trecho manual. Se a BP-7.13 precisar, uma migration abre
   o INSERT com `origin = 'manual'` e os campos da IA vazios.
+
+## Arquivos no R2 fora da mídia da edição (0056, BP-54.10, ADR-0017)
+
+Base para tirar do Supabase Storage os buckets de contrato, proposta,
+patrocinador, oportunidade, entrega, checklist, BrandTrack e marca. A 0056 só
+cria o registro e a Edge Function `arquivos-r2`; cada tela troca de bucket
+nas BP-54.11 a 54.14, e as colunas de caminho das tabelas donas continuam
+como estão até lá.
+
+- `stored_files`: um arquivo no R2 (um objeto, sem variantes). `area` +
+  `resource_id` apontam a linha dona; sem FK, porque a dona varia:
+
+  | `area` | Tabela dona | Bucket de hoje |
+  |---|---|---|
+  | `contratos` | `contracts` | `contracts` |
+  | `propostas` | `proposals` | `proposals` |
+  | `patrocinadores` | `sponsors` | `sponsor-documents`, `sponsor-interactions`, logo do patrocinador |
+  | `oportunidades` | `opportunities` | `opportunity-comments` |
+  | `entregas` | `deliveries` | `delivery-evidence` (anexos da entrega) |
+  | `checklist` | `property_checklist_items` | `delivery-evidence` (evidência do item) |
+  | `brandtrack` | `brandtrack_events` | `brandtrack-media` |
+  | `marca` | `organizations` | `org-logos` |
+
+  - Caminho no R2 montado pelo gatilho `tg_arquivos_vinculos`:
+    `<org>/<area>/<resource_id>/<id>`; na marca, `<org>/marca/<id>`. A
+    organização também vem da dona; dono, área e caminho não mudam.
+  - Status `enviando` → `enviado` (com `size_bytes` lido no R2 e
+    `completed_at`) ou `erro`. `declared_size_bytes` é só para a tela.
+  - Só o servidor grava (nenhuma policy nem grant de escrita para
+    `authenticated`). Leitura: `stored_files_dono_read` = membro ativo E
+    `arquivo_dono_visivel(area, resource_id)`. Mais `billing_access_restrictive`.
+- `arquivo_dono_visivel(area, id)` (SECURITY INVOKER, estável): a linha dona
+  existe para a RLS de quem chama.
+- `arquivo_pode_escrever(area, id)` (SECURITY INVOKER, volátil, só
+  `authenticated`): `SELECT ... FOR UPDATE` na linha dona. O Postgres aplica
+  a USING das policies de UPDATE nesse SELECT, então a regra de escrita é a
+  da tabela dona (módulo, papel, cobrança), sem cópia aqui.
+- Gatilhos de exclusão (`trg_<dona>_zz_arquivos`, AFTER DELETE) apagam os
+  arquivos da linha dona; a organização apagada leva tudo pela FK. Apagar a
+  linha de `stored_files` põe a chave em `r2_orphan_objects` (mesmo gatilho da
+  0053), e a `limpar-r2-orfaos` passou a aceitar o formato de chave da 0056 e a
+  cancelar se a chave voltar a existir em `stored_files`.
+
+Limites por área ficam na Edge Function (`REGRAS_DA_AREA` em
+`supabase/functions/_shared/arquivos_r2.ts`), conferidos pelo tamanho real
+depois do envio. Testes em `supabase/tests/arquivos_r2.sql`,
+`supabase/functions/_shared/arquivos_r2_test.ts` e o roteiro
+`supabase/tools/testar-arquivos-r2.mjs`.
+
+Suposições:
+
+- O portal do patrocinador não lê `stored_files`, mesmo vendo o contrato:
+  hoje ele não lê os buckets privados. Abrir isso é decisão de produto.
+- Enviar ou apagar arquivo pede alterar a linha dona, não excluí-la (excluir
+  um anexo é editar o contrato).
+- Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
+  não têm área: ficam para a BP-54.13/54.14 decidir.

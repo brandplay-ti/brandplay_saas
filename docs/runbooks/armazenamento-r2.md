@@ -261,6 +261,20 @@ No fim apaga o que criou no banco (o objeto no armazenamento fica). Só roda
 contra `localhost`: ele usa a service role
 do `.env` local.
 
+Os demais arquivos (contrato, proposta, patrocinador, entrega, checklist,
+BrandTrack e marca, 0056) passam pela Edge Function `arquivos-r2`, com o mesmo
+bucket, as mesmas variáveis `R2_*` e o mesmo CORS. O roteiro dela é o mesmo
+molde, com os mesmos `--env` e `--api`:
+
+```bash
+npm run supabase:testar-arquivos
+```
+
+Ele envia um arquivo de patrocinador em 2 partes, lê, baixa, recusa um logo
+da marca maior que o limite pelo tamanho real, aborta, exclui (a chave vai para
+a fila de órfãos) e confere que um não membro, um financeiro e um comercial
+só fazem o que a linha dona deixa.
+
 ### Envio pelo navegador (E2E)
 
 O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de

@@ -5961,6 +5961,68 @@ export type Database = {
           },
         ]
       }
+      stored_files: {
+        Row: {
+          area: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          declared_size_bytes: number | null
+          file_name: string
+          id: string
+          mime_type: string
+          object_key: string
+          organization_id: string
+          resource_id: string
+          size_bytes: number | null
+          status: string
+          updated_at: string
+          upload_id: string | null
+        }
+        Insert: {
+          area: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          declared_size_bytes?: number | null
+          file_name: string
+          id?: string
+          mime_type?: string
+          object_key: string
+          organization_id: string
+          resource_id: string
+          size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_id?: string | null
+        }
+        Update: {
+          area?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          declared_size_bytes?: number | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          object_key?: string
+          organization_id?: string
+          resource_id?: string
+          size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stored_files_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_audit_log: {
         Row: {
           action: string
@@ -6603,6 +6665,14 @@ export type Database = {
       archive_sponsor: {
         Args: { _reason: string; _sponsor_id: string }
         Returns: undefined
+      }
+      arquivo_dono_visivel: {
+        Args: { _area: string; _resource_id: string }
+        Returns: boolean
+      }
+      arquivo_pode_escrever: {
+        Args: { _area: string; _resource_id: string }
+        Returns: boolean
       }
       billing_access_plan: {
         Args: { _org_id: string }

@@ -41,7 +41,7 @@
 | D-A | O id da pasta entra no caminho do R2? | **Não.** Mantém a D10 da BP-7 (pastas só no banco). Com a pasta no caminho, mover arquivo de pasta exige copiar e apagar o objeto no R2 (o S3 não renomeia), caro para vídeo de dezenas de GB. O `/admin` agrupa por pasta pelo banco do mesmo jeito |
 | D-B | Nomes de projeto, edição, pasta e arquivo no `/admin` | Só com **sessão de suporte ativa** na organização (0035), com o acesso gravado em `platform_admin_audit_log`. Pede ADR que revise o escopo da ADR-0008. Bloqueia BP-54.17 |
 | D-C | Como servir os arquivos hoje públicos (logos, fotos de ativos, mídia do projeto no media kit `/p/:slug`) | Spike BP-54.09 compara URL pré-assinada por função pública (como a `report-view`) com bucket público em domínio próprio e cache. Bloqueia BP-54.13 |
-| D-D | Caminho dos arquivos que não pertencem a projeto | Segmento de área depois da organização (tabela abaixo). Confirmar na BP-54.10 |
+| D-D | Caminho dos arquivos que não pertencem a projeto | **Confirmada na BP-54.10 (0056)**, com uma área a mais, `checklist`: segmento de área depois da organização (tabela abaixo). A evidência do checklist é do item, não da entrega |
 
 Proposta para a D-D:
 
@@ -52,9 +52,11 @@ Proposta para a D-D:
 | `proposals` | `<org>/propostas/<proposta_id>/<arquivo_id>` |
 | `sponsor-documents`, `sponsor-interactions`, `sponsor-logos` | `<org>/patrocinadores/<sponsor_id>/<arquivo_id>` |
 | `opportunity-comments` | `<org>/oportunidades/<opp_id>/<arquivo_id>` |
-| `delivery-evidence` | `<org>/entregas/<entrega_id>/<arquivo_id>` |
+| `delivery-evidence` | `<org>/entregas/<entrega_id>/<arquivo_id>` (anexos da entrega) e `<org>/checklist/<item_id>/<arquivo_id>` (evidência do item) |
 | `org-logos` | `<org>/marca/<arquivo_id>` |
-| `brandtrack-media` | `<org>/brandtrack/<upload_id>/<arquivo_id>` (hoje usa `{user_id}/`) |
+| `brandtrack-media` | `<org>/brandtrack/<evento_id>/<arquivo_id>` (hoje usa `{user_id}/`) |
+
+Na 0056, o arquivo tem `area` e `resource_id` (a linha dona) em `stored_files`; quem lê é quem vê a linha dona, e quem envia ou apaga é quem pode alterá-la (detalhe em `supabase/migrations/SCHEMA_NOTES.md`). A `marca` usa `<org>/marca/<arquivo_id>`, sem dono no caminho.
 
 ## 3. Telas
 
