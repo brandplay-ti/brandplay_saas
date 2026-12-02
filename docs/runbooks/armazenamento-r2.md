@@ -391,6 +391,13 @@ PUT assinado em outro bucket tem de dar **403**. 404 quer dizer que o bucket
 não existe, e 200 quer dizer que a chave não está restrita: troque-a na hora
 (seção "Trocar uma chave"), porque ela abre o material dos outros ambientes.
 
+## Backup
+
+O bucket de produção é espelhado todo dia na VPS de backup, com uma chave
+**Object Read only** só dele (ADR-0019). Criar essa chave, ligar o espelho e
+restaurar objetos: `docs/runbooks/backup-r2.md`. Ao trocar a chave do espelho,
+siga a seção abaixo trocando as `ESPELHO_R2_*` no Dockploy da VPS de backup.
+
 ## Trocar uma chave
 
 1. Crie a chave nova (passo 4) para o mesmo bucket.

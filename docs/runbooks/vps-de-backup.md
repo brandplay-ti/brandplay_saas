@@ -4,14 +4,17 @@ Segunda VPS, só para guardar backups (ADR-0009). Ela roda
 `docker/backup-servidor/docker-compose.yml`:
 
 - **`rest-server`:** recebe os snapshots em modo append-only;
-- **`manutencao`:** aplica a retenção e confere os backups todo dia.
+- **`manutencao`:** aplica a retenção e confere os backups todo dia, e
+  espelha o bucket do R2 de produção (ADR-0019, `docs/runbooks/backup-r2.md`).
 
 ## Requisitos
 
 - Provedor ou região **diferente** da VPS de produção. Um incidente no
   datacenter não pode levar as duas.
-- Disco: tamanho do banco + Storage de produção, vezes ~2 para a retenção.
-  Acompanhe o crescimento nas primeiras semanas.
+- Disco: tamanho do banco + Storage de produção, vezes ~2 para a retenção,
+  **mais** o tamanho do bucket do R2 de produção e ~30% para os 90 dias de
+  versões do espelho (`docs/runbooks/backup-r2.md`). É o espelho que mais
+  cresce. Acompanhe o crescimento nas primeiras semanas.
 - Só acesso por chave SSH, sem senha. Nenhum outro serviço exposto.
 
 A VPS de backup guarda a chave de cifra, porque a retenção e a verificação
@@ -58,12 +61,15 @@ precisam ler os snapshots. Trate-a com o mesmo cuidado da produção.
    docker exec brandplay-backup-manutencao-1 verificar.sh
    ```
 
+9. **Ligue o espelho do R2** (`docs/runbooks/backup-r2.md`, "Ativar").
+
 ## Rotina e diagnóstico
 
 | Tarefa      | Quando        | O que faz                                                                 |
 | ----------- | ------------- | ------------------------------------------------------------------------- |
 | retenção    | 05:00         | `restic forget --prune` dos `diario`: 7 diários, 4 semanais, 6 mensais     |
 | verificação | 06:00, diária | `restic check` com amostra de 5%, idade do último backup ≤ 26 h, leitura completa do dump |
+| espelho R2  | 03:00, diário | `rclone sync` do bucket de produção com trava de exclusão em massa, conferência e 90 dias de versões (`docs/runbooks/backup-r2.md`) |
 
 A verificação falha quando o backup da produção deixa de chegar. É o alerta
 que funciona mesmo com a VPS de produção fora do ar, **desde que**

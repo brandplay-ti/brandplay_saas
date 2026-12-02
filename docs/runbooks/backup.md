@@ -33,8 +33,10 @@ Cada snapshot leva:
 Ficam **fora**, de propósito:
 
 - **Redis e `deno-cache`:** são caches.
-- **Mídia da edição no Cloudflare R2** (ADR-0015): o backup leva as linhas
-  que apontam para os objetos, não os objetos. Ver a ADR-0009, Consequências.
+- **Arquivos no Cloudflare R2** (ADR-0015, ADR-0017): o backup leva as
+  linhas que apontam para os objetos, não os objetos. Os objetos têm backup
+  próprio, um espelho na VPS de backup (ADR-0019,
+  `docs/runbooks/backup-r2.md`).
 - **Segredos do Dockploy:** guarde-os num cofre de senhas.
 - **`BACKUP_RESTIC_PASSWORD`:** sem ela, nenhum backup pode ser lido. Guarde no
   cofre também.

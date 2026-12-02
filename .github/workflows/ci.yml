@@ -176,6 +176,11 @@ jobs:
           BACKUP_TESTE_DESTRUTIVO: sim
         run: npm run supabase:test:backup
 
+      # Espelho do R2 -> estrago -> restauracao, contra um MinIO descartavel
+      # (docker/backup/testar-r2.sh, ADR-0019). Nao usa o stack: so o docker.
+      - name: Backup do R2 (ponta a ponta)
+        run: npm run supabase:test:backup-r2
+
       - name: Encerrar o stack
         if: always()
         run: npm run supabase:down

@@ -57,7 +57,8 @@ crescem com o uso.
   do plano, que pede ADR própria (BP-54.09).
 - `generate-contract-pdf` e `generate-proposal-pdf` passam a gravar no R2.
 - O backup restic da ADR-0009 cobre a VPS, não o R2. Com todos os arquivos no
-  R2, o backup dele vira requisito (BP-54.16).
+  R2, o backup dele vira requisito (BP-54.16, resolvido na
+  [ADR-0019](0019-backup-do-r2-por-espelho.md)).
 - O limite de `FILE_SIZE_LIMIT` e os limites por bucket viram regra da Edge
   Function, por tipo de arquivo.
 - A migração dos arquivos existentes é uma operação de dados em cada ambiente,
