@@ -5961,6 +5961,30 @@ export type Database = {
           },
         ]
       }
+      storage_settings: {
+        Row: {
+          created_at: string
+          id: boolean
+          price_per_gb_month_cents: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: boolean
+          price_per_gb_month_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          price_per_gb_month_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       storage_usage_daily: {
         Row: {
           bytes: number
@@ -6573,6 +6597,14 @@ export type Database = {
           ultimo_envio_em: string
           video_bytes: number
         }[]
+      }
+      admin_armazenamento_definir_preco: {
+        Args: { _centavos: number; _comentario?: string }
+        Returns: Json
+      }
+      admin_armazenamento_evolucao: {
+        Args: { _meses?: number; _org?: string }
+        Returns: Json
       }
       admin_cliente_detalhe: { Args: { _org_id: string }; Returns: Json }
       admin_clientes: {

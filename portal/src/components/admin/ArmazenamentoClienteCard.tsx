@@ -2,17 +2,21 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useArmazenamentoCliente } from "@/hooks/useArmazenamentoAdmin";
+import { useArmazenamentoCliente, useArmazenamentoEvolucao } from "@/hooks/useArmazenamentoAdmin";
 import { formatarTamanho } from "@/lib/armazenamento";
-import { ROTULO_DO_TIPO } from "@/lib/armazenamentoAdmin";
+import { formatarCrescimento, ROTULO_DO_TIPO } from "@/lib/armazenamentoAdmin";
+import { formatCents } from "@/lib/billing";
 import { formatarNumero } from "@/lib/mascaras";
 
 /**
  * Seção "Armazenamento" do detalhe do cliente no /admin (BP-54.03): total no
- * R2, arquivos, divisão por tipo e pendências. Só métricas (D7).
+ * R2, arquivos, divisão por tipo e pendências. Só métricas (D7). Com o
+ * histórico (BP-54.08), crescimento no mês e, para o superadmin, custo estimado.
  */
 export function ArmazenamentoClienteCard({ orgId }: { orgId: string }) {
   const resumo = useArmazenamentoCliente(orgId);
+  const evolucao = useArmazenamentoEvolucao(orgId);
+  const ev = evolucao.data;
   const r = resumo.data;
   const pendencias = r ? r.pendencias.arquivos_com_erro + r.pendencias.envios_parados : 0;
 
@@ -46,6 +50,18 @@ export function ArmazenamentoClienteCard({ orgId }: { orgId: string }) {
                   </dd>
                 </div>
               ))}
+              {ev?.atual && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Crescimento no mês</dt>
+                  <dd className="text-sm tabular-nums">{formatarCrescimento(ev.crescimento_mes_bytes)}</dd>
+                </div>
+              )}
+              {ev?.custo_visivel && ev.custo_centavos !== null && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Custo estimado do mês</dt>
+                  <dd className="text-sm tabular-nums">{formatCents(ev.custo_centavos)}</dd>
+                </div>
+              )}
             </dl>
             {pendencias > 0 && (
               <p className="flex items-start gap-2 text-sm text-destructive">

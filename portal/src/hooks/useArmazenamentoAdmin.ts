@@ -1,8 +1,10 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { AdminActionError } from "@/hooks/usePlatformAdmin";
 import {
   filtrosParaRpc,
+  type EvolucaoDoArmazenamento,
   type ClienteDoArmazenamento,
   type FiltrosDosArquivos,
   type OrdemDosArquivos,
@@ -21,6 +23,7 @@ export const armazenamentoAdminKeys = {
   cliente: (orgId: string) => ["admin", "armazenamento", "cliente", orgId] as const,
   arquivos: (orgId: string, filtros: FiltrosDosArquivos, ordem: OrdemDosArquivos, pagina: number, porPagina: number) =>
     ["admin", "armazenamento", "arquivos", orgId, filtros, ordem, pagina, porPagina] as const,
+  evolucao: (orgId: string | null, meses: number) => ["admin", "armazenamento", "evolucao", orgId, meses] as const,
 };
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -93,5 +96,41 @@ export function useArmazenamentoArquivos(
       if (error) throw error;
       return (data as unknown as PaginaDeArquivos | null) ?? null;
     },
+  });
+}
+
+/**
+ * Série mensal, crescimento no mês e custo estimado (0058), da plataforma
+ * (`orgId` nulo) ou de um cliente. Custo e preço vêm nulos para o suporte.
+ */
+export function useArmazenamentoEvolucao(orgId: string | null, meses = 12) {
+  return useQuery({
+    queryKey: armazenamentoAdminKeys.evolucao(orgId, meses),
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<EvolucaoDoArmazenamento> => {
+      const { data, error } = await supabase.rpc("admin_armazenamento_evolucao", {
+        ...(orgId ? { _org: orgId } : {}),
+        _meses: meses,
+      });
+      if (error) throw error;
+      // jsonb montado pela 0058; o formato está em SCHEMA_NOTES.md.
+      return data as unknown as EvolucaoDoArmazenamento;
+    },
+  });
+}
+
+/** Preço do GB-mês em centavos (nulo limpa), só superadmin, auditado (0058). */
+export function useDefinirPrecoArmazenamento() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ centavos, comentario }: { centavos: number | null; comentario: string }) => {
+      const { error } = await supabase.rpc("admin_armazenamento_definir_preco", {
+        // O tipo gerado não aceita null, mas a função aceita (limpa o preço).
+        _centavos: centavos as number,
+        _comentario: comentario,
+      });
+      if (error) throw new AdminActionError(error.message, error.code);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "armazenamento", "evolucao"] }),
   });
 }

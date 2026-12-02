@@ -160,6 +160,11 @@ tamanho, arquivos e % do total, reaproveitando o agrupamento de
   (`stored_files`) como terceiro tipo; detalhe em `SCHEMA_NOTES.md`.
 - **Custo estimado** (fase 2): preço por GB-mês configurável pelo
   superadmin, na mesma linha dos preços de IA (`/admin/ia/precos`).
+  Entregue na 0058 (BP-54.08): preço em centavos em `storage_settings`,
+  definido pelo superadmin em `/admin/armazenamento` (diálogo "Definir
+  preço", auditado). Custo, crescimento no mês e evolução em 12 meses vêm de
+  `admin_armazenamento_evolucao`; o suporte vê evolução e crescimento, mas
+  não o custo.
 - **Testes** em `supabase/tests/`: membro de organização, owner e anônimo
   recebem erro; suporte e superadmin recebem só métricas; nenhuma função
   devolve URL ou nome sem D-B.
