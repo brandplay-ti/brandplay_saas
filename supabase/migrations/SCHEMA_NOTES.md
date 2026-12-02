@@ -1464,3 +1464,35 @@ Suposições:
   um anexo é editar o contrato).
 - Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
   não têm área: ficam para a BP-54.13/54.14 decidir.
+
+## Histórico diário do armazenamento (0057, BP-54.07)
+
+`storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave
+`(organization_id, dia, tipo)`, `tipo` em `video`/`foto`/`documento`. É a
+base da evolução, do crescimento no mês e do custo estimado da BP-54.08.
+
+- **Quem grava:** só `registrar_uso_de_armazenamento(_dia)`, rodada pelo job
+  `registrar-uso-de-armazenamento` do `pg_cron` às 02:55 UTC (23:55 em
+  Brasília). Não é `SECURITY DEFINER` e não é executável por `anon`,
+  `authenticated` nem `service_role` (molde da 0047). A migration já grava o
+  primeiro dia.
+- **O que conta:** a D5, igual à 0055. Vídeo e foto vêm de objetos `enviado`
+  de `edition_media_objects`, pelo `kind` da mídia; mídia arquivada conta,
+  porque continua no R2. `documento` vem de `stored_files` `enviado` (0056).
+  `objetos` conta objetos (versões), não mídias.
+- **Dia:** data de Brasília. Rodar de novo no mesmo dia sobrescreve a linha;
+  passar `_dia` grava um dia específico (uso à mão por quem opera o banco).
+- **Zeros:** toda organização ganha as três linhas do dia, mesmo sem arquivo,
+  para a série não ter buraco quando o cliente apaga tudo.
+- **Leitura:** dado da plataforma. A policy de SELECT é só do superadmin
+  (`storage_usage_daily_platform_admin_read`, padrão 9); o suporte e as telas
+  leem pelas funções `admin_*` da 0058. Sem escrita para `anon` e
+  `authenticated`, sem `billing_access_restrictive`, e na lista de exceções do
+  teste (m) de `supabase/tests/cobranca.sql`.
+- **Exclusão:** a organização apagada leva o histórico (`on delete cascade`).
+
+Testes em `supabase/tests/historico_armazenamento.sql`.
+
+Suposição: o histórico começa no dia em que a 0057 é aplicada. Não há como
+reconstruir os dias anteriores com fidelidade (objeto apagado não deixa
+rastro), então a série não é preenchida para trás.

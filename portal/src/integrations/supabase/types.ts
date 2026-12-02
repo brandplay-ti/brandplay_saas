@@ -5961,6 +5961,44 @@ export type Database = {
           },
         ]
       }
+      storage_usage_daily: {
+        Row: {
+          bytes: number
+          created_at: string
+          dia: string
+          objetos: number
+          organization_id: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          bytes?: number
+          created_at?: string
+          dia: string
+          objetos?: number
+          organization_id: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          dia?: string
+          objetos?: number
+          organization_id?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_usage_daily_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stored_files: {
         Row: {
           area: string
@@ -7094,6 +7132,10 @@ export type Database = {
       recusar_convite_de_organizacao: {
         Args: { _invite_id: string }
         Returns: undefined
+      }
+      registrar_uso_de_armazenamento: {
+        Args: { _dia?: string }
+        Returns: number
       }
       relatorio_slug: { Args: { _titulo: string }; Returns: string }
       report_landing_acesso: {
