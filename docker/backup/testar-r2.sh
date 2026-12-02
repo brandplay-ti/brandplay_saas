@@ -1,11 +1,16 @@
 #!/usr/bin/env sh
 # Teste de ponta a ponta do espelho do R2 e da restauracao (ADR-0019,
-# docs/runbooks/backup-r2.md), contra um MinIO DESCARTAVEL no papel do R2 — a
-# mesma imagem do profile `midia` (`npm run supabase:midia`), mas em container,
-# rede e volumes proprios. Nao toca no stack local nem no bucket de dev.
+# docs/runbooks/backup-r2.md), contra um Garage DESCARTAVEL no papel do R2, em
+# container, rede e volumes proprios. Nao toca no stack local nem no bucket de
+# dev.
 #
-#   1. cria o bucket, uma chave SO LEITURA (a do espelho) e uma de escrita (a
-#      da restauracao), e prova que a de leitura nao escreve;
+# Garage, e nao o MinIO do profile `midia`: as imagens do MinIO sairam dos
+# registros publicos (Docker Hub e quay.io), e o Garage tem o que o teste
+# precisa provar, permissao por chave e por bucket (leitura ou escrita).
+#
+#   1. cria os buckets, uma chave SO LEITURA de um deles (a do espelho) e uma
+#      de escrita (a da restauracao), e prova que a de leitura nao escreve nem
+#      le o outro bucket;
 #   2. envia objetos com metadados, um deles em multipart;
 #   3. espelha e confere o conteudo (md5) e o content-type no espelho;
 #   4. apaga, substitui e cria objetos; confere que o apagado e a versao
@@ -28,43 +33,43 @@ export MSYS_NO_PATHCONV=1
 RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && { pwd -W 2>/dev/null || pwd; })"
 P="brandplay-teste-r2-$$"
 REDE="$P-rede"
-MINIO="$P-minio"
+S3="$P-garage"
+S3_CONF_VOL="$P-garage-conf"
 ESPELHO_VOL="$P-espelho"
 ESTADO_VOL="$P-estado"
 IMAGEM="brandplay-backup:teste-r2"
-MINIO_IMAGEM="minio/minio:RELEASE.2025-09-07T16-13-09Z"
-MC_IMAGEM="minio/mc:RELEASE.2025-08-13T08-35-41Z"
+GARAGE_IMAGEM="dxflrs/garage:v2.1.0"
+ENDPOINT="http://s3:3900"
 
 BUCKET=brandplay-midia-teste
 ENSAIO=brandplay-midia-ensaio
-ROOT_USER=raiz-teste
-ROOT_SENHA=senha-raiz-de-teste
-LEITOR=espelho-leitor
-LEITOR_SENHA=senha-do-leitor-de-teste
-ESCRITOR=restauracao-escritor
-ESCRITOR_SENHA=senha-do-escritor-de-teste
+# Formato de chave do Garage: GK + 24 hex, segredo de 64 hex. Valores so deste
+# teste.
+LEITOR="GK$(printf '%024x' 1)"
+LEITOR_SENHA="$(printf '%064x' 2)"
+ESCRITOR="GK$(printf '%024x' 3)"
+ESCRITOR_SENHA="$(printf '%064x' 4)"
 
 passo() { echo; echo "==> $*"; }
 falha() { echo "FALHA: $*" >&2; exit 1; }
 
 limpar() {
   codigo=$?
-  docker rm -f "$MINIO" >/dev/null 2>&1 || true
-  docker volume rm "$ESPELHO_VOL" "$ESTADO_VOL" >/dev/null 2>&1 || true
+  docker rm -f "$S3" >/dev/null 2>&1 || true
+  docker volume rm "$ESPELHO_VOL" "$ESTADO_VOL" "$S3_CONF_VOL" >/dev/null 2>&1 || true
   docker network rm "$REDE" >/dev/null 2>&1 || true
   [ "$codigo" -eq 0 ] && echo && echo "OK: espelho do R2 e restauracao conferidos de ponta a ponta."
   exit "$codigo"
 }
 trap limpar EXIT
 
-# mc com o alias `local` (usuario raiz do MinIO).
-mc() {
-  docker run --rm --network "$REDE" -e MC_HOST_local="http://$ROOT_USER:$ROOT_SENHA@minio:9000" \
-    "$MC_IMAGEM" "$@"
-}
+# Administracao do Garage (buckets, chaves, permissoes).
+garage() { docker exec "$S3" /garage "$@" 2>/dev/null; }
 
-# Um container da imagem de backup com o espelho montado e o MinIO no papel
-# do R2. O comando vai como script de sh; variaveis extras com -e antes.
+# Um container da imagem de backup com o espelho montado e o Garage no papel
+# do R2. O remoto `t:` usa a chave de escrita, para o teste preparar e
+# conferir os buckets. O comando vai como script de sh; variaveis extras com
+# -e antes.
 #   na_imagem [-e VAR=valor ...] -- '<script>'
 na_imagem() {
   extras=""
@@ -73,12 +78,13 @@ na_imagem() {
   # shellcheck disable=SC2086 # extras sao pares `-e VAR=valor` sem espaco
   docker run --rm --network "$REDE" \
     -v "$ESPELHO_VOL:/espelho" -v "$ESTADO_VOL:/estado" \
-    -e ESPELHO_R2_ENDPOINT=http://minio:9000 \
+    -e ESPELHO_R2_ENDPOINT="$ENDPOINT" \
     -e ESPELHO_R2_BUCKET="$BUCKET" \
     -e ESPELHO_R2_ACCESS_KEY_ID="$LEITOR" \
     -e ESPELHO_R2_SECRET_ACCESS_KEY="$LEITOR_SENHA" \
-    -e RCLONE_CONFIG_T_TYPE=s3 -e RCLONE_CONFIG_T_PROVIDER=Minio \
-    -e RCLONE_CONFIG_T_ENDPOINT=http://minio:9000 \
+    -e RCLONE_CONFIG_T_TYPE=s3 -e RCLONE_CONFIG_T_PROVIDER=Other \
+    -e RCLONE_CONFIG_T_ENDPOINT="$ENDPOINT" -e RCLONE_CONFIG_T_REGION=us-east-1 \
+    -e RCLONE_CONFIG_T_FORCE_PATH_STYLE=true \
     -e RCLONE_CONFIG_T_ACCESS_KEY_ID="$ESCRITOR" \
     -e RCLONE_CONFIG_T_SECRET_ACCESS_KEY="$ESCRITOR_SENHA" \
     $extras --entrypoint sh "$IMAGEM" -c "$1"
@@ -103,40 +109,57 @@ envia() { # envia <chave> <MiB> <content-type> [semente]
     rclone copyto /tmp/o 't:$BUCKET/$1' --header-upload 'Content-Type: $3' \
       --s3-upload-cutoff 5M --s3-chunk-size 5M"
 }
+# apaga <caminho>   objeto, ou tudo sob o prefixo ("" = o bucket inteiro)
+apaga() { na_imagem -- "rclone delete 't:$BUCKET/$1'"; }
 
-passo "imagem de backup e MinIO descartavel"
+passo "imagem de backup e Garage descartavel"
 docker build -q -t "$IMAGEM" "$RAIZ/docker/backup" >/dev/null
 docker network create "$REDE" >/dev/null
 docker volume create "$ESPELHO_VOL" >/dev/null
 docker volume create "$ESTADO_VOL" >/dev/null
-docker run -d --name "$MINIO" --network "$REDE" --network-alias minio \
-  -e MINIO_ROOT_USER="$ROOT_USER" -e MINIO_ROOT_PASSWORD="$ROOT_SENHA" \
-  "$MINIO_IMAGEM" server /data >/dev/null
+docker volume create "$S3_CONF_VOL" >/dev/null
+# A imagem do Garage nao tem shell: a configuracao e escrita pela de backup.
+docker run --rm -v "$S3_CONF_VOL:/c" --entrypoint sh "$IMAGEM" -c 'cat > /c/garage.toml <<TOML
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")"
+[s3_api]
+s3_region = "us-east-1"
+api_bind_addr = "[::]:3900"
+TOML'
+docker run -d --name "$S3" --network "$REDE" --network-alias s3 \
+  -v "$S3_CONF_VOL:/etc/garage" -e GARAGE_CONFIG_FILE=/etc/garage/garage.toml \
+  "$GARAGE_IMAGEM" /garage server >/dev/null
+NO=""
 for _ in $(seq 1 30); do
-  mc ready local >/dev/null 2>&1 && break
+  NO="$(garage status | awk '/^[0-9a-f]{16}/ { print $1; exit }')" || true
+  [ -n "$NO" ] && break
   sleep 1
 done
-mc ready local >/dev/null || falha "o MinIO nao subiu"
+[ -n "$NO" ] || falha "o Garage nao subiu"
+garage layout assign -z teste -c 1G "$NO" >/dev/null
+garage layout apply --version 1 >/dev/null || falha "o Garage nao aceitou o layout"
 
 passo "buckets e chaves: leitura so no bucket (espelho), escrita nos dois (restauracao)"
-mc mb -q "local/$BUCKET" "local/$ENSAIO" >/dev/null
-docker run --rm --network "$REDE" -e MC_HOST_local="http://$ROOT_USER:$ROOT_SENHA@minio:9000" \
-  --entrypoint sh "$MC_IMAGEM" -c "
-    cat > /tmp/leitura.json <<JSON
-{\"Version\":\"2012-10-17\",\"Statement\":[
- {\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucket\",\"s3:GetBucketLocation\"],\"Resource\":[\"arn:aws:s3:::$BUCKET\"]},
- {\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$BUCKET/*\"]}]}
-JSON
-    mc admin user add local $LEITOR $LEITOR_SENHA >/dev/null &&
-    mc admin user add local $ESCRITOR $ESCRITOR_SENHA >/dev/null &&
-    mc admin policy create local espelho-leitura /tmp/leitura.json >/dev/null &&
-    mc admin policy attach local espelho-leitura --user $LEITOR >/dev/null &&
-    mc admin policy attach local readwrite --user $ESCRITOR >/dev/null"
-if na_imagem -- "echo x > /tmp/x && RCLONE_CONFIG_T_ACCESS_KEY_ID=$LEITOR RCLONE_CONFIG_T_SECRET_ACCESS_KEY=$LEITOR_SENHA \
-  rclone copyto /tmp/x t:$BUCKET/intruso" 2>/dev/null; then
+for b in "$BUCKET" "$ENSAIO"; do garage bucket create "$b" >/dev/null; done
+garage key import --yes -n espelho-leitor "$LEITOR" "$LEITOR_SENHA" >/dev/null
+garage key import --yes -n restauracao-escritor "$ESCRITOR" "$ESCRITOR_SENHA" >/dev/null
+garage bucket allow --read "$BUCKET" --key espelho-leitor >/dev/null
+for b in "$BUCKET" "$ENSAIO"; do
+  garage bucket allow --read --write "$b" --key restauracao-escritor >/dev/null
+done
+COMO_LEITOR="RCLONE_CONFIG_T_ACCESS_KEY_ID=$LEITOR RCLONE_CONFIG_T_SECRET_ACCESS_KEY=$LEITOR_SENHA"
+if na_imagem -- "echo x > /tmp/x && $COMO_LEITOR rclone copyto /tmp/x t:$BUCKET/intruso --retries 1 --low-level-retries 1" 2>/dev/null; then
   falha "a chave do espelho conseguiu escrever no bucket"
 fi
-echo "a chave do espelho e so leitura, como esperado"
+if na_imagem -- "$COMO_LEITOR rclone lsf t:$ENSAIO --retries 1 --low-level-retries 1" 2>/dev/null; then
+  falha "a chave do espelho conseguiu ler outro bucket"
+fi
+echo "a chave do espelho e so leitura e so do bucket, como esperado"
 
 passo "objetos de referencia (um multipart, com content-type)"
 envia "org-a/proj-1/ed-1/midia-1/original" 12 video/mp4
@@ -156,7 +179,7 @@ $ESPELHO"
 echo "espelho identico ao bucket"
 
 passo "apaga, substitui e cria no bucket"
-mc rm -q "local/$BUCKET/org-a/proj-1/ed-1/midia-2/relatorio" >/dev/null
+apaga org-a/proj-1/ed-1/midia-2/relatorio
 envia "org-b/proj-9/ed-3/midia-7/original" 2 application/pdf v2
 envia "org-c/proj-2/ed-1/midia-1/original" 1 video/mp4
 REFERENCIA="$(impressao "$BUCKET")"
@@ -173,7 +196,7 @@ espelhar
 echo "apagado e versao antiga em antigos/; rodada sem mudanca nao copia nada"
 
 passo "bucket esvaziado: a trava de exclusao em massa recusa a rodada"
-mc rm -q --recursive --force "local/$BUCKET" >/dev/null
+apaga ""
 if espelhar -e ESPELHO_MAX_APAGAR=2; then
   falha "o espelho aceitou apagar o bucket inteiro"
 fi

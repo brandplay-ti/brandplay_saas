@@ -186,16 +186,21 @@ não apaga objeto concluído) ou, se apagados desde então, em `antigos/`:
 
 ## Teste local
 
-O teste de ponta a ponta usa um MinIO descartável (a mesma imagem do profile
-`midia`, em container, rede e volumes próprios). Não precisa do stack do
-Supabase de pé e não toca no bucket de dev:
+O teste de ponta a ponta usa um [Garage](https://garagehq.deuxfleurs.fr/)
+descartável no papel do R2, em container, rede e volumes próprios. Não precisa
+do stack do Supabase de pé e não toca no bucket de dev:
 
 ```bash
 npm run supabase:test:backup-r2
 ```
 
-Ele cria uma chave só leitura e uma de escrita no MinIO, prova que a de
-leitura não escreve, envia objetos (um multipart, com `content-type`),
+Garage, e não o MinIO do profile `midia`: as imagens do MinIO saíram do
+Docker Hub e do quay.io (o `docker pull` falha numa máquina sem cache, como a
+do CI), e o Garage dá permissão por chave e por bucket, que é o que prova a
+chave só leitura.
+
+Ele cria uma chave só leitura de um bucket e uma de escrita no Garage, prova
+que a de leitura não escreve nem lê o outro bucket, envia objetos (um multipart, com `content-type`),
 espelha, apaga e substitui objetos, esvazia o bucket para disparar a trava,
 restaura por prefixo, completo, os apagados e em outro bucket, conferindo o
 md5 de cada objeto e o `content-type`, e testa a retenção e a agenda. Roda no

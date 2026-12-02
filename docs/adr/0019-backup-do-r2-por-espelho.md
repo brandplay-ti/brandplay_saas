@@ -91,7 +91,8 @@ O que pesa na escolha:
    outro estão em `antigos/`. Restaurar o banco de um dia acha os objetos
    dele.
 10. **Teste de ponta a ponta no CI** (`docker/backup/testar-r2.sh`), contra
-    um MinIO descartável no papel do R2: chave do espelho só leitura, objeto
+    um Garage descartável no papel do R2 (as imagens do MinIO do profile
+    `midia` saíram dos registros públicos): chave do espelho só leitura, objeto
     multipart, versões em `antigos/`, trava de exclusão em massa, simulação,
     recusa da chave só leitura na restauração, prefixo, restauração completa
     com md5 e `content-type` conferidos, `--apagados-desde` sem sobrescrever
