@@ -34,6 +34,18 @@ Deno.test("chaveValida: só a chave montada pela 0049", () => {
   assertFalse(chaveValida(`/${CHAVE}`));
 });
 
+Deno.test("chaveValida: também a chave dos demais arquivos (0056)", () => {
+  const [org, dono, arquivo] = CHAVE.split("/");
+  assert(chaveValida(`${org}/contratos/${dono}/${arquivo}`));
+  assert(chaveValida(`${org}/brandtrack/${dono}/${arquivo}`));
+  assert(chaveValida(`${org}/marca/${arquivo}`));
+  assertFalse(chaveValida(`${org}/contratos/${dono}`), "prefixo do dono apagaria todos os arquivos dele");
+  assertFalse(chaveValida(`${org}/contratos`));
+  assertFalse(chaveValida(`${org}/fotos/${dono}/${arquivo}`), "área fora da lista");
+  assertFalse(chaveValida(`${org}/marca/${dono}/${arquivo}`), "marca não tem dono no caminho");
+  assertFalse(chaveValida(`${org}/contratos/${dono}/${arquivo}/x`));
+});
+
 Deno.test("decidir: restore cancela, chave estranha é recusada, o resto apaga", () => {
   assertEquals(decidir(item(), true).acao, "cancelar");
   assertEquals(decidir(item("lixo"), false).acao, "recusar");

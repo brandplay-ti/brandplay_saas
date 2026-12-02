@@ -2,6 +2,8 @@
 // banco: a Edge Function `limpar-r2-orfaos` busca a fila, chama o R2 e usa
 // estas funções para decidir o que fazer com cada item.
 
+import { AREAS } from "./arquivos_r2.ts";
+
 /** Itens por chamada. O job roda uma vez por dia; o que sobrar fica para o dia seguinte. */
 export const LOTE = 200;
 /** Depois disso o item para de ser tentado e fica com o último erro para o operador. */
@@ -34,16 +36,21 @@ export function lerBearer(cabecalho: string | null): string | null {
 }
 
 /**
- * Chave de objeto que esta limpeza pode apagar: a montada pelo gatilho da
- * 0049 (`<org>/<projeto>/<edicao>/<midia>/<variante>`, identificadores em
- * minúsculas). Qualquer outra coisa na fila é recusada, para um erro de
- * gravação não virar remoção em massa.
+ * Chave de objeto que esta limpeza pode apagar, identificadores em
+ * minúsculas:
+ *   - mídia da edição, gatilho da 0049: `<org>/<projeto>/<edicao>/<midia>/<variante>`;
+ *   - demais arquivos, gatilho da 0056: `<org>/<area>/<dono>/<arquivo>`, e
+ *     `<org>/marca/<arquivo>` na marca.
+ * Qualquer outra coisa na fila é recusada, para um erro de gravação não virar
+ * remoção em massa.
  */
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const CHAVE = new RegExp(`^${UUID}/${UUID}/${UUID}/${UUID}/[a-z0-9][a-z0-9-]{0,62}$`);
+const CHAVE_DA_MIDIA = new RegExp(`^${UUID}/${UUID}/${UUID}/${UUID}/[a-z0-9][a-z0-9-]{0,62}$`);
+const AREAS_COM_DONO = AREAS.filter((a) => a !== "marca").join("|");
+const CHAVE_DE_ARQUIVO = new RegExp(`^${UUID}/((${AREAS_COM_DONO})/${UUID}|marca)/${UUID}$`);
 
 export function chaveValida(chave: string): boolean {
-  return CHAVE.test(chave);
+  return CHAVE_DA_MIDIA.test(chave) || CHAVE_DE_ARQUIVO.test(chave);
 }
 
 /**
@@ -66,8 +73,8 @@ export type Decisao =
  *   - senão → apagar no R2.
  */
 export function decidir(item: ItemDaFila, chaveAindaNoBanco: boolean): Decisao {
-  if (chaveAindaNoBanco) return { acao: "cancelar", motivo: "a chave voltou a existir em edition_media_objects" };
-  if (!chaveValida(item.object_key)) return { acao: "recusar", motivo: "chave fora do formato da 0049" };
+  if (chaveAindaNoBanco) return { acao: "cancelar", motivo: "a chave voltou a existir no banco" };
+  if (!chaveValida(item.object_key)) return { acao: "recusar", motivo: "chave fora do formato da 0049 e da 0056" };
   return { acao: "apagar" };
 }
 
