@@ -123,6 +123,22 @@ tamanho, arquivos e % do total, reaproveitando o agrupamento de
 - envios por mês;
 - envios por usuário, só com D-B (é dado pessoal).
 
+### 3.4 O que a fase 1 entregou (BP-54.03–05)
+
+- Telas em `AdminArmazenamento.tsx`, `AdminArmazenamentoCliente.tsx` e o card
+  `ArmazenamentoClienteCard.tsx`, abertas ao superadmin e ao suporte (D7). Os
+  cálculos de tela (filtros, ordenação, indicadores, árvore, CSV) ficam em
+  `lib/armazenamentoAdmin.ts`, com testes.
+- A lista de clientes vem inteira do banco e é filtrada na tela, como a de
+  Clientes. A de arquivos é filtrada e paginada no servidor (50 por página).
+- O arquivo aparece pelo id curto (8 caracteres), sem nome, miniatura nem link.
+- Ficaram para depois: filtro por **pasta** (sem nome de pasta, a tela não tem
+  como oferecer a lista; volta com a D-B), crescimento no mês, custo estimado e
+  evolução em 12 meses (fase 2), coluna "Documentos" (fase 3) e envios por
+  usuário (D-B).
+- O limite de "clientes acima de X GB" é uma preferência da tela
+  (`useFiltroSalvo`), não uma regra do banco; o limite por plano é a fase 4.
+
 ## 4. Banco e servidor
 
 - **Funções** `admin_armazenamento_clientes(filtros)`,

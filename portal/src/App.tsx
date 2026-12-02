@@ -74,6 +74,8 @@ const AdminAiPrecos = lazyPage(() => import("./pages/admin/AdminAiPrecos"));
 const AdminTeam = lazyPage(() => import("./pages/admin/AdminTeam"));
 const AdminFailureLogs = lazyPage(() => import("./pages/admin/AdminFailureLogs"));
 const AdminBancadaVideo = lazyPage(() => import("./pages/admin/AdminBancadaVideo"));
+const AdminArmazenamento = lazyPage(() => import("./pages/admin/AdminArmazenamento"));
+const AdminArmazenamentoCliente = lazyPage(() => import("./pages/admin/AdminArmazenamentoCliente"));
 const NotFound = lazyPage(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient();
@@ -159,6 +161,8 @@ const App = () => (
             <Route index element={<SomenteSuperadmin><AdminOverview /></SomenteSuperadmin>} />
             <Route path="clientes" element={<AdminClients />} />
             <Route path="clientes/:id" element={<AdminClientDetail />} />
+            <Route path="armazenamento" element={<AdminArmazenamento />} />
+            <Route path="armazenamento/:orgId" element={<AdminArmazenamentoCliente />} />
             <Route path="planos" element={<SomenteSuperadmin><AdminPlans /></SomenteSuperadmin>} />
             <Route path="faturamento" element={<SomenteSuperadmin><AdminRevenue /></SomenteSuperadmin>} />
             <Route path="ia" element={<SomenteSuperadmin><AdminAi /></SomenteSuperadmin>} />
