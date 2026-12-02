@@ -517,7 +517,10 @@ begin
        'ai_credentials',
        -- Fila de objetos órfãos no R2: dado da plataforma, sem acesso pela
        -- API; a organização pode já ter sido excluída (0053).
-       'r2_orphan_objects'
+       'r2_orphan_objects',
+       -- Histórico diário do armazenamento: dado da plataforma, só o
+       -- superadmin lê e só o job grava (0057).
+       'storage_usage_daily'
      ])
      and not exists (
        select 1 from pg_policy p

@@ -1464,3 +1464,69 @@ Suposições:
   um anexo é editar o contrato).
 - Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
   não têm área: ficam para a BP-54.13/54.14 decidir.
+
+## Histórico diário do armazenamento (0057, BP-54.07)
+
+`storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave
+`(organization_id, dia, tipo)`, `tipo` em `video`/`foto`/`documento`. É a
+base da evolução, do crescimento no mês e do custo estimado da BP-54.08.
+
+- **Quem grava:** só `registrar_uso_de_armazenamento(_dia)`, rodada pelo job
+  `registrar-uso-de-armazenamento` do `pg_cron` às 02:55 UTC (23:55 em
+  Brasília). Não é `SECURITY DEFINER` e não é executável por `anon`,
+  `authenticated` nem `service_role` (molde da 0047). A migration já grava o
+  primeiro dia.
+- **O que conta:** a D5, igual à 0055. Vídeo e foto vêm de objetos `enviado`
+  de `edition_media_objects`, pelo `kind` da mídia; mídia arquivada conta,
+  porque continua no R2. `documento` vem de `stored_files` `enviado` (0056).
+  `objetos` conta objetos (versões), não mídias.
+- **Dia:** data de Brasília. Rodar de novo no mesmo dia sobrescreve a linha;
+  passar `_dia` grava um dia específico (uso à mão por quem opera o banco).
+- **Zeros:** toda organização ganha as três linhas do dia, mesmo sem arquivo,
+  para a série não ter buraco quando o cliente apaga tudo.
+- **Leitura:** dado da plataforma. A policy de SELECT é só do superadmin
+  (`storage_usage_daily_platform_admin_read`, padrão 9); o suporte e as telas
+  leem pelas funções `admin_*` da 0058. Sem escrita para `anon` e
+  `authenticated`, sem `billing_access_restrictive`, e na lista de exceções do
+  teste (m) de `supabase/tests/cobranca.sql`.
+- **Exclusão:** a organização apagada leva o histórico (`on delete cascade`).
+
+Testes em `supabase/tests/historico_armazenamento.sql`.
+
+Suposição: o histórico começa no dia em que a 0057 é aplicada. Não há como
+reconstruir os dias anteriores com fidelidade (objeto apagado não deixa
+rastro), então a série não é preenchida para trás.
+
+## Evolução e custo do armazenamento (0058, BP-54.08)
+
+- `storage_settings`: linha única (`id boolean` = `true`) com
+  `price_per_gb_month_cents` (centavos de real por GB-mês, 0 a 100.000; nulo =
+  não configurado). RLS ligada, nenhuma policy, tudo revogado de `anon` e
+  `authenticated`: só as funções abaixo leem e gravam. Não tem
+  `organization_id`, então não entra no teste (m) da cobrança.
+- `admin_armazenamento_definir_preco(_centavos, _comentario)`: só o
+  superadmin (`platform_admin_require()`). Nulo limpa o preço. Grava em
+  `platform_admin_audit_log` a ação `armazenamento_preco_alterado` com o antes
+  e o depois.
+- `admin_armazenamento_evolucao(_org default null, _meses default 12)`:
+  equipe da plataforma (`platform_staff_require()`); `_org` nulo é a
+  plataforma inteira; `_meses` de 1 a 36. Devolve jsonb
+  `{ meses, serie: [{ mes 'AAAA-MM', dia, bytes, video_bytes, foto_bytes,
+  documento_bytes }], atual: { dia, bytes } | null, base_do_mes: { dia, bytes }
+  | null, crescimento_mes_bytes, custo_visivel, preco_gb_mes_centavos,
+  custo_centavos }`.
+  - O mês vale o último dia registrado nele (0057). Mês sem registro vem com
+    `bytes` nulo, para o gráfico mostrar o buraco.
+  - Crescimento no mês = último registro − último registro antes do mês de
+    Brasília. Se o histórico começou neste mês, a base é o primeiro registro
+    do mês.
+  - Custo = GB atuais (10^9 bytes, D1) × preço, arredondado em centavos: o
+    custo de um mês inteiro com o volume de hoje, não rateado por dia.
+  - Custo e preço só para o superadmin. Para o suporte, `custo_visivel` é
+    `false` e os dois vêm nulos, como no faturamento.
+
+Testes em `supabase/tests/custo_armazenamento.sql`.
+
+Suposição: centavos bastam para o preço. O R2 cobra em torno de US$ 0,015 por
+GB-mês, ou poucos centavos de real; o arredondamento do preço pesa mais que o
+do custo. Se precisar de mais casas, a troca é uma coluna nova em migration.

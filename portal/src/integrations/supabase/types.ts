@@ -5961,6 +5961,68 @@ export type Database = {
           },
         ]
       }
+      storage_settings: {
+        Row: {
+          created_at: string
+          id: boolean
+          price_per_gb_month_cents: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: boolean
+          price_per_gb_month_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          price_per_gb_month_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      storage_usage_daily: {
+        Row: {
+          bytes: number
+          created_at: string
+          dia: string
+          objetos: number
+          organization_id: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          bytes?: number
+          created_at?: string
+          dia: string
+          objetos?: number
+          organization_id: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          dia?: string
+          objetos?: number
+          organization_id?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_usage_daily_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stored_files: {
         Row: {
           area: string
@@ -6536,6 +6598,14 @@ export type Database = {
           video_bytes: number
         }[]
       }
+      admin_armazenamento_definir_preco: {
+        Args: { _centavos: number; _comentario?: string }
+        Returns: Json
+      }
+      admin_armazenamento_evolucao: {
+        Args: { _meses?: number; _org?: string }
+        Returns: Json
+      }
       admin_cliente_detalhe: { Args: { _org_id: string }; Returns: Json }
       admin_clientes: {
         Args: never
@@ -7094,6 +7164,10 @@ export type Database = {
       recusar_convite_de_organizacao: {
         Args: { _invite_id: string }
         Returns: undefined
+      }
+      registrar_uso_de_armazenamento: {
+        Args: { _dia?: string }
+        Returns: number
       }
       relatorio_slug: { Args: { _titulo: string }; Returns: string }
       report_landing_acesso: {

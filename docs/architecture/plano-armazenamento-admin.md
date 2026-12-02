@@ -156,8 +156,15 @@ tamanho, arquivos e % do total, reaproveitando o agrupamento de
   (ADR-0014). Dado da plataforma: policy de leitura do superadmin, sem
   escrita para `authenticated`, e entrada na lista de exceções do teste `(m)`
   de `supabase/tests/cobranca.sql`.
+  Entregue na 0057 (BP-54.07): job às 23:55 em Brasília, com documentos
+  (`stored_files`) como terceiro tipo; detalhe em `SCHEMA_NOTES.md`.
 - **Custo estimado** (fase 2): preço por GB-mês configurável pelo
   superadmin, na mesma linha dos preços de IA (`/admin/ia/precos`).
+  Entregue na 0058 (BP-54.08): preço em centavos em `storage_settings`,
+  definido pelo superadmin em `/admin/armazenamento` (diálogo "Definir
+  preço", auditado). Custo, crescimento no mês e evolução em 12 meses vêm de
+  `admin_armazenamento_evolucao`; o suporte vê evolução e crescimento, mas
+  não o custo.
 - **Testes** em `supabase/tests/`: membro de organização, owner e anônimo
   recebem erro; suporte e superadmin recebem só métricas; nenhuma função
   devolve URL ou nome sem D-B.

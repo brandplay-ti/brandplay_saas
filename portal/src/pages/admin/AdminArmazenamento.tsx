@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EvolucaoDoArmazenamento } from "@/components/admin/EvolucaoDoArmazenamento";
 import { StatTile } from "@/components/admin/StatTile";
 import { FiltrosMobile } from "@/components/common/FiltrosMobile";
 import { ListaResponsiva, type ColunaDaLista } from "@/components/common/ListaResponsiva";
@@ -16,7 +17,7 @@ import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { NumberInput } from "@/components/NumberInput";
 import { useArmazenamentoClientes } from "@/hooks/useArmazenamentoAdmin";
-import { useAdminPlans } from "@/hooks/usePlatformAdmin";
+import { useAdminPlans, usePlatformRole } from "@/hooks/usePlatformAdmin";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { formatarTamanho } from "@/lib/armazenamento";
@@ -56,6 +57,7 @@ const AdminArmazenamento = () => {
   const isMobile = useIsMobile();
   const clientes = useArmazenamentoClientes();
   const planos = useAdminPlans();
+  const { isPlatformAdmin } = usePlatformRole();
 
   const [busca, setBusca] = useFiltroSalvo(TELA, "busca", "", ESCOPO);
   const [planId, setPlanId] = useFiltroSalvo(TELA, "planId", "todos", ESCOPO);
@@ -290,6 +292,8 @@ const AdminArmazenamento = () => {
             </Card>
             <StatTile label="Clientes com erro de envio" value={formatarNumero(indicadores.comErro)} hint="Erro ou envio parado há mais de 24 h" icon={TriangleAlert} />
           </div>
+
+          <EvolucaoDoArmazenamento orgId={null} editarPreco={isPlatformAdmin} />
 
           {maiores.length > 0 && (
             <Card>
