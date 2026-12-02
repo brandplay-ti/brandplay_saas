@@ -66,7 +66,9 @@ Depois de criar, em **Settings** do bucket:
 
 ### 3. CORS (repita por bucket)
 
-**Settings → CORS policy**, com a origem do ambiente da tabela:
+**Settings → CORS policy**, com a origem do ambiente da tabela. É o endereço
+do **portal** (`teste.brandplay.com.br`), não o da API do Supabase
+(`db.teste...`): quem fala com o R2 pela URL assinada é o navegador.
 
 ```json
 [
@@ -354,9 +356,10 @@ nem muda a configuração do bucket):
   `functions` apontando para o bucket, passou nos 3 cenários: vídeo de 70 MiB
   em duas partes, foto com a versão de relatório e retomada depois de
   recarregar.
-- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem a política, o R2
-  responde 403 com `CORS not configured for this bucket`, e o envio pelo
-  navegador falha mesmo com a função assinando certo:
+- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem
+  a política **ou com a origem fora dela**, o R2 responde 403 com a mesma
+  mensagem, `CORS not configured for this bucket`, e o envio pelo navegador
+  falha mesmo com a função assinando certo:
 
   ```bash
   curl -si -X OPTIONS -H "Origin: http://localhost:8080" \
@@ -369,9 +372,19 @@ nem muda a configuração do bucket):
   PUT, GET e HEAD dão 200 no `-dev` e **403** no `-hml` e no `-prd`. A
   primeira chave de dev, criada com escopo "All buckets", abria os três
   buckets. Foi trocada e apagada.
-- Ainda falta configurar o CORS do `-hml` e do `-prd` (passo 3, com a origem
-  do ambiente; produção sem `localhost`) e conferir o lifecycle neles. Os
-  dois respondem `CORS not configured for this bucket`.
+- CORS conferido por preflight em 2026-12-01: o `-hml` libera só
+  `https://teste.brandplay.com.br`, e o `-prd` só `https://brandplay.com.br`
+  e `https://www.brandplay.com.br`, com `GET`, `PUT` e `HEAD`. `localhost`,
+  o outro ambiente e uma origem qualquer recebem 403. O `ETag` exposto não
+  aparece no preflight (só na resposta do PUT, que exige a chave do bucket);
+  a política salva o inclui.
+- **A origem é a do portal, não a da API.** A primeira política dos dois
+  buckets usava `db.teste.brandplay.com.br` e `db.brandplay.com.br`, o
+  endereço do Supabase. Quem envia as partes ao R2 e lê o `ETag` é o
+  navegador, na página do portal; a `midia-r2` fala com o R2 de servidor para
+  servidor, sem CORS.
+- Falta conferir no painel o lifecycle do `-hml` e do `-prd` ("Abort
+  incomplete multipart uploads after 7 days").
 
 **Conferir a restrição de uma chave nova:** com a chave de um ambiente, um
 PUT assinado em outro bucket tem de dar **403**. 404 quer dizer que o bucket
