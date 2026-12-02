@@ -52,6 +52,9 @@ async function abrir(page: Page, caminho: string) {
   }).toPass({ timeout: 30_000 });
 }
 
+/** Texto literal dentro de uma RegExp. */
+const escaparRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Falha o teste em qualquer resposta >= 400 da API do Supabase. */
 function vigiarErros(page: Page) {
   const erros: string[] = [];
@@ -143,16 +146,19 @@ test.describe("Armazenamento no /admin @mobile", () => {
     await abrir(page, "/admin/armazenamento");
     await expect(page.getByRole("heading", { name: "Armazenamento" })).toBeVisible();
     await page.getByLabel("Buscar").fill(nomeDaOrganizacao);
-    // No celular a lista é de cartões, não tabela.
+    // No celular a lista é de cartões, não tabela. O cartão é achado pelo
+    // papel: o gráfico (recharts) mede os rótulos num span oculto com o mesmo
+    // texto, e um getByText cru casa os dois.
     await expect(page.getByRole("table")).toHaveCount(0);
-    await expect(page.getByText(nomeDaOrganizacao, { exact: true })).toBeVisible();
+    const cartao = page.getByRole("button", { name: new RegExp(`^${escaparRegex(nomeDaOrganizacao)}`) });
+    await expect(cartao).toBeVisible();
 
     await page.getByRole("button", { name: /^Filtros/ }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByLabel("Ordenar por")).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByText(nomeDaOrganizacao, { exact: true }).click();
+    await cartao.click();
     await expect(page).toHaveURL(new RegExp(`/admin/armazenamento/${sessao.orgId}$`));
     await expect(page.getByText("Por projeto e edição")).toBeVisible();
 
