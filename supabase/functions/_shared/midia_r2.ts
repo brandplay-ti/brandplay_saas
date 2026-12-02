@@ -83,6 +83,34 @@ export function normalizarEtag(valor: unknown): string | null {
   return `"${limpo.toLowerCase()}"`;
 }
 
+/** Números de parte para assinar: 1 a 100 por pedido, sem repetição, em ordem. */
+export function lerPartesParaAssinar(partes: unknown): number[] {
+  if (!Array.isArray(partes) || partes.length === 0 || partes.length > PARTES_POR_PEDIDO) {
+    throw new PedidoInvalido(`Peça de 1 a ${PARTES_POR_PEDIDO} partes por vez.`);
+  }
+  if (!partes.every(ehNumeroDeParte)) throw new PedidoInvalido(`Número de parte fora de 1 a ${MAX_PARTES}.`);
+  return [...new Set(partes)].sort((a, b) => a - b);
+}
+
+/** Partes enviadas para concluir o multipart: número e ETag válidos, sem repetição, em ordem. */
+export function lerPartesConcluidas(partes: unknown): ParteEnviada[] {
+  if (!Array.isArray(partes) || partes.length === 0 || partes.length > MAX_PARTES) {
+    throw new PedidoInvalido("Lista de partes inválida.");
+  }
+  const lidas: ParteEnviada[] = [];
+  for (const p of partes) {
+    const numero = (p as Record<string, unknown> | null)?.numero;
+    const etag = normalizarEtag((p as Record<string, unknown> | null)?.etag);
+    if (!ehNumeroDeParte(numero) || !etag) throw new PedidoInvalido("Parte com número ou ETag inválido.");
+    lidas.push({ numero, etag });
+  }
+  lidas.sort((a, b) => a.numero - b.numero);
+  for (let i = 1; i < lidas.length; i++) {
+    if (lidas[i].numero === lidas[i - 1].numero) throw new PedidoInvalido("Parte repetida.");
+  }
+  return lidas;
+}
+
 /** Lê e valida o corpo da requisição. Nunca aceita organização, caminho nem tamanho. */
 export function lerPedido(corpo: unknown): PedidoMidia {
   if (!corpo || typeof corpo !== "object") throw new PedidoInvalido("Corpo inválido.");
@@ -93,34 +121,12 @@ export function lerPedido(corpo: unknown): PedidoMidia {
       if (mime !== null && (typeof mime !== "string" || !MIME.test(mime))) throw new PedidoInvalido("Tipo de arquivo inválido.");
       return { acao: "iniciar", mediaId: uuid(c.media_id, "media_id"), variante: variante(c.variante), mime };
     }
-    case "assinar_partes": {
-      const partes = c.partes;
-      if (!Array.isArray(partes) || partes.length === 0 || partes.length > PARTES_POR_PEDIDO) {
-        throw new PedidoInvalido(`Peça de 1 a ${PARTES_POR_PEDIDO} partes por vez.`);
-      }
-      if (!partes.every(ehNumeroDeParte)) throw new PedidoInvalido(`Número de parte fora de 1 a ${MAX_PARTES}.`);
-      return { acao: "assinar_partes", objetoId: uuid(c.objeto_id, "objeto_id"), partes: [...new Set(partes)].sort((a, b) => a - b) };
-    }
+    case "assinar_partes":
+      return { acao: "assinar_partes", objetoId: uuid(c.objeto_id, "objeto_id"), partes: lerPartesParaAssinar(c.partes) };
     case "listar_partes":
       return { acao: "listar_partes", objetoId: uuid(c.objeto_id, "objeto_id") };
-    case "concluir": {
-      const partes = c.partes;
-      if (!Array.isArray(partes) || partes.length === 0 || partes.length > MAX_PARTES) {
-        throw new PedidoInvalido("Lista de partes inválida.");
-      }
-      const lidas: ParteEnviada[] = [];
-      for (const p of partes) {
-        const numero = (p as Record<string, unknown> | null)?.numero;
-        const etag = normalizarEtag((p as Record<string, unknown> | null)?.etag);
-        if (!ehNumeroDeParte(numero) || !etag) throw new PedidoInvalido("Parte com número ou ETag inválido.");
-        lidas.push({ numero, etag });
-      }
-      lidas.sort((a, b) => a.numero - b.numero);
-      for (let i = 1; i < lidas.length; i++) {
-        if (lidas[i].numero === lidas[i - 1].numero) throw new PedidoInvalido("Parte repetida.");
-      }
-      return { acao: "concluir", objetoId: uuid(c.objeto_id, "objeto_id"), partes: lidas };
-    }
+    case "concluir":
+      return { acao: "concluir", objetoId: uuid(c.objeto_id, "objeto_id"), partes: lerPartesConcluidas(c.partes) };
     case "abortar":
       return { acao: "abortar", objetoId: uuid(c.objeto_id, "objeto_id") };
     case "ler":

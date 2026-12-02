@@ -1348,3 +1348,119 @@ Suposições (a revisar depois do spike da BP-7.11):
   separados.
 - Revisão não cria trecho manual. Se a BP-7.13 precisar, uma migration abre
   o INSERT com `origin = 'manual'` e os campos da IA vazios.
+
+## Armazenamento no /admin (0055, BP-54.02, ADR-0017)
+
+Funções que dão à equipe da plataforma (superadmin e suporte, decisão D7 de
+`docs/architecture/plano-armazenamento-admin.md`) a visão do armazenamento de
+cada cliente no R2. Base das telas BP-54.03–05. Regras em
+`docs/business/armazenamento.md`.
+
+- `admin_armazenamento_clientes(_filtros jsonb)`: uma linha por organização,
+  com nome, tipo de cliente, plano, status da assinatura, `total_bytes`,
+  `video_bytes`, `foto_bytes`, `arquivos`, `objetos`,
+  `projetos_com_arquivos`, `ultimo_envio_em`, `arquivos_com_erro` e
+  `envios_parados` (objeto `enviando` há mais de 24 horas). Filtros:
+  `busca`, `plano`, `status_cobranca` (`sem_assinatura` para nenhuma),
+  `tipo_cliente`, `min_bytes`, `max_bytes`, `com_erro`, `sem_envio_dias`.
+- `admin_armazenamento_cliente(_org_id)` (`jsonb`, nulo se a organização não
+  existe): totais, tamanho médio e mediano, maior arquivo, por tipo, formato e
+  variante, árvore projeto → edição, pendências, arquivados, divergência entre
+  o declarado e o original lido no R2, histograma (`ate_10mb`, `10mb_100mb`,
+  `100mb_1gb`, `1gb_10gb`, `acima_10gb`) e envios dos últimos 12 meses.
+- `admin_armazenamento_arquivos(_org_id, _filtros, _ordem, _pagina,
+  _por_pagina)` (`jsonb` com `total` e `itens`): uma mídia por item, paginada
+  no servidor (1 a 200 por página). Ordem `mais_pesados` (padrão),
+  `mais_leves` ou `recentes`. Filtros: `projeto_id`, `edicao_id`, `pasta_id`,
+  `tipo`, `formato`, `status`, `variante`, `enviado_de`, `enviado_ate`,
+  `min_bytes`, `max_bytes`, `arquivados`, `no_relatorio`.
+- Todas começam por `platform_staff_require()`; `revoke all` de `public`,
+  `anon` e `authenticated` e `execute` só para `authenticated`. Filtro com
+  chave desconhecida ou valor fora do domínio dá erro `22023`; valor nulo ou
+  texto vazio vale como ausente.
+- Auxiliares sem `execute` para nenhum papel do cliente:
+  `armazenamento_checar_filtros`, `armazenamento_numeracao` e
+  `armazenamento_arquivos_base`.
+- Índices `edition_media_objects (organization_id, status)` e
+  `edition_media (organization_id, created_at desc)`. Os índices só por
+  `organization_id` da 0049 ficaram: tirá-los é operação destrutiva e fica
+  para depois de conferir o plano de execução com o volume do teste de carga.
+
+Testes em `supabase/tests/armazenamento_admin.sql`.
+
+Suposições:
+
+- Só métricas e ids (D7, ADR-0008): nenhum nome de projeto, edição, pasta ou
+  arquivo, legenda, etiqueta, mensagem de erro, caminho, chave do objeto nem
+  URL. O nome da organização sai, como em `admin_clientes`. Nomes só com a
+  D-B (BP-54.17).
+- Tamanho é a soma de `size_bytes` dos objetos `enviado` (D5), original e
+  versões. Arquivados contam no total, porque ocupam o R2, e aparecem também à
+  parte. A lista traz também mídia sem objeto enviado (0 bytes), para o
+  filtro de status achar envio parado ou com erro.
+- Número do projeto = ordem de criação entre os projetos raiz da organização;
+  número da edição = ordem de criação entre os descendentes do projeto. Vem da
+  árvore atual de `parent_property_id`, calculado a cada chamada: excluir um
+  projeto mais antigo renumera os seguintes. `projetos_com_arquivos` conta o
+  projeto raiz gravado no caminho da mídia na criação (0049).
+- Data de envio do arquivo = o primeiro objeto concluído; filtros por data e
+  envios por mês no fuso de Brasília.
+- "Com erro" = mídia com status `erro` ou com objeto em `erro`, ou envio
+  parado.
+
+## Arquivos no R2 fora da mídia da edição (0056, BP-54.10, ADR-0017)
+
+Base para tirar do Supabase Storage os buckets de contrato, proposta,
+patrocinador, oportunidade, entrega, checklist, BrandTrack e marca. A 0056 só
+cria o registro e a Edge Function `arquivos-r2`; cada tela troca de bucket
+nas BP-54.11 a 54.14, e as colunas de caminho das tabelas donas continuam
+como estão até lá.
+
+- `stored_files`: um arquivo no R2 (um objeto, sem variantes). `area` +
+  `resource_id` apontam a linha dona; sem FK, porque a dona varia:
+
+  | `area` | Tabela dona | Bucket de hoje |
+  |---|---|---|
+  | `contratos` | `contracts` | `contracts` |
+  | `propostas` | `proposals` | `proposals` |
+  | `patrocinadores` | `sponsors` | `sponsor-documents`, `sponsor-interactions`, logo do patrocinador |
+  | `oportunidades` | `opportunities` | `opportunity-comments` |
+  | `entregas` | `deliveries` | `delivery-evidence` (anexos da entrega) |
+  | `checklist` | `property_checklist_items` | `delivery-evidence` (evidência do item) |
+  | `brandtrack` | `brandtrack_events` | `brandtrack-media` |
+  | `marca` | `organizations` | `org-logos` |
+
+  - Caminho no R2 montado pelo gatilho `tg_arquivos_vinculos`:
+    `<org>/<area>/<resource_id>/<id>`; na marca, `<org>/marca/<id>`. A
+    organização também vem da dona; dono, área e caminho não mudam.
+  - Status `enviando` → `enviado` (com `size_bytes` lido no R2 e
+    `completed_at`) ou `erro`. `declared_size_bytes` é só para a tela.
+  - Só o servidor grava (nenhuma policy nem grant de escrita para
+    `authenticated`). Leitura: `stored_files_dono_read` = membro ativo E
+    `arquivo_dono_visivel(area, resource_id)`. Mais `billing_access_restrictive`.
+- `arquivo_dono_visivel(area, id)` (SECURITY INVOKER, estável): a linha dona
+  existe para a RLS de quem chama.
+- `arquivo_pode_escrever(area, id)` (SECURITY INVOKER, volátil, só
+  `authenticated`): `SELECT ... FOR UPDATE` na linha dona. O Postgres aplica
+  a USING das policies de UPDATE nesse SELECT, então a regra de escrita é a
+  da tabela dona (módulo, papel, cobrança), sem cópia aqui.
+- Gatilhos de exclusão (`trg_<dona>_zz_arquivos`, AFTER DELETE) apagam os
+  arquivos da linha dona; a organização apagada leva tudo pela FK. Apagar a
+  linha de `stored_files` põe a chave em `r2_orphan_objects` (mesmo gatilho da
+  0053), e a `limpar-r2-orfaos` passou a aceitar o formato de chave da 0056 e a
+  cancelar se a chave voltar a existir em `stored_files`.
+
+Limites por área ficam na Edge Function (`REGRAS_DA_AREA` em
+`supabase/functions/_shared/arquivos_r2.ts`), conferidos pelo tamanho real
+depois do envio. Testes em `supabase/tests/arquivos_r2.sql`,
+`supabase/functions/_shared/arquivos_r2_test.ts` e o roteiro
+`supabase/tools/testar-arquivos-r2.mjs`.
+
+Suposições:
+
+- O portal do patrocinador não lê `stored_files`, mesmo vendo o contrato:
+  hoje ele não lê os buckets privados. Abrir isso é decisão de produto.
+- Enviar ou apagar arquivo pede alterar a linha dona, não excluí-la (excluir
+  um anexo é editar o contrato).
+- Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
+  não têm área: ficam para a BP-54.13/54.14 decidir.

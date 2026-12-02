@@ -7,8 +7,9 @@
 // 0053 gerou no banco e só faz uma coisa, que é a mesma a cada chamada:
 //
 //   1. lê da fila `r2_orphan_objects` o que passou da carência (30 dias);
-//   2. se alguma linha de `edition_media_objects` voltou a apontar para a
-//      mesma chave (restauração de backup), cancela o item;
+//   2. se alguma linha de `edition_media_objects` ou de `stored_files` (0056)
+//      voltou a apontar para a mesma chave (restauração de backup), cancela
+//      o item;
 //   3. senão, aborta o multipart pendente (se houver) e apaga o objeto no R2;
 //   4. grava o resultado no item (apagado, cancelado ou erro com tentativas).
 //
@@ -50,14 +51,16 @@ async function marcar(admin: SupabaseClient, id: string, campos: Record<string, 
 }
 
 async function processar(admin: SupabaseClient, cfg: ConfigS3, item: ItemDaFila): Promise<"apagado" | "cancelado" | "erro"> {
-  const { data: ainda, error } = await admin
-    .from("edition_media_objects")
-    .select("id")
-    .eq("object_key", item.object_key)
-    .limit(1);
-  if (error) throw new Error("falha ao conferir a chave no banco");
+  // A chave pode ser de um objeto da mídia da edição (0049) ou de um arquivo
+  // das demais áreas (0056).
+  const [midia, arquivo] = await Promise.all(
+    ["edition_media_objects", "stored_files"].map((tabela) =>
+      admin.from(tabela).select("id").eq("object_key", item.object_key).limit(1)
+    ),
+  );
+  if (midia.error || arquivo.error) throw new Error("falha ao conferir a chave no banco");
 
-  const decisao = decidir(item, (ainda?.length ?? 0) > 0);
+  const decisao = decidir(item, (midia.data?.length ?? 0) + (arquivo.data?.length ?? 0) > 0);
   if (decisao.acao === "cancelar") {
     await marcar(admin, item.id, { cancelled_at: new Date().toISOString(), last_error: decisao.motivo });
     return "cancelado";

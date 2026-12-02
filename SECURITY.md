@@ -128,6 +128,18 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   banco. O tamanho gravado é o do HEAD no R2. `R2_SECRET_ACCESS_KEY` só no
   serviço `functions`, chave restrita ao bucket do ambiente. Roteiro de
   isolamento: `supabase/tools/testar-midia-r2.mjs` (só stack local).
+- **Demais arquivos no R2** (Edge Function `arquivos-r2`, 0056, BP-54.10,
+  ADR-0017). Cada arquivo de `stored_files` tem uma linha dona (contrato,
+  proposta, patrocinador, oportunidade, entrega, item de checklist, evento do
+  BrandTrack ou a organização). Ler exige ver a linha do arquivo com o token
+  do usuário, e a RLS só a mostra a membro que vê a linha dona (o portal do
+  patrocinador não lê). Enviar, continuar o envio e apagar exigem
+  `arquivo_pode_escrever` com o token do usuário: `SELECT ... FOR UPDATE`
+  na linha dona, que aplica as policies de UPDATE dela sem alterar nada.
+  Organização e caminho vêm da linha dona por gatilho; o tamanho é o do HEAD
+  no R2, e o que passa do limite da área é apagado. Só o servidor grava
+  `stored_files`. Teste em `supabase/tests/arquivos_r2.sql`; roteiro de
+  isolamento `supabase/tools/testar-arquivos-r2.mjs` (só stack local).
 - **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
   usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
   pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva
