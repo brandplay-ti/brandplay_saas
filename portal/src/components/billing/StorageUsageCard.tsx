@@ -2,7 +2,7 @@ import { HardDrive, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useUsoDeArmazenamento } from "@/hooks/useUsoDeArmazenamento";
-import { fatiaDoTotal, formatarBytes } from "@/lib/armazenamento";
+import { fatiaDoTotal, formatarTamanho } from "@/lib/armazenamento";
 import { formatarNumero } from "@/lib/mascaras";
 
 const arquivos = (n: number) => `${formatarNumero(n)} ${n === 1 ? "arquivo" : "arquivos"}`;
@@ -27,7 +27,7 @@ export const StorageUsageCard = ({ orgId }: { orgId: string | null }) => {
           <p className="text-sm text-destructive">Não foi possível carregar o uso de armazenamento.</p>
         ) : (
           <>
-            <CardTitle className="text-2xl">{formatarBytes(uso.data.bytes)}</CardTitle>
+            <CardTitle className="text-2xl">{formatarTamanho(uso.data.bytes)}</CardTitle>
             <p className="text-sm text-muted-foreground">
               {uso.data.objetos > 0 ? `${arquivos(uso.data.objetos)} guardados. ` : ""}
               Vídeos e fotos do material das edições. Seu plano ainda não tem limite de armazenamento.
@@ -47,11 +47,11 @@ export const StorageUsageCard = ({ orgId }: { orgId: string | null }) => {
                 <li key={projeto.id} className="space-y-2">
                   <div className="flex items-baseline justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate font-medium">{projeto.name}</span>
-                    <span className="shrink-0 text-muted-foreground">{formatarBytes(projeto.bytes)}</span>
+                    <span className="shrink-0 text-muted-foreground">{formatarTamanho(projeto.bytes)}</span>
                   </div>
                   <Progress
                     value={fatiaDoTotal(projeto.bytes, uso.data.bytes)}
-                    aria-label={`${projeto.name}: ${formatarBytes(projeto.bytes)}, ${fatiaDoTotal(projeto.bytes, uso.data.bytes)}% do total`}
+                    aria-label={`${projeto.name}: ${formatarTamanho(projeto.bytes)}, ${fatiaDoTotal(projeto.bytes, uso.data.bytes)}% do total`}
                   />
                   {(projeto.edicoes.length > 1 || projeto.edicoes[0]?.id !== projeto.id) && (
                     <ul className="space-y-1 border-l pl-3" aria-label={`Edições de ${projeto.name}`}>
@@ -61,7 +61,7 @@ export const StorageUsageCard = ({ orgId }: { orgId: string | null }) => {
                             {edicao.id === projeto.id ? "No próprio projeto" : edicao.name}
                           </span>
                           <span className="shrink-0 text-muted-foreground">
-                            {formatarBytes(edicao.bytes)} · {arquivos(edicao.objetos)}
+                            {formatarTamanho(edicao.bytes)} · {arquivos(edicao.objetos)}
                           </span>
                         </li>
                       ))}

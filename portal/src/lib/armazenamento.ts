@@ -3,18 +3,24 @@
 // enviados ao R2, gravado pelo servidor. Nunca do tamanho que o navegador
 // informou (RNF2).
 
-/** Tamanho em bytes para a tela (base 1000, como os fornecedores cobram). */
-export function formatarBytes(bytes: number | null | undefined): string {
+const MB = 1_000_000;
+const GB = 1_000_000_000;
+
+/**
+ * Tamanho para a tela, a regra D1 de `docs/business/armazenamento.md`: base
+ * decimal (como o R2 cobra), nunca bytes. A partir de 1 GB, GB com 1 casa
+ * (`1,0 GB`); abaixo, MB inteiro (`100 MB`); maior que zero e abaixo de 1 MB,
+ * `< 1 MB`; zero, `0 MB`. Arredonda em MB primeiro, então 999,6 MB vira
+ * `1,0 GB`, nunca `1000 MB`. Ordenação e soma ficam sobre os bytes.
+ */
+export function formatarTamanho(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return "—";
-  const unidades = ["B", "KB", "MB", "GB", "TB"];
-  let valor = bytes;
-  let i = 0;
-  while (valor >= 1000 && i < unidades.length - 1) {
-    valor /= 1000;
-    i++;
-  }
-  const casas = i === 0 || valor >= 100 ? 0 : 1;
-  return `${valor.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })} ${unidades[i]}`;
+  if (bytes === 0) return "0 MB";
+  if (bytes < MB) return "< 1 MB";
+  const mb = Math.round(bytes / MB);
+  if (mb < 1000) return `${mb} MB`;
+  const gb = (bytes / GB).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${gb} GB`;
 }
 
 export type LinhaDeUso = {
