@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/common/PageHeader";
 import { toast } from "sonner";
-import { formatarBytes } from "@/lib/armazenamento";
+import { formatarTamanho } from "@/lib/armazenamento";
 import { infoDaMaquina, medirArquivo, type InfoDaMaquina, type Medicao, type ResultadoDaBancada } from "@/lib/bancadaDeVideo";
 import { HORAS_POR_VEZ, MOTIVO_DO_PLANO_B } from "@/lib/capacidadeDeVideo";
 
@@ -66,7 +66,7 @@ function CartaoDoResultado({ r }: { r: ResultadoDaBancada }) {
       <CardContent>
         <Linhas
           linhas={[
-            { rotulo: "Tamanho", valor: formatarBytes(r.arquivo.tamanhoBytes) },
+            { rotulo: "Tamanho", valor: formatarTamanho(r.arquivo.tamanhoBytes) },
             { rotulo: "Duração", valor: duracao(r.arquivo.duracaoSegundos) },
             { rotulo: "Contêiner", valor: r.arquivo.conteiner },
             { rotulo: "Codec de vídeo", valor: v ? `${v.codec ?? "desconhecido"} (${v.codecCompleto ?? "—"})` : "sem vídeo" },
@@ -78,7 +78,7 @@ function CartaoDoResultado({ r }: { r: ResultadoDaBancada }) {
             { rotulo: "Aceleração por hardware", valor: r.arquivo.aceleradoPorHardware === null ? "não informado" : r.arquivo.aceleradoPorHardware ? "provável" : "não" },
             { rotulo: "Decodificação", valor: fator(r.decodificacao) },
             { rotulo: "Versão de análise (480p)", valor: fator(r.versaoDeAnalise) },
-            { rotulo: `Limite por vez (${HORAS_POR_VEZ} h)`, valor: r.limitePorVezBytes > 0 ? formatarBytes(r.limitePorVezBytes) : "—" },
+            { rotulo: `Limite por vez (${HORAS_POR_VEZ} h)`, valor: r.limitePorVezBytes > 0 ? formatarTamanho(r.limitePorVezBytes) : "—" },
             { rotulo: "Tempo estimado do arquivo", valor: duracao(r.tempoEstimadoSegundos) },
           ]}
         />
@@ -145,7 +145,7 @@ const AdminBancadaVideo = () => {
             linhas={[
               { rotulo: "Núcleos", valor: maquina?.nucleos?.toString() ?? "não informado" },
               { rotulo: "Memória (deviceMemory)", valor: maquina?.memoriaGb ? `${maquina.memoriaGb} GB ou mais` : "não informada" },
-              { rotulo: "Cota de disco do navegador", valor: formatarBytes(maquina?.cotaDeDiscoBytes) },
+              { rotulo: "Cota de disco do navegador", valor: formatarTamanho(maquina?.cotaDeDiscoBytes) },
               { rotulo: "WebCodecs", valor: maquina ? (maquina.webcodecs ? "sim" : "não") : "—" },
               { rotulo: "Navegador", valor: maquina?.navegador ?? "—" },
             ]}

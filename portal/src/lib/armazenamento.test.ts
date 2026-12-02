@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fatiaDoTotal, formatarBytes, resumirUso, type ProjetoDoUso } from "./armazenamento";
+import { fatiaDoTotal, formatarTamanho, resumirUso, type ProjetoDoUso } from "./armazenamento";
 
 const PROJETOS: ProjetoDoUso[] = [
   { id: "copa", name: "Copa do Mundo", parent_property_id: null },
@@ -9,20 +9,43 @@ const PROJETOS: ProjetoDoUso[] = [
   { id: "liga", name: "Liga", parent_property_id: null },
 ];
 
-describe("formatarBytes", () => {
-  it("usa base 1000 e vírgula decimal", () => {
-    expect(formatarBytes(0)).toBe("0 B");
-    expect(formatarBytes(1500)).toBe("1,5 KB");
-    expect(formatarBytes(42_000_000_000)).toBe("42,0 GB");
-    expect(formatarBytes(250_000_000)).toBe("250 MB");
-    expect(formatarBytes(3_200_000_000_000)).toBe("3,2 TB");
+describe("formatarTamanho", () => {
+  it("abaixo de 1 GB, MB inteiro em base decimal", () => {
+    expect(formatarTamanho(1_000_000)).toBe("1 MB");
+    expect(formatarTamanho(100_000_000)).toBe("100 MB");
+    expect(formatarTamanho(250_400_000)).toBe("250 MB");
+    expect(formatarTamanho(999_400_000)).toBe("999 MB");
+  });
+
+  it("arredonda em MB primeiro: 1.000 MB vira 1,0 GB", () => {
+    expect(formatarTamanho(999_600_000)).toBe("1,0 GB");
+    expect(formatarTamanho(1_000_000_000)).toBe("1,0 GB");
+  });
+
+  it("a partir de 1 GB, GB com 1 casa e separador de milhar", () => {
+    expect(formatarTamanho(12_500_000_000)).toBe("12,5 GB");
+    expect(formatarTamanho(42_000_000_000)).toBe("42,0 GB");
+    expect(formatarTamanho(1_240_300_000_000)).toBe("1.240,3 GB");
+  });
+
+  it("zero é 0 MB e qualquer coisa abaixo de 1 MB é < 1 MB", () => {
+    expect(formatarTamanho(0)).toBe("0 MB");
+    expect(formatarTamanho(1)).toBe("< 1 MB");
+    expect(formatarTamanho(300_000)).toBe("< 1 MB");
+    expect(formatarTamanho(999_999)).toBe("< 1 MB");
+  });
+
+  it("nunca mostra bytes nem KB", () => {
+    for (const b of [1, 1_500, 999_999, 5_000_000, 3_200_000_000_000]) {
+      expect(formatarTamanho(b)).toMatch(/^(< 1 MB|[\d.]+ MB|[\d.]+,\d GB)$/);
+    }
   });
 
   it("mostra traço para valor ausente ou inválido", () => {
-    expect(formatarBytes(null)).toBe("—");
-    expect(formatarBytes(undefined)).toBe("—");
-    expect(formatarBytes(-1)).toBe("—");
-    expect(formatarBytes(Number.NaN)).toBe("—");
+    expect(formatarTamanho(null)).toBe("—");
+    expect(formatarTamanho(undefined)).toBe("—");
+    expect(formatarTamanho(-1)).toBe("—");
+    expect(formatarTamanho(Number.NaN)).toBe("—");
   });
 });
 

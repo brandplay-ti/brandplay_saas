@@ -22,6 +22,7 @@ import { FileUp, Download, Trash2, Sparkles, Loader2, FileText } from "lucide-re
 import { useConfirm } from "@/hooks/useConfirm";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
+import { formatarTamanho } from "@/lib/armazenamento";
 
 const db = supabase as any;
 const BUCKET = "sponsor-documents";
@@ -49,12 +50,6 @@ export const DOC_STAGES = [
 
 const labelOf = (list: { value: string; label: string }[], v?: string | null) =>
   list.find((i) => i.value === v)?.label ?? v ?? "—";
-
-const formatSize = (bytes?: number | null) => {
-  if (!bytes) return "—";
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-};
 
 interface SponsorDocument {
   id: string;
@@ -225,7 +220,7 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
               <div className="min-w-[200px] flex-1">
                 <p className="font-medium text-sm">{doc.title}</p>
                 <p className="text-xs text-muted-foreground">
-                  {doc.file_name} · {formatSize(doc.file_size)} ·{" "}
+                  {doc.file_name} · {formatarTamanho(doc.file_size)} ·{" "}
                   {new Date(doc.created_at).toLocaleDateString("pt-BR")}
                 </p>
                 {doc.description && (

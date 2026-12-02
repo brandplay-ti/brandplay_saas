@@ -40,7 +40,7 @@ beforeEach(() => {
 describe("StorageUsageCard", () => {
   it("sem material, mostra zero e o que vai acontecer", async () => {
     montar();
-    expect(await screen.findByText("0 B")).toBeInTheDocument();
+    expect(await screen.findByText("0 MB")).toBeInTheDocument();
     expect(screen.getByText(/Nenhum vídeo ou foto guardado ainda/)).toBeInTheDocument();
     expect(filtros).toEqual([["edition_storage_usage", "organization_id", ORG]]);
   });
