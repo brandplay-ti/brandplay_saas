@@ -2,7 +2,7 @@ import { Link, Outlet, useNavigate } from "react-router-dom";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/PageLoader";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Building2, Gauge, LayoutDashboard, Loader2, LogOut, Package, ShieldAlert, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Building2, Gauge, HardDrive, LayoutDashboard, Loader2, LogOut, Package, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
@@ -19,6 +19,7 @@ import { PLATFORM_ROLE_LABEL } from "@/lib/platformAdmin";
 const NAV = [
   { title: "Visão geral", to: "/admin", icon: LayoutDashboard, end: true, somenteSuperadmin: true },
   { title: "Clientes", to: "/admin/clientes", icon: Building2, end: false, somenteSuperadmin: false },
+  { title: "Armazenamento", to: "/admin/armazenamento", icon: HardDrive, end: false, somenteSuperadmin: false },
   { title: "Planos", to: "/admin/planos", icon: Package, end: false, somenteSuperadmin: true },
   { title: "Faturamento", to: "/admin/faturamento", icon: BarChart3, end: false, somenteSuperadmin: true },
   { title: "IA", to: "/admin/ia", icon: Sparkles, end: false, somenteSuperadmin: true },

@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vitest";
+import {
+  arvoreDeProjetos,
+  filtrarClientes,
+  filtrosParaRpc,
+  idCurto,
+  indicadoresDaPlataforma,
+  limitesDaFaixaDeArquivo,
+  linhasDoCsv,
+  ordenarClientes,
+  rotuloDoFormato,
+  rotuloDoProjeto,
+  type ClienteDoArmazenamento,
+  type FiltrosDosClientes,
+} from "./armazenamentoAdmin";
+
+const GB = 1_000_000_000;
+
+const cliente = (parcial: Partial<ClienteDoArmazenamento>): ClienteDoArmazenamento => ({
+  organization_id: "org",
+  name: "Cliente",
+  client_type: "agencia",
+  plan_id: "pro",
+  plan_name: "Pro",
+  subscription_status: "ativa",
+  total_bytes: 0,
+  video_bytes: 0,
+  foto_bytes: 0,
+  arquivos: 0,
+  objetos: 0,
+  projetos_com_arquivos: 0,
+  ultimo_envio_em: null,
+  arquivos_com_erro: 0,
+  envios_parados: 0,
+  ...parcial,
+});
+
+const AGORA = new Date("2026-12-01T12:00:00Z");
+
+const alfa = cliente({
+  organization_id: "a",
+  name: "Alfa Esportes",
+  total_bytes: 50 * GB,
+  arquivos: 10,
+  ultimo_envio_em: "2026-11-30T10:00:00Z",
+});
+const beta = cliente({
+  organization_id: "b",
+  name: "Beta Marca",
+  client_type: "marca",
+  plan_id: "basico",
+  subscription_status: null,
+  total_bytes: 500_000_000,
+  arquivos: 40,
+  ultimo_envio_em: "2026-05-01T10:00:00Z",
+  envios_parados: 1,
+});
+const gama = cliente({ organization_id: "c", name: "Gama", total_bytes: 0 });
+
+const semFiltro: FiltrosDosClientes = {
+  busca: "",
+  planId: "todos",
+  status: "todos",
+  tipo: "todos",
+  faixa: "todas",
+  comErro: false,
+  semEnvio: false,
+};
+
+describe("filtrarClientes", () => {
+  it("sem filtro devolve todos", () => {
+    expect(filtrarClientes([alfa, beta, gama], semFiltro, AGORA)).toHaveLength(3);
+  });
+
+  it("busca pelo nome, sem diferença de maiúsculas", () => {
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, busca: "  beta " }, AGORA)).toEqual([beta]);
+  });
+
+  it("filtra por plano, tipo e assinatura (inclusive sem assinatura)", () => {
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, planId: "basico" }, AGORA)).toEqual([beta]);
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, tipo: "marca" }, AGORA)).toEqual([beta]);
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, status: "sem_assinatura" }, AGORA)).toEqual([beta]);
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, status: "ativa" }, AGORA)).toEqual([alfa]);
+  });
+
+  it("filtra por faixa de tamanho", () => {
+    expect(filtrarClientes([alfa, beta, gama], { ...semFiltro, faixa: "ate_1gb" }, AGORA)).toEqual([beta, gama]);
+    expect(filtrarClientes([alfa, beta, gama], { ...semFiltro, faixa: "10gb_100gb" }, AGORA)).toEqual([alfa]);
+  });
+
+  it("com erro conta envio parado; sem envio inclui quem nunca enviou", () => {
+    expect(filtrarClientes([alfa, beta], { ...semFiltro, comErro: true }, AGORA)).toEqual([beta]);
+    expect(filtrarClientes([alfa, beta, gama], { ...semFiltro, semEnvio: true }, AGORA)).toEqual([beta, gama]);
+  });
+});
+
+describe("ordenarClientes", () => {
+  it("ordena por total, arquivos, envio recente e nome", () => {
+    const lista = [beta, gama, alfa];
+    expect(ordenarClientes(lista, "total").map((c) => c.name)).toEqual(["Alfa Esportes", "Beta Marca", "Gama"]);
+    expect(ordenarClientes(lista, "arquivos")[0]).toBe(beta);
+    expect(ordenarClientes(lista, "recente").map((c) => c.organization_id)).toEqual(["a", "b", "c"]);
+    expect(ordenarClientes(lista, "nome")[0]).toBe(alfa);
+    expect(lista[0]).toBe(beta); // não muda a lista original
+  });
+});
+
+describe("indicadoresDaPlataforma", () => {
+  it("soma bytes e arquivos e conta acima do limite e com erro", () => {
+    expect(indicadoresDaPlataforma([alfa, beta, gama], 10 * GB)).toEqual({
+      totalBytes: 50 * GB + 500_000_000,
+      arquivos: 50,
+      clientesComArquivos: 2,
+      acimaDoLimite: 1,
+      comErro: 1,
+    });
+  });
+
+  it("limite zero desliga a contagem", () => {
+    expect(indicadoresDaPlataforma([alfa], 0).acimaDoLimite).toBe(0);
+  });
+});
+
+describe("linhasDoCsv", () => {
+  it("traz o tamanho em bytes e na formatação da D1", () => {
+    const [linha] = linhasDoCsv([alfa], () => "Agência");
+    expect(linha["Total (bytes)"]).toBe(50 * GB);
+    expect(linha.Total).toBe("50,0 GB");
+    expect(linha.Tipo).toBe("Agência");
+  });
+});
+
+describe("rótulos", () => {
+  it("mostra projeto e edição por número, nunca nome", () => {
+    expect(rotuloDoProjeto(3)).toBe("Projeto 3");
+    expect(rotuloDoProjeto(3, 2)).toBe("Projeto 3 › Edição 3.2");
+    expect(rotuloDoProjeto(null)).toBe("Projeto sem número");
+  });
+
+  it("formato pelo subtipo do MIME", () => {
+    expect(rotuloDoFormato("video/mp4")).toBe("MP4");
+    expect(rotuloDoFormato("video/x-matroska")).toBe("MATROSKA");
+    expect(rotuloDoFormato(null)).toBe("—");
+  });
+
+  it("id curto com 8 caracteres", () => {
+    expect(idCurto("e5000000-0000-4000-8000-000000000001")).toBe("e5000000");
+  });
+});
+
+describe("arvoreDeProjetos", () => {
+  it("agrupa edições sob o projeto, na ordem dos números", () => {
+    const arvore = arvoreDeProjetos([
+      { property_id: "p2", raiz_id: "p2", projeto_numero: 2, edicao_numero: null, bytes: 5, arquivos: 1 },
+      { property_id: "e12", raiz_id: "p1", projeto_numero: 1, edicao_numero: 2, bytes: 30, arquivos: 3 },
+      { property_id: "e11", raiz_id: "p1", projeto_numero: 1, edicao_numero: 1, bytes: 10, arquivos: 1 },
+      { property_id: "p1", raiz_id: "p1", projeto_numero: 1, edicao_numero: null, bytes: 1, arquivos: 1 },
+    ]);
+    expect(arvore.map((p) => p.projeto_numero)).toEqual([1, 2]);
+    expect(arvore[0].bytes).toBe(41);
+    expect(arvore[0].arquivos).toBe(5);
+    expect(arvore[0].edicoes.map((e) => e.property_id)).toEqual(["p1", "e11", "e12"]);
+  });
+
+  it("projeto fora da árvore vira grupo próprio no fim", () => {
+    const arvore = arvoreDeProjetos([
+      { property_id: "x", raiz_id: null, projeto_numero: null, edicao_numero: null, bytes: 1, arquivos: 1 },
+      { property_id: "p1", raiz_id: "p1", projeto_numero: 1, edicao_numero: null, bytes: 1, arquivos: 1 },
+    ]);
+    expect(arvore.map((p) => p.chave)).toEqual(["p1", "sem-numero:x"]);
+  });
+});
+
+describe("filtros da lista de arquivos", () => {
+  it("faixa vira min e max inclusivos", () => {
+    expect(limitesDaFaixaDeArquivo("todas")).toEqual({});
+    expect(limitesDaFaixaDeArquivo("ate_10mb")).toEqual({ max_bytes: 9_999_999 });
+    expect(limitesDaFaixaDeArquivo("1gb_10gb")).toEqual({ min_bytes: GB, max_bytes: 10 * GB - 1 });
+    expect(limitesDaFaixaDeArquivo("acima_10gb")).toEqual({ min_bytes: 10 * GB });
+  });
+
+  it("tira os vazios antes da RPC, mantendo false", () => {
+    expect(
+      filtrosParaRpc({ tipo: "video", formato: undefined, enviado_de: "", arquivados: false, min_bytes: Number.NaN }),
+    ).toEqual({ tipo: "video", arquivados: false });
+  });
+});
