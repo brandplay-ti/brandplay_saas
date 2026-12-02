@@ -6443,6 +6443,37 @@ export type Database = {
         Args: { _comentario: string; _org_id: string; _tipo: string }
         Returns: Json
       }
+      admin_armazenamento_arquivos: {
+        Args: {
+          _filtros?: Json
+          _ordem?: string
+          _org_id: string
+          _pagina?: number
+          _por_pagina?: number
+        }
+        Returns: Json
+      }
+      admin_armazenamento_cliente: { Args: { _org_id: string }; Returns: Json }
+      admin_armazenamento_clientes: {
+        Args: { _filtros?: Json }
+        Returns: {
+          arquivos: number
+          arquivos_com_erro: number
+          client_type: string
+          envios_parados: number
+          foto_bytes: number
+          name: string
+          objetos: number
+          organization_id: string
+          plan_id: string
+          plan_name: string
+          projetos_com_arquivos: number
+          subscription_status: string
+          total_bytes: number
+          ultimo_envio_em: string
+          video_bytes: number
+        }[]
+      }
       admin_cliente_detalhe: { Args: { _org_id: string }; Returns: Json }
       admin_clientes: {
         Args: never
@@ -6603,6 +6634,44 @@ export type Database = {
       archive_sponsor: {
         Args: { _reason: string; _sponsor_id: string }
         Returns: undefined
+      }
+      armazenamento_arquivos_base: {
+        Args: { _org_id: string }
+        Returns: {
+          arquivado: boolean
+          bytes: number
+          criado_em: string
+          declarado_bytes: number
+          edicao_numero: number
+          enviado_em: string
+          envios_parados: number
+          formato: string
+          media_id: string
+          no_relatorio: boolean
+          objetos_com_erro: number
+          original_bytes: number
+          pasta_id: string
+          projeto_numero: number
+          property_id: string
+          raiz_id: string
+          status: string
+          tipo: string
+          variantes: string[]
+          versoes: number
+        }[]
+      }
+      armazenamento_checar_filtros: {
+        Args: { _filtros: Json; _permitidos: string[] }
+        Returns: Json
+      }
+      armazenamento_numeracao: {
+        Args: { _org_id: string }
+        Returns: {
+          edicao_numero: number
+          projeto_numero: number
+          property_id: string
+          raiz_id: string
+        }[]
       }
       billing_access_plan: {
         Args: { _org_id: string }
