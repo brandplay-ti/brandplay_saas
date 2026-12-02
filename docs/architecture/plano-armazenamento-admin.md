@@ -3,7 +3,8 @@
 - **Data**: 2026-12-01
 - **Item no Plane**: BP-54 (feature-mãe), demandas `BP-54.NN` como filhas
 - **Regras de negócio**: `docs/business/armazenamento.md`
-- **Decisão de arquitetura**: ADR-0017 (R2 como armazenamento único)
+- **Decisão de arquitetura**: ADR-0017 (R2 como armazenamento único) e
+  ADR-0018 (arquivos públicos por URL pré-assinada, D-C)
 - **Base**: mídia da edição no R2 (BP-7, ADR-0015, migrations 0049 e 0052),
   view `edition_storage_usage`, `portal/src/lib/armazenamento.ts`, área
   `/admin` (ADR-0008) e perfil de suporte (0046)
@@ -40,7 +41,7 @@
 |---|---|---|
 | D-A | O id da pasta entra no caminho do R2? | **Não.** Mantém a D10 da BP-7 (pastas só no banco). Com a pasta no caminho, mover arquivo de pasta exige copiar e apagar o objeto no R2 (o S3 não renomeia), caro para vídeo de dezenas de GB. O `/admin` agrupa por pasta pelo banco do mesmo jeito |
 | D-B | Nomes de projeto, edição, pasta e arquivo no `/admin` | Só com **sessão de suporte ativa** na organização (0035), com o acesso gravado em `platform_admin_audit_log`. Pede ADR que revise o escopo da ADR-0008. Bloqueia BP-54.17 |
-| D-C | Como servir os arquivos hoje públicos (logos, fotos de ativos, mídia do projeto no media kit `/p/:slug`) | Spike BP-54.09 compara URL pré-assinada por função pública (como a `report-view`) com bucket público em domínio próprio e cache. Bloqueia BP-54.13 |
+| D-C | Como servir os arquivos hoje públicos (logos, fotos de ativos, mídia do projeto no media kit `/p/:slug`) | **ADR-0018 (Proposed, spike BP-54.09):** bucket sempre privado; o media kit e a `report-view` recebem URL pré-assinada de uma função pública que decide no banco o que é público (nada com menores), assinada em janela fixa de 1 hora para o navegador guardar a imagem; versões `miniatura` e `exibicao` geradas no envio, no lugar do imgproxy. Bucket público em domínio próprio rejeitado: tudo no bucket ficaria público, sem revogar ao despublicar, e exige a zona DNS na Cloudflare. Aceita a ADR, desbloqueia a BP-54.13 |
 | D-D | Caminho dos arquivos que não pertencem a projeto | **Confirmada na BP-54.10 (0056)**, com uma área a mais, `checklist`: segmento de área depois da organização (tabela abaixo). A evidência do checklist é do item, não da entrega |
 
 Proposta para a D-D:
@@ -176,7 +177,7 @@ Definition of Done comum: CLAUDE.md §11.
 | BP-54.10 | Edge Function de arquivos no R2 para os demais tipos (generaliza a `midia-r2`; confirma D-D) | G | — |
 | BP-54.11 | Envio dos buckets privados para o R2 (`contracts`, `proposals`, `sponsor-documents`, `sponsor-interactions`, `opportunity-comments`, `delivery-evidence`) | G | 54.10 |
 | BP-54.12 | PDFs gerados (`generate-contract-pdf`, `generate-proposal-pdf`) gravando no R2 | M | 54.10 |
-| BP-54.13 | Envio dos buckets públicos para o R2 (`asset-photos`, `property-media`, `sponsor-logos`, `org-logos`) e media kit | G | 54.09, 54.10 |
+| BP-54.13 | Envio dos buckets públicos para o R2 (`asset-photos`, `property-media`, `sponsor-logos`, `org-logos`) com versões `miniatura`/`exibicao`, função pública do media kit, `report-view` assinando logos e galeria, e o que a ADR-0018 deixou a conferir | G | 54.09, 54.10 |
 | BP-54.14 | BrandTrack no R2 (`brandtrack-media`, sem `user_id` no caminho) | M | 54.10 |
 | BP-54.15 | Migração dos arquivos existentes do Storage para o R2, com conferência de tamanho e checksum, e runbook | G | 54.11–54.14 |
 | BP-54.16 | Backup do R2 (o restic da ADR-0009 cobre só a VPS) | M | — |

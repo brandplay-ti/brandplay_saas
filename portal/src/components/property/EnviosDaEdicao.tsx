@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useEnvioDeMidia, type Envio } from "@/hooks/useEnvioDeMidia";
 import { ACEITE_DE_ARQUIVOS, impressaoBase, impressaoDoArquivo, mensagemDaSelecao, type ResultadoDaSelecao } from "@/lib/envioMultipart";
-import { formatarBytes } from "@/lib/armazenamento";
+import { formatarTamanho } from "@/lib/armazenamento";
 import type { StatusDoEnvio } from "@/lib/enviosSalvos";
 
 // Envio do material da edição pelo navegador (BP-7.07, D4, RF2, RNF1). A fila
@@ -118,7 +118,7 @@ const ItemDoEnvio = ({ envio, podeEditar }: ItemDoEnvioProps) => {
           {envio.variante === "relatorio" && <span className="ml-1.5 text-xs text-muted-foreground">versão do relatório</span>}
         </span>
         <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-          {formatarBytes(envio.enviados)} de {formatarBytes(envio.tamanho)}
+          {formatarTamanho(envio.enviados)} de {formatarTamanho(envio.tamanho)}
         </span>
         <Badge variant={envio.status === "erro" ? "destructive" : "outline"}>{ROTULO_DO_STATUS[envio.status]}</Badge>
         {podeEditar && (
