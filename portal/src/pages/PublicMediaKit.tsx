@@ -101,6 +101,32 @@ const leadSchema = z.object({
   tier_id: z.string().uuid().optional().or(z.literal("")),
 });
 
+type ImagemDoMediaKit = { url: string; miniatura: string };
+type ArquivosDoMediaKit = {
+  capa: ImagemDoMediaKit | null;
+  galeria: Record<string, ImagemDoMediaKit>;
+  ativos: Record<string, ImagemDoMediaKit>;
+  patrocinadores: Record<string, string>;
+};
+const SEM_ARQUIVOS: ArquivosDoMediaKit = { capa: null, galeria: {}, ativos: {}, patrocinadores: {} };
+
+/**
+ * URLs das imagens da página (BP-54.13, ADR-0018): a Edge Function pública
+ * `media-kit` decide no banco o que é público e assina as do R2 em janela de
+ * uma hora. Sem a função, a página sai sem imagens, nunca quebra.
+ */
+async function carregarArquivosDoMediaKit(slug: string): Promise<ArquivosDoMediaKit> {
+  const { data, error } = await supabase.functions.invoke("media-kit", { body: { slug } });
+  if (error || !data) return SEM_ARQUIVOS;
+  const d = data as Partial<ArquivosDoMediaKit>;
+  return {
+    capa: d.capa ?? null,
+    galeria: d.galeria ?? {},
+    ativos: d.ativos ?? {},
+    patrocinadores: d.patrocinadores ?? {},
+  };
+}
+
 export default function PublicMediaKit() {
   const { slug } = useParams<{ slug: string }>();
   const [loading, setLoading] = useState(true);
@@ -114,6 +140,7 @@ export default function PublicMediaKit() {
   const [assetView, setAssetView] = useState<AssetViewMode>("grid");
   const [seasons, setSeasons] = useState<PublicProperty[]>([]);
   const [media, setMedia] = useState<PublicMedia[]>([]);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [sponsors, setSponsors] = useState<PublicSponsor[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -160,6 +187,7 @@ export default function PublicMediaKit() {
         { data: seasonsData },
         { data: mediaData },
         { data: contractsData },
+        arquivos,
       ] = await Promise.all([
         supabase
           .from("sponsorship_tiers")
@@ -170,7 +198,7 @@ export default function PublicMediaKit() {
         supabase.from("tier_assets").select("tier_id, asset:assets(id,name,category)"),
         supabase
           .from("asset_allocations")
-          .select("asset:assets(id,name,category), photos:assets(asset_photos(storage_path,is_cover,position))")
+          .select("asset:assets(id,name,category)")
           .eq("property_id", prop.id),
         prop.parent_property_id || prop.id
           ? supabase
@@ -192,14 +220,13 @@ export default function PublicMediaKit() {
           .select("sponsor_id, status")
           .eq("property_id", prop.id)
           .in("status", ["ativo", "vencendo"]),
+        carregarArquivosDoMediaKit(slug),
       ]);
 
       const mediaFmt: PublicMedia[] = ((mediaData as any[]) ?? []).map((m) => ({
         id: m.id,
         media_type: m.media_type,
-        storage_path: m.storage_path
-          ? supabase.storage.from("property-media").getPublicUrl(m.storage_path).data.publicUrl
-          : null,
+        storage_path: m.storage_path ? arquivos.galeria[m.id]?.url ?? null : null,
         external_url: m.external_url,
         caption: m.caption,
       }));
@@ -217,9 +244,7 @@ export default function PublicMediaKit() {
           (sps ?? []).map((sp: any) => ({
             id: sp.id,
             name: sp.name,
-            logo_url: sp.logo_path
-              ? supabase.storage.from("sponsor-logos").getPublicUrl(sp.logo_path).data.publicUrl
-              : null,
+            logo_url: arquivos.patrocinadores[sp.id] ?? null,
           }))
         );
       }
@@ -246,22 +271,15 @@ export default function PublicMediaKit() {
       }));
       setTiers(tiersFmt);
 
-      const assetsFmt: PublicAsset[] = (allocData ?? []).map((row: any) => {
-        const photos = row.photos?.asset_photos ?? [];
-        const cover =
-          photos.find((ph: any) => ph.is_cover) ??
-          [...photos].sort((a: any, b: any) => a.position - b.position)[0];
-        const url = cover
-          ? supabase.storage.from("asset-photos").getPublicUrl(cover.storage_path).data
-              .publicUrl
-          : null;
-        return {
-          id: row.asset.id,
-          name: row.asset.name,
-          category: row.asset.category,
-          cover_url: url,
-        };
-      });
+      // A capa de cada ativo vem da função `media-kit` (a mesma escolha:
+      // a marcada como capa, senão a primeira).
+      const assetsFmt: PublicAsset[] = (allocData ?? []).map((row: any) => ({
+        id: row.asset.id,
+        name: row.asset.name,
+        category: row.asset.category,
+        cover_url: arquivos.ativos[row.asset.id]?.miniatura ?? null,
+      }));
+      setCoverUrl(arquivos.capa?.url ?? null);
       setAssets(assetsFmt);
       setSeasons((seasonsData as PublicProperty[]) ?? []);
       setLoading(false);
@@ -330,10 +348,6 @@ export default function PublicMediaKit() {
     );
   }
 
-  const coverUrl = property.public_cover_path
-    ? supabase.storage.from("asset-photos").getPublicUrl(property.public_cover_path).data
-        .publicUrl
-    : null;
 
   return (
     <main className="min-h-screen bg-background">

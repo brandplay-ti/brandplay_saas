@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 import { withProfileNames } from "@/lib/profileNames";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -71,8 +72,6 @@ interface SponsorRow {
 const SORT_KEYS = ["name", "lifecycle", "priority", "openValue", "contractedValue", "last_contact_at"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 
-const logoUrl = (p: string | null) =>
-  p ? supabase.storage.from("sponsor-logos").getPublicUrl(p).data.publicUrl : null;
 
 export default function Sponsors() {
   const { user } = useAuth();
@@ -84,6 +83,9 @@ export default function Sponsors() {
   const navigate = useNavigate();
 
   const [rows, setRows] = useState<SponsorRow[]>([]);
+  // Logo no R2 (0062) ou ainda no bucket público antigo (até a BP-54.15).
+  const urlsDosLogos = useUrlsDosArquivos("sponsor-logos", rows.map((r) => r.logo_path));
+  const logoUrl = (p: string | null) => (p ? urlsDosLogos.get(p) ?? null : null);
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
 

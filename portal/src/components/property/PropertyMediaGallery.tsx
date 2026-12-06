@@ -28,6 +28,8 @@ import { useOrganization } from "@/hooks/useOrganization";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { MODULOS_DA_OPERACAO, mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, enviarFotoR2, ErroDeArquivo, ehVideo } from "@/lib/arquivosR2";
 
 interface MediaItem {
   id: string;
@@ -54,13 +56,6 @@ const linkSchema = z.object({
 
 const MAX_FILE_MB = 15;
 
-function getPublicUrl(path: string) {
-  return supabase.storage.from("property-media").getPublicUrl(path).data.publicUrl;
-}
-
-function isVideoExt(name: string) {
-  return /\.(mp4|webm|mov|m4v)$/i.test(name);
-}
 
 export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
   const confirm = useConfirm();
@@ -72,6 +67,15 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
   const [uploading, setUploading] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkForm, setLinkForm] = useState({ external_url: "", caption: "" });
+  const urlsDasFotos = useUrlsDosArquivos(
+    "property-media",
+    items.filter((m) => m.media_type === "photo").map((m) => m.storage_path),
+    "miniatura",
+  );
+  const urlsDosVideos = useUrlsDosArquivos(
+    "property-media",
+    items.filter((m) => m.media_type === "video").map((m) => m.storage_path),
+  );
 
   const load = async () => {
     setLoading(true);
@@ -99,25 +103,28 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
         toast.error(`${file.name}: maior que ${MAX_FILE_MB}MB`);
         continue;
       }
-      const ext = file.name.split(".").pop();
-      const path = `${ownerId}/${propertyId}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("property-media")
-        .upload(path, file, { upsert: false, contentType: file.type });
-      if (upErr) {
-        toast.error(`${file.name}: ${upErr.message}`);
+      // No R2 (0062): foto com as versões miniatura e exibição; vídeo, só o original.
+      const video = ehVideo(file);
+      let path: string;
+      try {
+        path = video
+          ? await enviarArquivoR2({ area: "projetos", recursoId: propertyId, arquivo: file })
+          : await enviarFotoR2({ area: "projetos", recursoId: propertyId, arquivo: file });
+      } catch (erro) {
+        toast.error(`${file.name}: ${erro instanceof ErroDeArquivo ? erro.message : "falha no envio."}`);
         continue;
       }
       const { error: insErr } = await (supabase as any).from("property_media").insert({
         property_id: propertyId,
         owner_id: ownerId,
-        media_type: isVideoExt(file.name) ? "video" : "photo",
+        media_type: video ? "video" : "photo",
         storage_path: path,
         caption: null,
         position: items.length + ok,
       });
       if (insErr) {
-        toast.error(insErr.message);
+        await descartarArquivo("property-media", path);
+        toast.error(`${file.name}: ${mensagemDeErroDeGravacao(insErr, MODULOS_DA_OPERACAO)}`);
         continue;
       }
       ok++;
@@ -167,9 +174,8 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
     if (error || !apagadas?.length) {
       return toast.error("Não foi possível excluir", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : mensagemSemEdicao(MODULOS_DA_OPERACAO) });
     }
-    if (item.storage_path) {
-      await supabase.storage.from("property-media").remove([item.storage_path]);
-    }
+    // No R2 o banco apaga o arquivo junto com a linha (0062).
+    await apagarArquivoAntigo("property-media", item.storage_path);
     toast.success("Mídia removida");
     load();
   };
@@ -248,7 +254,9 @@ export default function PropertyMediaGallery({ propertyId, ownerId }: Props) {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {items.map((m) => {
-            const url = m.storage_path ? getPublicUrl(m.storage_path) : m.external_url;
+            const url = m.storage_path
+              ? (m.media_type === "video" ? urlsDosVideos : urlsDasFotos).get(m.storage_path) ?? null
+              : m.external_url;
             return (
               <Card key={m.id} className="overflow-hidden group relative">
                 <div className="aspect-video bg-muted relative overflow-hidden">

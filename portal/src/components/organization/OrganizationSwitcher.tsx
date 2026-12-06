@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,14 +10,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useOrganization } from "@/hooks/useOrganization";
-import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 import { CreateOrganizationDialog } from "./CreateOrganizationDialog";
-
-const useLogoUrl = (path?: string | null) =>
-  useMemo(() => {
-    if (!path) return null;
-    return supabase.storage.from("org-logos").getPublicUrl(path).data.publicUrl;
-  }, [path]);
 
 interface OrganizationSwitcherProps {
   /** Mostra o nome também abaixo de 640px (cabeçalho do celular, MOB-01). */
@@ -27,7 +20,9 @@ interface OrganizationSwitcherProps {
 
 export const OrganizationSwitcher = ({ mostrarNome = false }: OrganizationSwitcherProps) => {
   const { orgId, orgName, orgLogoPath, organizations, switchOrganization, loading } = useOrganization();
-  const currentLogo = useLogoUrl(orgLogoPath);
+  // Logo no R2 (0062) ou ainda no bucket público antigo (até a BP-54.15).
+  const urlsDosLogos = useUrlsDosArquivos("org-logos", [orgLogoPath, ...organizations.map((o) => o.logo_path)]);
+  const currentLogo = orgLogoPath ? urlsDosLogos.get(orgLogoPath) ?? null : null;
 
   if (loading || !orgId) return null;
 
@@ -54,9 +49,7 @@ export const OrganizationSwitcher = ({ mostrarNome = false }: OrganizationSwitch
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="text-xs text-muted-foreground">Suas organizações</DropdownMenuLabel>
         {organizations.map((org) => {
-          const url = org.logo_path
-            ? supabase.storage.from("org-logos").getPublicUrl(org.logo_path).data.publicUrl
-            : null;
+          const url = org.logo_path ? urlsDosLogos.get(org.logo_path) ?? null : null;
           const active = org.id === orgId;
           return (
             <DropdownMenuItem

@@ -39,6 +39,9 @@ vi.mock("@/integrations/supabase/client", () => {
 vi.mock("@/hooks/useOrganization", () => ({
   useOrganization: () => ({ orgId: "org-1", canWrite: (m: string) => estado.escreve.has(m) }),
 }));
+// As URLs das imagens vêm da arquivos-r2 por react-query (0062); este teste
+// é de permissão, sem imagem.
+vi.mock("@/hooks/useUrlsDosArquivos", () => ({ useUrlsDosArquivos: () => new Map<string, string>() }));
 vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => () => Promise.resolve(true) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

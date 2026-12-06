@@ -121,6 +121,15 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   menores e de patrocinador. A `report-view` assina cada uma por uma hora;
   teste em `supabase/tests/fotos_r2_relatorio.sql`.
   Embeds de redes sociais são montados pelo id validado, nunca pela URL crua.
+- **Arquivos do media kit** (Edge Function `media-kit`, 0062, ADR-0018).
+  Terceira superfície sem login. Recebe só o slug (formato validado);
+  projeto inexistente e não publicado dão o mesmo 404. A lista sai de
+  `media_kit_arquivos`, só `service_role`: o que a página mostra e nada
+  marcado com menores; do R2, foto só pelas versões `miniatura`/`exibicao`,
+  nunca o original. A função não aceita caminho, chave nem id de arquivo do
+  pedido e loga só o `code`. As URLs do R2 são assinadas em janela fixa
+  (início da hora, 2 horas), então despublicar encerra o acesso em até 2
+  horas. Teste em `supabase/tests/arquivos_publicos_r2.sql`.
 - **Mídia da edição no R2** (Edge Function `midia-r2`, ADR-0015). Assina URLs
   de envio e leitura do Cloudflare R2. Antes de assinar, lê a mídia com o
   token do usuário (sem linha visível pela RLS da 0049, sem URL), exige escrita

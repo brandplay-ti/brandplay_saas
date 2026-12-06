@@ -16,6 +16,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { idDeArquivoR2 } from "../_shared/arquivos_r2.ts";
 import { gravarPdfNoR2, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
 import { configDoAmbiente, urlAssinada } from "../_shared/s3.ts";
+import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
 import { gerar } from "../_shared/ai/camada.ts";
 import { ErroDeIA } from "../_shared/ai/erros.ts";
 import {
@@ -52,6 +53,9 @@ type ExpectedBrand = {
   sponsor_status: string;
   priority: number;
   logo_path: string | null;
+  /** De quem é o logo: a marca do BrandTrack ou o patrocinador (0062). */
+  logo_area: "brandtrack_marcas" | "patrocinadores" | null;
+  logo_dono: string | null;
 };
 
 type ReviewLearning = {
@@ -126,10 +130,25 @@ const bytesToDataUrl = (bytes: Uint8Array, mime: string) => {
 
 const mimeDeImagem = (tipo: string | null | undefined, padrao: string) => (tipo && tipo.startsWith("image/") ? tipo : padrao);
 
-/** Logo de referência do bucket público `sponsor-logos`; sem logo, segue sem ele. */
-const logoComoDataUrl = async (cliente: SupabaseClient, path: string) => {
-  const { data } = cliente.storage.from("sponsor-logos").getPublicUrl(path);
-  const response = await fetch(data.publicUrl).catch(() => null);
+/**
+ * Logo de referência: no R2 (0062), lido com o token do usuário e baixado
+ * por URL do servidor; no Storage antigo, pelo bucket `sponsor-logos`. Sem
+ * logo, segue sem ele.
+ */
+const logoComoDataUrl = async (cliente: SupabaseClient, org: string, brand: ExpectedBrand) => {
+  if (!brand.logo_path || !brand.logo_area) return null;
+  const url = await urlDoLogoParaServidor({
+    leitor: cliente,
+    cfg: configDoAmbiente((nome) => Deno.env.get(nome)),
+    organizationId: org,
+    caminho: brand.logo_path,
+    area: brand.logo_area,
+    dono: brand.logo_dono,
+    bucket: "sponsor-logos",
+    supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+  });
+  if (!url) return null;
+  const response = await fetch(url).catch(() => null);
   if (!response?.ok) return null;
   const bytes = new Uint8Array(await response.arrayBuffer());
   return bytesToDataUrl(bytes, mimeDeImagem(response.headers.get("content-type"), "image/png"));
@@ -299,7 +318,7 @@ Deno.serve(async (req) => {
         .eq("is_active", true)
         .order("priority", { ascending: false })
       : { data: [] };
-    const expectedBase = (expectedRows ?? []) as Omit<ExpectedBrand, "logo_path">[];
+    const expectedBase = (expectedRows ?? []) as Omit<ExpectedBrand, "logo_path" | "logo_area" | "logo_dono">[];
     const brandIds = expectedBase.map((brand) => brand.brand_id).filter(Boolean) as string[];
     const sponsorIds = expectedBase.map((brand) => brand.sponsor_id).filter(Boolean) as string[];
     const [{ data: brandRefs }, { data: sponsorRefs }] = await Promise.all([
@@ -312,10 +331,13 @@ Deno.serve(async (req) => {
     ]);
     const brandLogoMap = new Map((brandRefs ?? []).map((brand: { id: string; logo_path: string | null }) => [brand.id, brand.logo_path]));
     const sponsorLogoMap = new Map((sponsorRefs ?? []).map((sponsor: { id: string; logo_path: string | null }) => [sponsor.id, sponsor.logo_path]));
-    const expectedBrands: ExpectedBrand[] = expectedBase.map((brand) => ({
-      ...brand,
-      logo_path: (brand.brand_id ? brandLogoMap.get(brand.brand_id) : null) ?? (brand.sponsor_id ? sponsorLogoMap.get(brand.sponsor_id) : null) ?? null,
-    }));
+    const expectedBrands: ExpectedBrand[] = expectedBase.map((brand) => {
+      const daMarca = brand.brand_id ? brandLogoMap.get(brand.brand_id) ?? null : null;
+      const doPatrocinador = brand.sponsor_id ? sponsorLogoMap.get(brand.sponsor_id) ?? null : null;
+      if (daMarca) return { ...brand, logo_path: daMarca, logo_area: "brandtrack_marcas", logo_dono: brand.brand_id };
+      if (doPatrocinador) return { ...brand, logo_path: doPatrocinador, logo_area: "patrocinadores", logo_dono: brand.sponsor_id };
+      return { ...brand, logo_path: null, logo_area: null, logo_dono: null };
+    });
     const expectedContext = expectedBrands.length
       ? expectedBrands
         .map((b) => `- ${b.display_name} | aliases: ${(b.aliases ?? []).join(", ") || "nenhum"} | status: ${b.sponsor_status} | prioridade: ${b.priority}`)
@@ -356,7 +378,7 @@ Deno.serve(async (req) => {
         expectedBrands
           .filter((brand) => Boolean(brand.logo_path))
           .slice(0, 8)
-          .map(async (brand) => ({ name: brand.display_name, dataUrl: await logoComoDataUrl(cliente, brand.logo_path!) })),
+          .map(async (brand) => ({ name: brand.display_name, dataUrl: await logoComoDataUrl(cliente, org, brand) })),
       )
     ).filter((item): item is { name: string; dataUrl: string } => Boolean(item.dataUrl));
     const logoReferenceContext = logoReferences.length

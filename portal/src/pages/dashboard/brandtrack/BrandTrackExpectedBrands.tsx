@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
+import { apagarArquivoAntigo, descartarArquivo, ehArquivoR2, enviarArquivoR2 } from "@/lib/arquivosR2";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
@@ -75,9 +77,6 @@ const normalizeList = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-const logoUrl = (path: string | null) =>
-  path ? supabase.storage.from("sponsor-logos").getPublicUrl(path).data.publicUrl : null;
-
 const LogoPlaceholder = ({ className = "h-4 w-4" }: { className?: string }) => (
   <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-muted/60 text-muted-foreground">
     <ImagePlus className={className} />
@@ -92,6 +91,12 @@ const BrandTrackExpectedBrands = () => {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [sponsors, setSponsors] = useState<SponsorRow[]>([]);
   const [expectedBrands, setExpectedBrands] = useState<ExpectedBrand[]>([]);
+  // Logo no R2 (0062, área brandtrack_marcas) ou ainda no bucket público antigo.
+  const urlsDosLogos = useUrlsDosArquivos(
+    "sponsor-logos",
+    expectedBrands.map((item) => item.brandtrack_brands?.logo_path),
+  );
+  const logoUrl = (path: string | null) => (path ? urlsDosLogos.get(path) ?? null : null);
   const [eventId, setEventId] = useState("");
   const [search, setSearch] = useFiltroSalvo("brandtrack-marcas-esperadas", "search", "");
   const [statusFilter, setStatusFilter] = useFiltroSalvo("brandtrack-marcas-esperadas", "statusFilter", "all", {
@@ -198,17 +203,9 @@ const BrandTrackExpectedBrands = () => {
     setOpen(true);
   };
 
-  const uploadExpectedLogo = async (brandId: string, file: File) => {
-    if (!user) return null;
-    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-    const path = `${user.id}/brandtrack-expected/${brandId}-${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("sponsor-logos").upload(path, file, {
-      upsert: false,
-      contentType: file.type,
-    });
-    if (error) throw error;
-    return path;
-  };
+  /** Logo da marca no R2 (0062): a marca do BrandTrack é a dona do arquivo. */
+  const uploadExpectedLogo = (brandId: string, file: File) =>
+    enviarArquivoR2({ area: "brandtrack_marcas", recursoId: brandId, arquivo: file });
 
   const ensureBrand = async (name: string, sponsorId: string | null) => {
     const { data: existing } = await db
@@ -227,7 +224,9 @@ const BrandTrackExpectedBrands = () => {
         organization_id: orgId,
         sponsor_id: sponsorId,
         name,
-        logo_path: sponsor?.logo_path ?? null,
+        // O logo do patrocinador no R2 é dele (área patrocinadores) e não
+        // serve de logo da marca (0062); o caminho antigo continua copiado.
+        logo_path: sponsor?.logo_path && !ehArquivoR2(sponsor.logo_path) ? sponsor.logo_path : null,
         color: `hsl(${Math.floor(Math.random() * 360)}, 70%, 50%)`,
       })
       .select("id")
@@ -245,19 +244,20 @@ const BrandTrackExpectedBrands = () => {
         const logoPath = await uploadExpectedLogo(brandId, logoFile);
         const { error: logoUpdateError } = await db.from("brandtrack_brands").update({ logo_path: logoPath }).eq("id", brandId);
         if (logoUpdateError) {
-          if (logoPath) await supabase.storage.from("sponsor-logos").remove([logoPath]);
+          await descartarArquivo("sponsor-logos", logoPath);
           throw logoUpdateError;
         }
+        // O logo anterior no R2 o banco apaga; o antigo do Storage, só o desta tela.
         const oldPath = editing?.brandtrack_brands?.logo_path ?? null;
         if (oldPath?.includes("/brandtrack-expected/") && oldPath !== logoPath) {
-          await supabase.storage.from("sponsor-logos").remove([oldPath]);
+          await apagarArquivoAntigo("sponsor-logos", oldPath);
         }
       } else if (logoRemoved) {
         const oldPath = editing?.brandtrack_brands?.logo_path ?? null;
         const { error: logoRemoveError } = await db.from("brandtrack_brands").update({ logo_path: null }).eq("id", brandId);
         if (logoRemoveError) throw logoRemoveError;
         if (oldPath?.includes("/brandtrack-expected/")) {
-          await supabase.storage.from("sponsor-logos").remove([oldPath]);
+          await apagarArquivoAntigo("sponsor-logos", oldPath);
         }
       }
       const payload = {

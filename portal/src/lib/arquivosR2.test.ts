@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 const createSignedUrl = vi.fn();
 const remove = vi.fn();
-const storageFrom = vi.fn(() => ({ createSignedUrl, remove }));
+const getPublicUrl = vi.fn((caminho: string) => ({ data: { publicUrl: `https://publica/${caminho}` } }));
+const storageFrom = vi.fn(() => ({ createSignedUrl, remove, getPublicUrl }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -17,6 +18,8 @@ import {
   descartarArquivo,
   ehArquivoR2,
   enviarArquivoR2,
+  enviarFotoR2,
+  FormatoDeFotoNaoSuportado,
   referenciaR2,
   urlDoArquivo,
   urlsDosArquivos,
@@ -139,5 +142,81 @@ describe("exclusão", () => {
     expect(invoke).not.toHaveBeenCalled();
     expect(remove).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledWith(["u/c.pdf"]);
+  });
+});
+
+describe("enviarFotoR2 (0062)", () => {
+  const MINI = "f5000000-0000-4000-8000-00000000000a";
+  const EXIB = "f5000000-0000-4000-8000-00000000000b";
+
+  const servidor = (falharVersao = false) =>
+    invoke.mockImplementation(async (_fn: string, { body }: { body: Record<string, unknown> }) => {
+      if (body.acao === "criar") return { data: { arquivo_id: ID }, error: null };
+      if (body.acao === "criar_versao") {
+        if (falharVersao && body.versao === "exibicao") return { data: null, error: new Error("falhou") };
+        return { data: { arquivo_id: body.versao === "miniatura" ? MINI : EXIB }, error: null };
+      }
+      if (body.acao === "assinar_partes") return { data: { partes: [{ numero: 1, url: "https://r2/1" }] }, error: null };
+      if (body.acao === "concluir") return { data: { tamanho_bytes: 3 }, error: null };
+      return { data: {}, error: null };
+    });
+
+  const gerarVersao = vi.fn(async (_foto: Blob, nome: string, lado: number) =>
+    new File(["v"], `${nome}-${lado}.webp`, { type: "image/webp" }),
+  );
+  const enviarParte = vi.fn(async () => '"etag"');
+  const foto = new File(["abc"], "torcida.jpg", { type: "image/jpeg" });
+
+  it("envia o original e as versões miniatura (720) e exibição (1.920) dele", async () => {
+    servidor();
+    const ref = await enviarFotoR2({ area: "projetos", recursoId: DONO, arquivo: foto, enviarParte, gerarVersao });
+
+    expect(ref).toBe(`r2:${ID}`);
+    expect(gerarVersao.mock.calls.map((c) => c[2])).toEqual([720, 1920]);
+    const versoes = invoke.mock.calls
+      .map((c) => (c[1] as { body: Record<string, unknown> }).body)
+      .filter((b) => b.acao === "criar_versao");
+    expect(versoes).toEqual([
+      { acao: "criar_versao", original_id: ID, versao: "miniatura", nome: "torcida.jpg-720.webp", mime: "image/webp", tamanho: 1 },
+      { acao: "criar_versao", original_id: ID, versao: "exibicao", nome: "torcida.jpg-1920.webp", mime: "image/webp", tamanho: 1 },
+    ]);
+  });
+
+  it("formato que o navegador não abre: nada sobe", async () => {
+    servidor();
+    await expect(
+      enviarFotoR2({ area: "ativos", recursoId: DONO, arquivo: foto, enviarParte, gerarVersao: async () => null }),
+    ).rejects.toBeInstanceOf(FormatoDeFotoNaoSuportado);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("falha numa versão: descarta o original (as versões saem junto, em cascata)", async () => {
+    servidor(true);
+    await expect(enviarFotoR2({ area: "projetos", recursoId: DONO, arquivo: foto, enviarParte, gerarVersao })).rejects.toThrow();
+    const exclusoes = invoke.mock.calls
+      .map((c) => (c[1] as { body: Record<string, unknown> }).body)
+      .filter((b) => b.acao === "excluir");
+    expect(exclusoes).toContainEqual({ acao: "excluir", arquivo_id: ID });
+  });
+});
+
+describe("leitura dos arquivos públicos (0062)", () => {
+  it("versão vai no pedido do R2; caminho antigo de bucket público abre pela URL pública", async () => {
+    invoke.mockResolvedValue({ data: { urls: { [ID]: "https://r2/mini" } }, error: null });
+    const urls = await urlsDosArquivos("property-media", [`r2:${ID}`, "u/p/foto.jpg"], undefined, "miniatura");
+
+    expect(urls).toEqual(["https://r2/mini", "https://publica/u/p/foto.jpg"]);
+    expect(invoke).toHaveBeenCalledWith("arquivos-r2", { body: { acao: "ler_varios", arquivo_ids: [ID], versao: "miniatura" } });
+    expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("ler um: versão só quando não é download", async () => {
+    invoke.mockResolvedValue({ data: { url: "https://r2/x" }, error: null });
+    await urlDoArquivo({ bucket: "asset-photos", caminho: `r2:${ID}`, versao: "exibicao" });
+    await urlDoArquivo({ bucket: "asset-photos", caminho: `r2:${ID}`, versao: "exibicao", baixar: true });
+    expect(invoke.mock.calls.map((c) => (c[1] as { body: unknown }).body)).toEqual([
+      { acao: "ler", arquivo_id: ID, baixar: false, versao: "exibicao" },
+      { acao: "ler", arquivo_id: ID, baixar: true },
+    ]);
   });
 });

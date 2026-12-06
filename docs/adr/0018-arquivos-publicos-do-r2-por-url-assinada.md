@@ -1,6 +1,6 @@
 # ADR-0018: Arquivos públicos servidos do R2 por URL pré-assinada
 
-Status: Proposed
+Status: Accepted (2026-12-06, implementada na BP-54.13)
 
 Decide a D-C de `docs/architecture/plano-armazenamento-admin.md` (spike
 BP-54.09). Complementa a [ADR-0017](0017-r2-como-armazenamento-unico.md) e
@@ -146,19 +146,47 @@ As opções B, C e D ficam rejeitadas:
   com a `report-view` e ganha teste como o `testar-midia-r2.mjs`: projeto não
   publicado, foto com menores, ativo de outro projeto e patrocinador sem
   contrato não recebem URL.
-- A correção do filtro de menores vale para o arquivo (função SQL nova). A
-  policy `property_media_public_read` da 0005 continua devolvendo a linha com
-  `storage_path` ao `anon`; com o arquivo no R2 privado, o caminho sozinho não
-  abre nada. Ajustar a policy é decisão da BP-54.13.
+- A correção do filtro de menores vale para o arquivo (função SQL nova) e
+  para a linha: a 0062 acrescenta `not contains_minors` à policy
+  `property_media_public_read`, e o `anon` deixa de ver a foto marcada.
+
+## Implementação (BP-54.13, migration 0062)
+
+- Cada versão é uma linha própria de `stored_files` (`original_id`,
+  `versao`), com chave própria `<org>/<área>/<dono>/<id>`: o MinIO não guarda
+  um objeto e uma "pasta" com o mesmo nome, então a versão não fica embaixo
+  da chave do original. Apagar o original apaga as versões (FK em cascata), e
+  as chaves vão para a fila de órfãos. Só as áreas `projetos` e `ativos` têm
+  versões.
+- Áreas novas: `projetos` (galeria e capa do projeto), `ativos` (fotos do
+  ativo) e `brandtrack_marcas` (logo da marca do BrandTrack). Logo de
+  patrocinador e da organização e peças do kit de marca usam as áreas que já
+  existiam (`patrocinadores`, `marca`).
+- Função SQL `media_kit_arquivos(slug)` e Edge Function pública `media-kit`
+  (item 1). A página nunca recebe caminho do banco: recebe as URLs prontas.
+- A `arquivos-r2` assina leitura de imagem na janela fixa (item 2); download
+  continua com URL de 1 hora a partir do pedido.
+- PDFs, BrandTrack e `report-view` leem logo e foto do R2 pelo índice de
+  `stored_files` da organização, conferindo área e dono (item 5).
+- Caminho antigo do Storage continua com a URL pública do bucket até a
+  migração dos arquivos (BP-54.15).
 
 ## A conferir na BP-54.13
 
-Spike só documental: nada foi testado contra o R2 nesta decisão.
+Spike só documental: nada foi testado contra o R2 nesta decisão. Resultado
+no stack local (MinIO), 2026-12-06:
 
-- Que o R2 devolve no `GET` o `Cache-Control` gravado no `PUT` (ou aceita
-  `response-cache-control` na URL assinada) e que o navegador reaproveita a
-  imagem com a mesma URL.
-- O tempo de carregamento do media kit com 40 imagens a partir do Brasil,
-  primeira visita e segunda.
-- Que a janela fixa não quebra a `report-view` aberta perto da virada da hora
-  (a URL emitida vale pelo menos 1 hora).
+- **`Cache-Control`**: o MinIO devolve no `GET` assinado o
+  `Cache-Control: private, max-age=3600` gravado no envio (multipart e PUT
+  único). A mesma URL volta em pedidos da mesma hora. **Falta conferir no R2
+  de verdade** e medir o reaproveitamento pelo navegador: imagem de outra
+  origem sem `Timing-Allow-Origin` não informa no navegador se veio do cache.
+- **Tempo do media kit a partir do Brasil**: não medido; depende do R2 de
+  verdade em homologação.
+- **Virada da hora**: a URL é assinada no início da hora com validade de 2
+  horas, e o teste `janela fixa` de `_shared/arquivos_publicos_test.ts`
+  confere a data e a validade; a `report-view` aberta às hh:59 recebe URL que
+  vale até hh+1:59.
+- **Achado**: a página pública (`PublicMediaKit.tsx`) carrega a galeria do
+  projeto e nunca a desenha, já em `origin/dev`. A função entrega as URLs; a
+  galeria na página fica para uma demanda própria.

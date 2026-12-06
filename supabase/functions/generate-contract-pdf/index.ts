@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
-import { drawContainedLogo, fetchLogoBytes, publicLogoUrl } from "../_shared/logo.ts";
+import { drawContainedLogo, fetchLogoBytes } from "../_shared/logo.ts";
+import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
 import { carregarMarca, caminhoDoLogo, componentesRgb } from "../_shared/marca.ts";
 import { quebrarTexto } from "../_shared/pdf_texto.ts";
 import { gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
@@ -139,7 +140,16 @@ Deno.serve(async (req) => {
 
     // Header
     const orgLogo = await fetchLogoBytes(
-      publicLogoUrl(Deno.env.get("SUPABASE_URL")!, "org-logos", caminhoDoLogo(marca, "fundo_escuro")),
+      await urlDoLogoParaServidor({
+        leitor: supabase,
+        cfg,
+        organizationId: contract.organization_id,
+        caminho: caminhoDoLogo(marca, "fundo_escuro"),
+        area: "marca",
+        dono: contract.organization_id,
+        bucket: "org-logos",
+        supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+      }),
     );
     page.drawRectangle({ x: 0, y: height - 80, width, height: 80, color: primary });
     const tituloX = orgLogo ? 100 : 40;
@@ -160,7 +170,16 @@ Deno.serve(async (req) => {
     );
 
     const logoBytes = await fetchLogoBytes(
-      publicLogoUrl(Deno.env.get("SUPABASE_URL")!, "sponsor-logos", contract.sponsor?.logo_path),
+      await urlDoLogoParaServidor({
+        leitor: supabase,
+        cfg,
+        organizationId: contract.organization_id,
+        caminho: contract.sponsor?.logo_path,
+        area: "patrocinadores",
+        dono: contract.sponsor_id,
+        bucket: "sponsor-logos",
+        supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+      }),
     );
     if (logoBytes) {
       const box = { x: width - 40 - 96, y: height - 72, width: 96, height: 56 };

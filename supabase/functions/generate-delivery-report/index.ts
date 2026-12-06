@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { PDFDocument, StandardFonts, rgb, type Color } from "https://esm.sh/pdf-lib@1.17.1";
-import { drawContainedLogo, fetchLogoBytes, publicLogoUrl } from "../_shared/logo.ts";
+import { drawContainedLogo, fetchLogoBytes } from "../_shared/logo.ts";
+import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
+import { configDoAmbiente } from "../_shared/s3.ts";
 import { caminhoDoLogo, carregarMarca, componentesRgb } from "../_shared/marca.ts";
 
 const corsHeaders = {
@@ -165,7 +167,16 @@ Deno.serve(async (req) => {
     // Header
     page.drawRectangle({ x: 0, y: 800, width: 595, height: 42, color: PRIMARY });
     const logoBytes = await fetchLogoBytes(
-      publicLogoUrl(Deno.env.get("SUPABASE_URL")!, "org-logos", caminhoDoLogo(marca, "fundo_escuro")),
+      await urlDoLogoParaServidor({
+        leitor: userClient,
+        cfg: configDoAmbiente((nome) => Deno.env.get(nome)),
+        organizationId: organization_id,
+        caminho: caminhoDoLogo(marca, "fundo_escuro"),
+        area: "marca",
+        dono: organization_id,
+        bucket: "org-logos",
+        supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+      }),
     );
     let tituloX = left;
     if (logoBytes) {

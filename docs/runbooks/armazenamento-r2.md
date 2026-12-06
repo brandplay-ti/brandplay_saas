@@ -294,6 +294,30 @@ Desde a BP-54.14, a mídia do BrandTrack e os quadros de evidência de vídeo
 também vão para o R2 (área `brandtrack`, dono = projeto do BrandTrack). Mídia
 antiga continua lida do bucket `brandtrack-media` até a migração.
 
+Desde a BP-54.13 (ADR-0018), foto e vídeo do projeto, foto de ativo, logos
+(organização, patrocinador, marca do BrandTrack) e peças do kit de marca vão
+para o R2. O bucket continua **privado**: o media kit `/p/:slug` recebe as
+URLs da Edge Function pública `media-kit`, e a `report-view` assina logos,
+capa e galeria. Foto de projeto e de ativo sobe com as versões `miniatura`
+(720 px) e `exibicao` (1.920 px), geradas no navegador; a página pública só
+recebe as versões. As URLs de imagem são assinadas no início da hora, com
+validade de 2 horas, e o objeto é gravado com
+`Cache-Control: private, max-age=3600`. Os buckets antigos
+(`property-media`, `asset-photos`, `sponsor-logos`, `org-logos`) seguem lidos
+até a migração.
+
+Para conferir num ambiente, com um projeto publicado que tenha foto nova:
+
+```bash
+curl -s -X POST <API>/functions/v1/media-kit -H "Content-Type: application/json" -d '{"slug":"<slug>"}'
+curl -s -D - -o /dev/null "<uma url da resposta>" | grep -i cache-control
+```
+
+A resposta traz `galeria`, `ativos`, `patrocinadores` e `capa` com URLs do
+bucket do ambiente; o `GET` deve devolver o `Cache-Control` acima (no MinIO
+local já devolve; no R2 de verdade ainda não foi conferido, ver ADR-0018).
+Projeto despublicado dá 404.
+
 ### Envio pelo navegador (E2E)
 
 O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de

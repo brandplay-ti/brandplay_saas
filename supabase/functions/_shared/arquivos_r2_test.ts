@@ -1,27 +1,41 @@
 import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { AREAS, cabeNaArea, idDeArquivoR2, lerPedidoDeArquivo, mimeDaArea, PedidoInvalido, REGRAS_DA_AREA } from "./arquivos_r2.ts";
+import {
+  AREAS,
+  cabeNaArea,
+  idDeArquivoR2,
+  inicioDaJanela,
+  lerPedidoDeArquivo,
+  mimeDaArea,
+  PedidoInvalido,
+  REGRAS_DA_AREA,
+  VALIDADE_DA_JANELA,
+  validadeRestante,
+} from "./arquivos_r2.ts";
 
 const RECURSO = "c5000000-0000-4000-8000-000000000001";
 const ARQUIVO = "f5000000-0000-4000-8000-000000000001";
 
-Deno.test("áreas: a lista bate com o check da 0056 e toda área tem regra", () => {
+Deno.test("áreas: a lista bate com o check da 0062 e toda área tem regra", () => {
   assertEquals([...AREAS].sort(), [
+    "ativos",
     "brandtrack",
+    "brandtrack_marcas",
     "checklist",
     "contratos",
     "entregas",
     "marca",
     "oportunidades",
     "patrocinadores",
+    "projetos",
     "propostas",
   ]);
   for (const area of AREAS) assertEquals(REGRAS_DA_AREA[area].maxBytes > 0, true);
 });
 
-Deno.test("áreas: iguais às do check stored_files_area_check da migration 0056", async () => {
-  const sql = await Deno.readTextFile(new URL("../../migrations/0056_arquivos_no_r2.sql", import.meta.url));
+Deno.test("áreas: iguais às do check stored_files_area_check da migration 0062", async () => {
+  const sql = await Deno.readTextFile(new URL("../../migrations/0062_arquivos_publicos_no_r2.sql", import.meta.url));
   const check = sql.match(/stored_files_area_check check \(\s*area in \(([^)]*)\)/);
-  const doBanco = [...(check?.[1] ?? "").matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
+  const doBanco = [...(check?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
   assertEquals(doBanco, [...AREAS].sort());
 });
 
@@ -90,8 +104,8 @@ Deno.test("limite por área: vale o tamanho real, em base decimal", () => {
 });
 
 Deno.test("demais ações: só o id do arquivo, partes validadas como na midia-r2", () => {
-  assertEquals(lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO }), { acao: "ler", arquivoId: ARQUIVO, baixar: false });
-  assertEquals(lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO, baixar: true }), { acao: "ler", arquivoId: ARQUIVO, baixar: true });
+  assertEquals(lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO }), { acao: "ler", arquivoId: ARQUIVO, baixar: false, versao: null });
+  assertEquals(lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO, baixar: true }), { acao: "ler", arquivoId: ARQUIVO, baixar: true, versao: null });
   assertEquals(lerPedidoDeArquivo({ acao: "excluir", arquivo_id: ARQUIVO }), { acao: "excluir", arquivoId: ARQUIVO });
   assertEquals(lerPedidoDeArquivo({ acao: "abortar", arquivo_id: ARQUIVO }), { acao: "abortar", arquivoId: ARQUIVO });
   assertEquals(lerPedidoDeArquivo({ acao: "assinar_partes", arquivo_id: ARQUIVO, partes: [2, 1, 2] }), {
@@ -116,6 +130,7 @@ Deno.test("ler_varios: ids validados, sem repetição, de 1 a 100", () => {
   assertEquals(lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO, OUTRO, ARQUIVO.toUpperCase()] }), {
     acao: "ler_varios",
     arquivoIds: [ARQUIVO, OUTRO],
+    versao: null,
   });
   assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [] }), PedidoInvalido);
   assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO, "x"] }), PedidoInvalido);
@@ -131,4 +146,63 @@ Deno.test("idDeArquivoR2: só r2:<uuid>; caminho antigo do Storage é null", () 
   assertEquals(idDeArquivoR2("org/entrega/123.jpg"), null);
   assertEquals(idDeArquivoR2("r2:nao-e-uuid"), null);
   assertEquals(idDeArquivoR2(null), null);
+});
+
+const ORIGINAL = "f5000000-0000-4000-8000-0000000000aa";
+
+Deno.test("criar_versao: só miniatura ou exibicao, imagem, até 20 MB; área e dono vêm do original", () => {
+  const pedido = lerPedidoDeArquivo({
+    acao: "criar_versao",
+    original_id: ORIGINAL.toUpperCase(),
+    versao: "miniatura",
+    nome: "foto.webp",
+    mime: "image/webp",
+    tamanho: 80_000,
+    area: "contratos",
+    recurso_id: RECURSO,
+  });
+  assertEquals(pedido, {
+    acao: "criar_versao",
+    originalId: ORIGINAL,
+    versao: "miniatura",
+    nome: "foto.webp",
+    mime: "image/webp",
+    tamanho: 80_000,
+  });
+  const base = { acao: "criar_versao", original_id: ORIGINAL, versao: "exibicao", nome: "f.jpg", mime: "image/jpeg", tamanho: 1 };
+  assertThrows(() => lerPedidoDeArquivo({ ...base, versao: "original" }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ ...base, versao: undefined }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ ...base, mime: "video/mp4" }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ ...base, tamanho: 20_000_001 }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ ...base, original_id: "x" }), PedidoInvalido);
+});
+
+Deno.test("ler e ler_varios: versão opcional, só miniatura ou exibicao", () => {
+  assertEquals(lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO }), {
+    acao: "ler",
+    arquivoId: ARQUIVO,
+    baixar: false,
+    versao: null,
+  });
+  assertEquals(lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO], versao: "miniatura" }), {
+    acao: "ler_varios",
+    arquivoIds: [ARQUIVO],
+    versao: "miniatura",
+  });
+  assertThrows(() => lerPedidoDeArquivo({ acao: "ler", arquivo_id: ARQUIVO, versao: "original" }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO], versao: 1 }), PedidoInvalido);
+});
+
+Deno.test("janela fixa: início da hora UTC, validade de 2 h e pelo menos 1 h restante", () => {
+  const agora = new Date("2026-12-06T14:37:12.345Z");
+  assertEquals(inicioDaJanela(agora).toISOString(), "2026-12-06T14:00:00.000Z");
+  assertEquals(inicioDaJanela(new Date("2026-12-06T14:00:00.000Z")).toISOString(), "2026-12-06T14:00:00.000Z");
+  assertEquals(validadeRestante(agora), VALIDADE_DA_JANELA - (37 * 60 + 12));
+  assertEquals(validadeRestante(new Date("2026-12-06T14:59:59.999Z")) >= 3600, true);
+});
+
+Deno.test("áreas novas: projetos aceita foto e vídeo; ativos e marcas do BrandTrack só imagem", () => {
+  assertEquals(mimeDaArea("projetos", "video/mp4"), "video/mp4");
+  assertThrows(() => mimeDaArea("ativos", "video/mp4"), PedidoInvalido);
+  assertThrows(() => mimeDaArea("brandtrack_marcas", "application/pdf"), PedidoInvalido);
 });
