@@ -40,7 +40,7 @@
 | # | Pergunta | Recomendação |
 |---|---|---|
 | D-A | O id da pasta entra no caminho do R2? | **Não.** Mantém a D10 da BP-7 (pastas só no banco). Com a pasta no caminho, mover arquivo de pasta exige copiar e apagar o objeto no R2 (o S3 não renomeia), caro para vídeo de dezenas de GB. O `/admin` agrupa por pasta pelo banco do mesmo jeito |
-| D-B | Nomes de projeto, edição, pasta e arquivo no `/admin` | Só com **sessão de suporte ativa** na organização (0035), com o acesso gravado em `platform_admin_audit_log`. Pede ADR que revise o escopo da ADR-0008. Bloqueia BP-54.17 |
+| D-B | Nomes de projeto, edição, pasta e arquivo no `/admin` | Só com **sessão de suporte ativa** na organização (0035), com o acesso gravado em `platform_admin_audit_log`. Pede ADR que revise o escopo da ADR-0008. **Aprovada** em 2026-12-06: ADR-0020, entregue na BP-54.17 (0063) |
 | D-C | Como servir os arquivos hoje públicos (logos, fotos de ativos, mídia do projeto no media kit `/p/:slug`) | **ADR-0018 (Accepted em 2026-12-06, spike BP-54.09, implementada na BP-54.13, 0062):** bucket sempre privado; o media kit e a `report-view` recebem URL pré-assinada de uma função pública que decide no banco o que é público (nada com menores), assinada em janela fixa de 1 hora para o navegador guardar a imagem; versões `miniatura` e `exibicao` geradas no envio, no lugar do imgproxy. Bucket público em domínio próprio rejeitado: tudo no bucket ficaria público, sem revogar ao despublicar, e exige a zona DNS na Cloudflare. |
 | D-D | Caminho dos arquivos que não pertencem a projeto | **Confirmada na BP-54.10 (0056)**, com uma área a mais, `checklist`: segmento de área depois da organização (tabela abaixo). A evidência do checklist é do item, não da entrega |
 
@@ -135,7 +135,9 @@ tamanho, arquivos e % do total, reaproveitando o agrupamento de
 - Ficaram para depois: filtro por **pasta** (sem nome de pasta, a tela não tem
   como oferecer a lista; volta com a D-B), crescimento no mês, custo estimado e
   evolução em 12 meses (fase 2), coluna "Documentos" (fase 3) e envios por
-  usuário (D-B).
+  usuário (D-B). Filtro por pasta e envios por usuário vieram na BP-54.17
+  (0063, ADR-0020), só com sessão de suporte; o card "Ver nomes" abre a sessão
+  por 2 horas.
 - O limite de "clientes acima de X GB" é uma preferência da tela
   (`useFiltroSalvo`), não uma regra do banco; o limite por plano é a fase 4.
 
@@ -146,7 +148,7 @@ tamanho, arquivos e % do total, reaproveitando o agrupamento de
   `admin_armazenamento_arquivos(org, filtros, ordem, pagina)`, `SECURITY
   DEFINER`, começando por `platform_staff_require()` (D7), com `revoke all
   ... from public, anon, authenticated` e `grant` só a `authenticated`.
-  Devolvem métricas e ids; nome só com D-B. Mesmo molde de
+  Devolvem métricas e ids; nome só com D-B (`admin_armazenamento_nomes`, 0063). Mesmo molde de
   `admin_ia_clientes`/`admin_ia_cliente_detalhe`.
 - **Índices** em `edition_media_objects (organization_id, status)` e em
   `edition_media (organization_id, created_at desc)`; conferir o plano de

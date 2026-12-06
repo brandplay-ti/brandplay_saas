@@ -15,6 +15,11 @@ import {
   ordenarClientes,
   rotuloDoFormato,
   rotuloDoProjeto,
+  rotuloDoProjetoComNome,
+  rotuloDaEdicao,
+  pastasDaEdicao,
+  nomeDoUsuario,
+  type NomesDoArmazenamento,
   type ClienteDoArmazenamento,
   type FiltrosDosClientes,
 } from "./armazenamentoAdmin";
@@ -235,5 +240,51 @@ describe("evolução do armazenamento (BP-54.08)", () => {
     expect(centavosDoPreco("1.5")).toBe(150);
     expect(centavosDoPreco("")).toBeNull();
     expect(centavosDoPreco("-1")).toBeNull();
+  });
+});
+
+describe("nomes com sessão de suporte (BP-54.17)", () => {
+  const nomes: NomesDoArmazenamento = {
+    projetos: { raiz: "Copa Sul", ed1: "Edição 2025" },
+    pastas: [
+      { id: "p2", property_id: "ed1", nome: "Treinos", arquivada: true },
+      { id: "p1", property_id: "ed1", nome: "Jogos", arquivada: false },
+      { id: "p3", property_id: "outra", nome: "Bastidores", arquivada: false },
+    ],
+    arquivos: {},
+    envios_por_usuario: [],
+  };
+
+  it("sem nomes, continua pelo número", () => {
+    expect(rotuloDoProjetoComNome(3, 2, { raiz_id: "raiz", property_id: "ed1" }, null)).toBe("Projeto 3 › Edição 3.2");
+  });
+
+  it("com nomes, projeto e edição pelo nome", () => {
+    expect(rotuloDoProjetoComNome(3, 2, { raiz_id: "raiz", property_id: "ed1" }, nomes)).toBe("Copa Sul › Edição 2025");
+    expect(rotuloDoProjetoComNome(3, null, { raiz_id: "raiz", property_id: "raiz" }, nomes)).toBe("Copa Sul");
+  });
+
+  it("nome que falta cai no número, sem misturar ids de fora", () => {
+    expect(rotuloDoProjetoComNome(3, 4, { raiz_id: "raiz", property_id: "sumida" }, nomes)).toBe("Copa Sul › Edição 3.4");
+    expect(rotuloDoProjetoComNome(5, null, { raiz_id: "outra-raiz" }, nomes)).toBe("Projeto 5");
+    expect(rotuloDoProjetoComNome(null, null, { raiz_id: null, property_id: "raiz" }, nomes)).toBe("Copa Sul");
+  });
+
+  it("edição na árvore", () => {
+    expect(rotuloDaEdicao(3, null, "raiz", nomes)).toBe("Direto no projeto");
+    expect(rotuloDaEdicao(3, 2, "ed1", nomes)).toBe("Edição 2025");
+    expect(rotuloDaEdicao(3, 2, "ed1", null)).toBe("Edição 3.2");
+  });
+
+  it("pastas da edição, ativas primeiro", () => {
+    expect(pastasDaEdicao(nomes, "ed1").map((p) => p.nome)).toEqual(["Jogos", "Treinos"]);
+    expect(pastasDaEdicao(nomes, null)).toHaveLength(3);
+    expect(pastasDaEdicao(null, "ed1")).toEqual([]);
+  });
+
+  it("quem enviou, sem e-mail", () => {
+    expect(nomeDoUsuario({ user_id: "u1", nome: " Ana " })).toBe("Ana");
+    expect(nomeDoUsuario({ user_id: "u1", nome: null })).toBe("Sem nome no perfil");
+    expect(nomeDoUsuario({ user_id: null, nome: null })).toBe("Sem autor registrado");
   });
 });
