@@ -1,7 +1,7 @@
-// PDF gerado no servidor gravado no R2 (BP-54.12, 0060). Usado pela
-// `generate-contract-pdf` e pela `generate-proposal-pdf`: o PDF é pequeno, vai
-// num PUT só (sem multipart), e o tamanho gravado é o do HEAD no R2, como na
-// `arquivos-r2`. O registro em `stored_files` é injetado, para o teste rodar
+// Arquivo pequeno gerado no servidor gravado no R2: PDF de contrato e de
+// proposta (BP-54.12, 0060) e quadro de vídeo do BrandTrack (BP-54.14, 0061).
+// Vai num PUT só (sem multipart), e o tamanho gravado é o do HEAD no R2, como
+// na `arquivos-r2`. O registro em `stored_files` é injetado, para o teste rodar
 // sem banco nem rede.
 
 import { urlAssinada, type ConfigS3 } from "./s3.ts";
@@ -28,6 +28,8 @@ export type GravacaoDoPdf = {
   cfg: ConfigS3;
   bytes: Uint8Array;
   registro: RegistroDoPdf;
+  /** Tipo do arquivo. Padrão: PDF. */
+  mime?: string;
   fetch?: Buscar;
 };
 
@@ -47,7 +49,7 @@ export async function gravarPdfNoR2(g: GravacaoDoPdf): Promise<string> {
     const enviado = await buscar(put, {
       method: "PUT",
       body: g.bytes,
-      headers: { "Content-Type": "application/pdf" },
+      headers: { "Content-Type": g.mime ?? "application/pdf" },
       signal: AbortSignal.timeout(30_000),
     });
     await enviado.body?.cancel();
@@ -97,7 +99,15 @@ type Gravador = {
  */
 export function registroEmStoredFiles(
   servidor: Gravador,
-  a: { area: "contratos" | "propostas"; donoId: string; nome: string; tamanho: number; userId: string },
+  a: {
+    area: "contratos" | "propostas" | "brandtrack";
+    donoId: string;
+    nome: string;
+    tamanho: number;
+    userId: string;
+    /** Padrão: PDF. */
+    mime?: string;
+  },
 ): RegistroDoPdf {
   return {
     criar: async () => {
@@ -107,7 +117,7 @@ export function registroEmStoredFiles(
           area: a.area,
           resource_id: a.donoId,
           file_name: a.nome,
-          mime_type: "application/pdf",
+          mime_type: a.mime ?? "application/pdf",
           declared_size_bytes: a.tamanho,
           status: "enviando",
           created_by: a.userId,

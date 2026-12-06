@@ -29,7 +29,8 @@ export type BucketAntigo =
   | "sponsor-documents"
   | "sponsor-interactions"
   | "opportunity-comments"
-  | "delivery-evidence";
+  | "delivery-evidence"
+  | "brandtrack-media";
 
 const PREFIXO = "r2:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

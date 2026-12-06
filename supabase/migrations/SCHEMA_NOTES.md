@@ -1528,6 +1528,39 @@ contrato ou proposta), e não mais nos buckets `contracts`/`proposals`.
 Teste (g) em `supabase/tests/referencias_arquivos_r2.sql`; gravação em
 `supabase/functions/_shared/pdf_no_r2_test.ts`.
 
+## BrandTrack no R2 (0061, BP-54.14)
+
+A mídia de BrandTrack → Uploads (e a importada do app de campo) e o quadro de
+vídeo que a `brandtrack-detect-image` guarda como evidência vão para o R2,
+como arquivos de `stored_files` da área `brandtrack`, dono = o projeto do
+BrandTrack (`brandtrack_events`). Sai o caminho `<user_id>/...` do bucket
+`brandtrack-media`, que não tinha id de recurso.
+
+- `brandtrack_media.storage_path` = `r2:<id>`, com o gatilho da 0059. O
+  BEFORE confere só quando `storage_path` muda, não `event_id`: a FK
+  `event_id` é `on delete set null`, e conferir ali faria a exclusão do
+  projeto (e a da organização, em cascata) falhar.
+- `brandtrack_detections.evidence_path`: gatilho próprio
+  (`tg_evidencia_brandtrack_r2`). Na imagem a evidência é o arquivo da mídia,
+  e no vídeo várias detecções do mesmo quadro apontam para o mesmo arquivo:
+  só aceita arquivo `brandtrack` do projeto da mídia e só apaga quando
+  nenhuma detecção nem a mídia o referenciam. Índice parcial
+  `brandtrack_detections_evidencia_r2_idx`.
+- A função só grava o quadro quando há detecção (antes gravava todo quadro
+  analisado), com o mesmo PUT único da 0060 e depois de
+  `arquivo_pode_escrever` no projeto com o token do usuário. Sem projeto,
+  sem permissão ou sem armazenamento, a detecção fica sem evidência.
+
+Suposições:
+
+- Projeto do BrandTrack apagado leva os arquivos das mídias dele (0056); a
+  mídia fica, sem projeto e sem arquivo. A tela não apaga projeto nem muda
+  mídia de projeto.
+- Logo de marca do BrandTrack (`brandtrack_brands.logo_path`, bucket
+  `sponsor-logos`) fica para a BP-54.13.
+
+Teste (h) em `supabase/tests/referencias_arquivos_r2.sql`.
+
 ## Histórico diário do armazenamento (0057, BP-54.07)
 
 `storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave

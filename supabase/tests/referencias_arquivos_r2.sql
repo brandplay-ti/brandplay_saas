@@ -9,6 +9,9 @@
 -- (f) a linha não muda de dono levando o arquivo de outro
 -- (g) PDF gerado (0060): proposals.pdf_path e contracts.pdf_path seguem a mesma
 --     regra, e gerar de novo apaga o PDF anterior
+-- (h) BrandTrack (0061): mídia só com arquivo do próprio projeto; quadro de
+--     vídeo compartilhado por várias detecções só sai com a última; a
+--     evidência da imagem (o arquivo da mídia) não sai com a detecção
 
 \echo '=== Testes das referências a arquivos no R2 ==='
 
@@ -54,6 +57,16 @@ insert into public.stored_files (id, area, resource_id, file_name, object_key, s
   ('f6000000-0000-4000-8000-000000000007', 'propostas', 'a7000000-0000-4000-8000-000000000001', 'proposta-1.pdf', '', 'enviado', 70, now()),
   ('f6000000-0000-4000-8000-000000000008', 'propostas', 'a7000000-0000-4000-8000-000000000001', 'proposta-2.pdf', '', 'enviado', 80, now()),
   ('f6000000-0000-4000-8000-000000000009', 'contratos', 'c6000000-0000-4000-8000-000000000001', 'contrato.pdf', '', 'enviado', 90, now());
+
+insert into public.brandtrack_events (id, organization_id, owner_id, name) values
+  ('e7000000-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a', 'Jogo 1'),
+  ('e7000000-0000-4000-8000-000000000002', 'a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a', 'Jogo 2');
+
+insert into public.stored_files (id, area, resource_id, file_name, object_key, status, size_bytes, completed_at) values
+  ('f6000000-0000-4000-8000-000000000010', 'brandtrack', 'e7000000-0000-4000-8000-000000000001', 'foto.jpg', '', 'enviado', 100, now()),
+  ('f6000000-0000-4000-8000-000000000011', 'brandtrack', 'e7000000-0000-4000-8000-000000000001', 'video.mp4', '', 'enviado', 110, now()),
+  ('f6000000-0000-4000-8000-000000000012', 'brandtrack', 'e7000000-0000-4000-8000-000000000001', 'quadro.jpg', '', 'enviado', 120, now()),
+  ('f6000000-0000-4000-8000-000000000013', 'brandtrack', 'e7000000-0000-4000-8000-000000000002', 'outro.jpg', '', 'enviado', 130, now());
 
 do $$
 declare
@@ -170,7 +183,64 @@ begin
     raise exception 'FALHA (g): PDF do contrato continuou depois de limpo';
   end if;
 
-  raise notice 'OK: referências a arquivos no R2 (a–g)';
+  -- (h) BrandTrack
+  insert into public.brandtrack_media (id, organization_id, owner_id, event_id, title, media_type, storage_path) values
+    ('b7000000-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+     'e7000000-0000-4000-8000-000000000001', 'foto', 'image', 'r2:f6000000-0000-4000-8000-000000000010'),
+    ('b7000000-0000-4000-8000-000000000002', 'a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+     'e7000000-0000-4000-8000-000000000001', 'video', 'video', 'r2:f6000000-0000-4000-8000-000000000011');
+  begin
+    insert into public.brandtrack_media (organization_id, owner_id, event_id, title, media_type, storage_path) values
+      ('a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+       'e7000000-0000-4000-8000-000000000001', 'x', 'image', 'r2:f6000000-0000-4000-8000-000000000013');
+    _falhou := false;
+  exception when foreign_key_violation then _falhou := true;
+  end;
+  if not _falhou then raise exception 'FALHA (h): mídia apontou para arquivo de outro projeto'; end if;
+
+  begin
+    insert into public.brandtrack_detections (organization_id, owner_id, media_id, brand_name, evidence_path) values
+      ('a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+       'b7000000-0000-4000-8000-000000000002', 'X', 'r2:f6000000-0000-4000-8000-000000000013');
+    _falhou := false;
+  exception when foreign_key_violation then _falhou := true;
+  end;
+  if not _falhou then raise exception 'FALHA (h): detecção apontou para quadro de outro projeto'; end if;
+
+  -- imagem: evidência = arquivo da mídia; vídeo: duas detecções no mesmo quadro
+  insert into public.brandtrack_detections (organization_id, owner_id, media_id, brand_name, evidence_path) values
+    ('a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+     'b7000000-0000-4000-8000-000000000001', 'A', 'r2:f6000000-0000-4000-8000-000000000010'),
+    ('a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+     'b7000000-0000-4000-8000-000000000002', 'B', 'r2:f6000000-0000-4000-8000-000000000012'),
+    ('a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+     'b7000000-0000-4000-8000-000000000002', 'C', 'r2:f6000000-0000-4000-8000-000000000012');
+
+  delete from public.brandtrack_detections where media_id = 'b7000000-0000-4000-8000-000000000001';
+  if not exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000010') then
+    raise exception 'FALHA (h): apagar a detecção da imagem apagou o arquivo da mídia';
+  end if;
+  delete from public.brandtrack_detections where brand_name = 'B';
+  if not exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000012') then
+    raise exception 'FALHA (h): quadro ainda referenciado foi apagado';
+  end if;
+  delete from public.brandtrack_detections where brand_name = 'C';
+  if exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000012') then
+    raise exception 'FALHA (h): quadro sem referência continuou';
+  end if;
+
+  delete from public.brandtrack_media where id = 'b7000000-0000-4000-8000-000000000001';
+  if exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000010') then
+    raise exception 'FALHA (h): mídia apagada deixou o arquivo';
+  end if;
+
+  -- apagar o projeto não é recusado pela mídia com arquivo (FK set null)
+  delete from public.brandtrack_events where id = 'e7000000-0000-4000-8000-000000000001';
+  if exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000011') then
+    raise exception 'FALHA (h): projeto apagado deixou o arquivo da mídia';
+  end if;
+
+  raise notice 'OK: referências a arquivos no R2 (a–h)';
 end;
 $$;
 

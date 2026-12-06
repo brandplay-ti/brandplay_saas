@@ -12,7 +12,10 @@
 // camada. A falha só marca a mídia depois de o acesso ser confirmado, e a
 // mensagem gravada é a do usuário, nunca o corpo do erro do fornecedor.
 
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { idDeArquivoR2 } from "../_shared/arquivos_r2.ts";
+import { gravarPdfNoR2, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
+import { configDoAmbiente, urlAssinada } from "../_shared/s3.ts";
 import { gerar } from "../_shared/ai/camada.ts";
 import { ErroDeIA } from "../_shared/ai/erros.ts";
 import {
@@ -163,6 +166,80 @@ function mensagemDeFalha(e: unknown): string {
   return "Não foi possível analisar a mídia. Tente novamente.";
 }
 
+/**
+ * Bytes da imagem da mídia. Arquivo no R2 (`r2:<id>`, 0061): a linha de
+ * `stored_files` é lida com o token do usuário (RLS) e o objeto, pela URL
+ * assinada do servidor. Caminho antigo: bucket `brandtrack-media`.
+ */
+async function lerImagemDaMidia(cliente: SupabaseClient, caminho: string): Promise<{ bytes: Uint8Array; mime: string }> {
+  const id = idDeArquivoR2(caminho);
+  if (!id) {
+    const { data: arquivo, error } = await cliente.storage.from("brandtrack-media").download(caminho);
+    if (error || !arquivo) throw new ErroDaRequisicao(404, "Arquivo da mídia não encontrado");
+    return { bytes: new Uint8Array(await arquivo.arrayBuffer()), mime: arquivo.type };
+  }
+  const cfg = configDoAmbiente((nome) => Deno.env.get(nome));
+  if (!cfg) throw new ErroDaRequisicao(503, "Armazenamento de arquivos não configurado neste ambiente.");
+  const { data: arquivo } = await cliente
+    .from("stored_files")
+    .select("object_key, mime_type")
+    .eq("id", id)
+    .eq("area", "brandtrack")
+    .eq("status", "enviado")
+    .maybeSingle();
+  if (!arquivo) throw new ErroDaRequisicao(404, "Arquivo da mídia não encontrado");
+  const url = await urlAssinada(cfg, { metodo: "GET", chave: arquivo.object_key, expiraEmSegundos: 300, publica: false });
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new ErroDaRequisicao(404, "Arquivo da mídia não encontrado");
+  }
+  return { bytes: new Uint8Array(await res.arrayBuffer()), mime: arquivo.mime_type ?? "" };
+}
+
+/**
+ * Grava o quadro do vídeo no R2 como arquivo do projeto da mídia e devolve
+ * `r2:<id>`, ou `null` quando não dá (mídia sem projeto, sem permissão de
+ * escrita no projeto, armazenamento fora do ar): a detecção vale sem
+ * evidência, como antes.
+ */
+async function gravarQuadro(
+  cliente: SupabaseClient,
+  usuarioId: string,
+  eventId: string | null,
+  mediaId: string,
+  timestamp: number,
+  dataUrl: string,
+): Promise<string | null> {
+  const cfg = configDoAmbiente((nome) => Deno.env.get(nome));
+  if (!cfg || !eventId) return null;
+  const { data: podeEscrever } = await cliente.rpc("arquivo_pode_escrever", { _area: "brandtrack", _resource_id: eventId });
+  if (podeEscrever !== true) return null;
+  const { bytes, mime } = dataUrlToBytes(dataUrl);
+  const servidor = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  try {
+    const id = await gravarPdfNoR2({
+      cfg,
+      bytes,
+      mime,
+      registro: registroEmStoredFiles(servidor, {
+        area: "brandtrack",
+        donoId: eventId,
+        nome: `quadro-${mediaId}-${Math.round(timestamp * 10)}.jpg`,
+        tamanho: bytes.length,
+        userId: usuarioId,
+        mime,
+      }),
+    });
+    return `r2:${id}`;
+  } catch {
+    console.warn(`${FUNCIONALIDADE}: evidência do frame não gravada`);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
@@ -207,9 +284,8 @@ Deno.serve(async (req) => {
     if (media.media_type === "video" && !dataUrl) throw new ErroDaRequisicao(400, "frame_data_url obrigatório para vídeo");
     if (!dataUrl) {
       if (!media.storage_path) throw new ErroDaRequisicao(404, "Arquivo da mídia não encontrado");
-      const { data: arquivo, error } = await cliente.storage.from("brandtrack-media").download(media.storage_path);
-      if (error || !arquivo) throw new ErroDaRequisicao(404, "Arquivo da mídia não encontrado");
-      dataUrl = bytesToDataUrl(new Uint8Array(await arquivo.arrayBuffer()), mimeDeImagem(arquivo.type, "image/jpeg"));
+      const lida = await lerImagemDaMidia(cliente, media.storage_path);
+      dataUrl = bytesToDataUrl(lida.bytes, mimeDeImagem(lida.mime, "image/jpeg"));
     }
 
     await atualizarMidia({ progress: 50 });
@@ -311,19 +387,9 @@ Deno.serve(async (req) => {
 
     await atualizarMidia({ progress: 80 });
 
-    let evidencePath: string | null = media.media_type === "image" ? media.storage_path : null;
-    if (media.media_type === "video" && dataUrl) {
-      // Na pasta de quem analisa: a policy do bucket só deixa gravar na própria.
-      const { bytes, mime } = dataUrlToBytes(dataUrl);
-      evidencePath = `${usuario.id}/evidence/${mediaId}-${Math.round(timestamp * 10)}.jpg`;
-      const { error: evidenceError } = await cliente.storage
-        .from("brandtrack-media")
-        .upload(evidencePath, bytes, { contentType: mime, upsert: true });
-      if (evidenceError) {
-        console.warn(`${FUNCIONALIDADE}: evidência do frame não gravada`);
-        evidencePath = null;
-      }
-    }
+    // Imagem: a evidência é o próprio arquivo. Vídeo: o quadro vai para o R2
+    // (0061) depois de sabermos que há detecção para guardar.
+    const evidencePath: string | null = media.media_type === "image" ? media.storage_path : null;
 
     // Marcas já cadastradas na organização, por nome.
     const { data: existingBrands } = await cliente
@@ -393,6 +459,11 @@ Deno.serve(async (req) => {
         evidence_path: evidencePath,
         review_status: "pendente",
       });
+    }
+
+    if (rows.length > 0 && media.media_type === "video" && dataUrl) {
+      const quadro = await gravarQuadro(cliente, usuario.id, media.event_id, mediaId, timestamp, dataUrl);
+      for (const row of rows) row.evidence_path = quadro;
     }
 
     if (rows.length > 0) {

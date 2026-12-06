@@ -149,6 +149,10 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   `generate-proposal-pdf`, 0060) só são gravados depois de a função ler o
   contrato ou a proposta com o token do usuário; o arquivo e o `pdf_path`
   são gravados pela service role, com o id da linha lida, nunca do corpo.
+  Na `brandtrack-detect-image` (0061), a mídia do R2 é lida pela linha de
+  `stored_files` que a RLS do usuário mostra, e o quadro de evidência só é
+  gravado depois de `arquivo_pode_escrever` no projeto da mídia, com o token
+  do usuário.
 - **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
   usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
   pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva
