@@ -290,6 +290,10 @@ guardado. Sem as `R2_*` no serviço `functions`, as duas funções de PDF
 respondem 503 ("armazenamento não configurado"): configure o R2 do ambiente
 antes de publicar.
 
+Desde a BP-54.14, a mídia do BrandTrack e os quadros de evidência de vídeo
+também vão para o R2 (área `brandtrack`, dono = projeto do BrandTrack). Mídia
+antiga continua lida do bucket `brandtrack-media` até a migração.
+
 ### Envio pelo navegador (E2E)
 
 O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { urlsDosArquivos } from "@/lib/arquivosR2";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,15 +36,13 @@ const BrandTrackBrandDetail = () => {
       .order("bes_score", { ascending: false });
     setDetections(data ?? []);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const caminhos = [...new Set((data ?? []).map((d) => (d as any).media?.storage_path as string | null).filter((c): c is string => Boolean(c)))];
+    const urls = await urlsDosArquivos("brandtrack-media", caminhos, 3600);
     const map: Record<string, string> = {};
-    for (const d of data ?? []) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const path = (d as any).media?.storage_path;
-      if (path && !map[path]) {
-        const { data: signed } = await supabase.storage.from("brandtrack-media").createSignedUrl(path, 3600);
-        if (signed?.signedUrl) map[path] = signed.signedUrl;
-      }
-    }
+    caminhos.forEach((caminho, i) => {
+      if (urls[i]) map[caminho] = urls[i] as string;
+    });
     setImageUrls(map);
   };
 

@@ -73,6 +73,17 @@ Deno.test("HEAD sem tamanho: descarta em vez de registrar tamanho inventado", as
   assertEquals(eventos, ["criar", "descartar:f1"]);
 });
 
+Deno.test("outro tipo de arquivo vai com o próprio Content-Type", async () => {
+  const { registro } = registroFalso();
+  const tipos: Array<string | undefined> = [];
+  const falso: Buscar = (_url, init) => {
+    tipos.push(init.headers?.["Content-Type"]);
+    return Promise.resolve(new Response(null, { status: 200, headers: { "content-length": "9" } }));
+  };
+  await gravarPdfNoR2({ cfg: CFG, bytes: new Uint8Array([1]), registro, mime: "image/jpeg", fetch: falso });
+  assertEquals(tipos[0], "image/jpeg");
+});
+
 Deno.test("nome do PDF com a data", () => {
   assertEquals(nomeDoPdf("proposta", new Date("2026-12-06T15:00:00Z")), "proposta-2026-12-06.pdf");
   assertEquals(nomeDoPdf("contrato", new Date("2026-01-02T00:00:00Z")), "contrato-2026-01-02.pdf");
