@@ -88,6 +88,9 @@ estender esse fluxo.
   para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
   (D10, D11). Nunca o original nem caminho vindo do corpo.
   `R2_SECRET_ACCESS_KEY` só no serviço `functions`, nunca com `VITE_`.
+  A `migrar-storage-r2` (0064) se autentica pelo token do banco, não por
+  usuário, e só copia o que o inventário listou: nunca aceita bucket, caminho
+  ou dono do corpo.
 - **Demais arquivos no R2** (`arquivos-r2`, 0056) — o arquivo herda a
   permissão da linha dona (`area` + `resource_id`): leitura pela RLS dela,
   escrita por `arquivo_pode_escrever` (policies de UPDATE dela, via

@@ -466,6 +466,13 @@ siga a seção abaixo trocando as `ESPELHO_R2_*` no Dockploy da VPS de backup.
 URLs já emitidas com a chave antiga param de valer quando ela é apagada. Por
 isso a troca é feita fora do horário de envio de material.
 
+## Migração dos arquivos antigos do Storage (BP-54.15)
+
+Os arquivos enviados antes das 0059–0062 saem dos buckets do Storage para o R2
+pela Edge Function `migrar-storage-r2`, operada pelo
+`supabase/tools/migrar-storage-r2.mjs`. Passo a passo, conferência e como
+desfazer: [migracao-storage-r2.md](migracao-storage-r2.md).
+
 ## Limpeza de objetos órfãos (BP-7.20)
 
 Excluir um projeto, uma edição ou uma organização apaga as linhas da mídia em
