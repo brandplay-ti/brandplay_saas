@@ -7,6 +7,8 @@
 -- (d) trocar ou limpar a referência apaga o arquivo antigo e põe a chave na fila de órfãos
 -- (e) apagar a linha apaga o arquivo referenciado
 -- (f) a linha não muda de dono levando o arquivo de outro
+-- (g) PDF gerado (0060): proposals.pdf_path e contracts.pdf_path seguem a mesma
+--     regra, e gerar de novo apaga o PDF anterior
 
 \echo '=== Testes das referências a arquivos no R2 ==='
 
@@ -43,6 +45,15 @@ insert into public.stored_files (id, area, resource_id, file_name, object_key, s
   ('f6000000-0000-4000-8000-000000000004', 'patrocinadores', '56000000-0000-4000-8000-000000000003', 'doc-b.pdf', '', 'enviado', 40, now()),
   ('f6000000-0000-4000-8000-000000000005', 'entregas', 'd6000000-0000-4000-8000-000000000001', 'foto.jpg', '', 'enviado', 50, now()),
   ('f6000000-0000-4000-8000-000000000006', 'entregas', 'd6000000-0000-4000-8000-000000000002', 'outra.jpg', '', 'enviado', 60, now());
+
+insert into public.proposals (id, organization_id, owner_id, sponsor_id, title) values
+  ('a7000000-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-00000000000a',
+   '56000000-0000-4000-8000-000000000001', 'Proposta A1');
+
+insert into public.stored_files (id, area, resource_id, file_name, object_key, status, size_bytes, completed_at) values
+  ('f6000000-0000-4000-8000-000000000007', 'propostas', 'a7000000-0000-4000-8000-000000000001', 'proposta-1.pdf', '', 'enviado', 70, now()),
+  ('f6000000-0000-4000-8000-000000000008', 'propostas', 'a7000000-0000-4000-8000-000000000001', 'proposta-2.pdf', '', 'enviado', 80, now()),
+  ('f6000000-0000-4000-8000-000000000009', 'contratos', 'c6000000-0000-4000-8000-000000000001', 'contrato.pdf', '', 'enviado', 90, now());
 
 do $$
 declare
@@ -137,7 +148,29 @@ begin
   end;
   if not _falhou then raise exception 'FALHA (f): documento mudou de patrocinador com o arquivo'; end if;
 
-  raise notice 'OK: referências a arquivos no R2 (a–f)';
+  -- (g) PDF gerado da proposta e do contrato
+  update public.proposals set pdf_path = 'r2:f6000000-0000-4000-8000-000000000007'
+   where id = 'a7000000-0000-4000-8000-000000000001';
+  begin
+    update public.proposals set pdf_path = 'r2:f6000000-0000-4000-8000-000000000009'
+     where id = 'a7000000-0000-4000-8000-000000000001';
+    _falhou := false;
+  exception when foreign_key_violation then _falhou := true;
+  end;
+  if not _falhou then raise exception 'FALHA (g): proposta apontou para PDF de contrato'; end if;
+  update public.proposals set pdf_path = 'r2:f6000000-0000-4000-8000-000000000008'
+   where id = 'a7000000-0000-4000-8000-000000000001';
+  if exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000007') then
+    raise exception 'FALHA (g): PDF anterior da proposta continuou em stored_files';
+  end if;
+  update public.contracts set pdf_path = 'r2:f6000000-0000-4000-8000-000000000009'
+   where id = 'c6000000-0000-4000-8000-000000000001';
+  update public.contracts set pdf_path = null where id = 'c6000000-0000-4000-8000-000000000001';
+  if exists (select 1 from public.stored_files where id = 'f6000000-0000-4000-8000-000000000009') then
+    raise exception 'FALHA (g): PDF do contrato continuou depois de limpo';
+  end if;
+
+  raise notice 'OK: referências a arquivos no R2 (a–g)';
 end;
 $$;
 

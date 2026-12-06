@@ -1505,6 +1505,29 @@ Suposição: proposta (`proposals.pdf_path`) é gerada pela Edge Function e fica
 para a BP-54.12; a importação de evidência para o BrandTrack lê do R2 e grava
 no `brandtrack-media` até a BP-54.14.
 
+## PDFs gerados no R2 (0060, BP-54.12)
+
+`generate-contract-pdf` e `generate-proposal-pdf` gravam o PDF no R2, como
+arquivo de `stored_files` da área `contratos` ou `propostas` (dono = o próprio
+contrato ou proposta), e não mais nos buckets `contracts`/`proposals`.
+
+- `proposals.pdf_path` passa a ter `r2:<id>`. `contracts.pdf_path` é coluna
+  nova (antes cada geração deixava um PDF solto no bucket, sem referência).
+- As duas colunas usam o gatilho da 0059 (`trg_contracts_06_pdf_r2`,
+  `trg_proposals_05_pdf_r2` e os `*_zz_pdf_r2_apagado`): gerar de novo apaga
+  o PDF anterior. Fica só o último PDF de cada contrato ou proposta.
+- Gerar continua sendo leitura, como no Storage (a policy do bucket aceitava
+  qualquer membro): a função lê a linha com o token do usuário e grava
+  arquivo e coluna com a service role (`_shared/pdf_no_r2.ts`, PUT único e
+  tamanho pelo HEAD). O `total_value` da proposta continua gravado com o
+  token do usuário.
+- PDF antigo da proposta (caminho do Storage) sai do bucket quando a proposta
+  ganha um PDF novo. Os PDFs antigos de contrato, sem referência, ficam para
+  a migração (BP-54.15).
+
+Teste (g) em `supabase/tests/referencias_arquivos_r2.sql`; gravação em
+`supabase/functions/_shared/pdf_no_r2_test.ts`.
+
 ## Histórico diário do armazenamento (0057, BP-54.07)
 
 `storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave

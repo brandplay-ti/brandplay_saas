@@ -1028,8 +1028,8 @@ function ContractDetail({
       toast.error(`Erro ao gerar PDF: ${error?.message ?? "falha desconhecida"}`);
       return;
     }
-    const { data: signed } = await supabase.storage.from("contracts").createSignedUrl(data.pdf_path, 60);
-    if (signed?.signedUrl) window.open(signed.signedUrl, "_blank");
+    const url = await urlDoArquivo({ bucket: "contracts", caminho: data.pdf_path, validade: 60 });
+    if (url) window.open(url, "_blank");
     toast.success("Contrato em PDF gerado");
   };
 

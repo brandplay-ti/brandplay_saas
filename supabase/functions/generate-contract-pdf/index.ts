@@ -3,6 +3,8 @@ import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
 import { drawContainedLogo, fetchLogoBytes, publicLogoUrl } from "../_shared/logo.ts";
 import { carregarMarca, caminhoDoLogo, componentesRgb } from "../_shared/marca.ts";
 import { quebrarTexto } from "../_shared/pdf_texto.ts";
+import { gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
+import { configDoAmbiente } from "../_shared/s3.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -75,6 +77,14 @@ Deno.serve(async (req) => {
       .eq("id", contract_id)
       .single();
     if (cErr || !contract) throw cErr ?? new Error("contract not found");
+
+    const cfg = configDoAmbiente((nome) => Deno.env.get(nome));
+    if (!cfg) {
+      return new Response(JSON.stringify({ error: "Armazenamento de arquivos não configurado neste ambiente." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const [{ data: clauses }, { data: assets }, { data: installments }] = await Promise.all([
       supabase.from("contract_clauses").select("*").eq("contract_id", contract_id).order("position"),
@@ -353,11 +363,29 @@ Deno.serve(async (req) => {
     }
 
     const bytes = await pdf.save();
-    const path = `${user.id}/${contract_id}/contrato-${Date.now()}.pdf`;
-    const { error: upErr } = await supabase.storage
-      .from("contracts")
-      .upload(path, bytes, { contentType: "application/pdf", upsert: true });
-    if (upErr) throw upErr;
+    // PDF no R2 (BP-54.12, 0060). O contrato já foi lido com o token do
+    // usuário (RLS); arquivo e referência são gravados pela service role, e
+    // o gatilho da 0059 apaga o PDF anterior quando a referência muda.
+    const servidor = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const arquivoId = await gravarPdfNoR2({
+      cfg,
+      bytes,
+      registro: registroEmStoredFiles(servidor, {
+        area: "contratos",
+        donoId: contract.id,
+        nome: nomeDoPdf("contrato"),
+        tamanho: bytes.length,
+        userId: user.id,
+      }),
+    });
+    const path = `r2:${arquivoId}`;
+    const { error: refErr } = await servidor.from("contracts").update({ pdf_path: path }).eq("id", contract.id);
+    if (refErr) {
+      await servidor.from("stored_files").delete().eq("id", arquivoId);
+      throw new Error("Não foi possível guardar o PDF no contrato.");
+    }
 
     return new Response(JSON.stringify({ pdf_path: path }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
