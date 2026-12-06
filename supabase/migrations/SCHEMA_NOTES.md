@@ -1752,3 +1752,38 @@ Suposições:
   `sem_objeto`.
 - **Dados copiados do Storage:** o nome do arquivo no R2 é o último segmento
   do caminho, e `created_by` é o `owner` do objeto.
+
+## Limite de armazenamento por plano (0065, BP-54.19)
+
+Decisão do produto (2026-12-06): todo plano tem 100 GB, e passar do limite
+bloqueia o envio novo. Regras em `docs/business/armazenamento.md`, seção
+"Limite do plano".
+
+- `billing_plans.max_storage_bytes` (bigint, bytes em GB decimal; default e
+  valor de todos os planos atuais `100000000000`; nulo = sem teto, como
+  `max_properties`/`max_users`). Editado pelo superadmin na `admin-plans`
+  (1 GB a 1.000.000 GB, ou nulo).
+- `billing_armazenamento_usado(_org_id)`: soma de `size_bytes` dos objetos
+  `enviado` em `edition_media_objects` e `stored_files` da organização, com
+  versões, variantes e arquivados. Só `service_role`; o membro lê pelo
+  `billing_status`.
+- `tg_billing_limit_armazenamento()`, como `trg_zz_billing_limit` (padrão da
+  0024, depois dos gatilhos `_10_vinculos`, que preenchem a organização):
+  - `stored_files`: `before insert`, exceto versão de foto (`original_id`);
+  - `edition_media_objects`: `before insert or update of status`, só para o
+    `original` entrando em `enviando` (início ou recomeço do envio);
+  - recusa com `check_violation`, `hint = 'limite_plano:armazenamento'` e o
+    plano sugerido em `detail` (vazio enquanto todos têm o mesmo teto) quando o
+    uso já chegou ao teto ou uso + tamanho declarado passa dele;
+  - respeita `brandplay.ignorar_limites` e, sem plano, `billing_raise_without_plan()`.
+- `storage_r2_migracao_criar_arquivo(_item, _nome, _mime)`: a `migrar-storage-r2`
+  (0064) passa a criar o registro do arquivo copiado por esta função, que liga
+  `brandplay.ignorar_limites` só para esse `insert`: migrar não é envio novo.
+- `billing_status` (redefinido a partir da 0039) devolve
+  `plan.max_storage_bytes` e `usage.storage_bytes`.
+- Edge Functions: `arquivos-r2`, `midia-r2` e os geradores de PDF devolvem 409
+  com `{ error, hint, details }` quando o gatilho recusa
+  (`_shared/limite_plano.ts`); a tela reconhece pelo `parsePlanLimitError`. A
+  `manage-billing` recusa trocar para um plano cujo teto não comporta o uso.
+
+Teste: `supabase/tests/limite_armazenamento.sql`.

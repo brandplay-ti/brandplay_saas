@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlanFormDialog } from "@/components/admin/PlanFormDialog";
 import { useBillingSettings } from "@/hooks/useBilling";
 import { useAdminPlans, useSavePlan } from "@/hooks/usePlatformAdmin";
+import { formatarTamanho } from "@/lib/armazenamento";
 import { formatCents } from "@/lib/billing";
 import { stripeSyncNotice } from "@/lib/platformAdmin";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -72,6 +73,7 @@ const AdminPlans = () => {
                   <TableHead className="text-right">Preço/mês</TableHead>
                   <TableHead className="hidden md:table-cell">Projetos</TableHead>
                   <TableHead className="hidden md:table-cell">Usuários</TableHead>
+                  <TableHead className="hidden md:table-cell">Armazenamento</TableHead>
                   <TableHead>Situação</TableHead>
                   <TableHead className="hidden lg:table-cell">Stripe</TableHead>
                   <TableHead className="text-right">
@@ -95,6 +97,9 @@ const AdminPlans = () => {
                     <TableCell className="text-right tabular-nums">{formatCents(p.price_cents)}</TableCell>
                     <TableCell className="hidden md:table-cell">{limite(p.max_properties)}</TableCell>
                     <TableCell className="hidden md:table-cell">{limite(p.max_users)}</TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {p.max_storage_bytes == null ? "Sem limite" : formatarTamanho(p.max_storage_bytes)}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={p.active ? "secondary" : "outline"}>{p.active ? "À venda" : "Fora de venda"}</Badge>
                     </TableCell>

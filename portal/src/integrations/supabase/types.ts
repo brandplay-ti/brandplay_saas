@@ -857,6 +857,7 @@ export type Database = {
           highlight: boolean
           id: string
           max_properties: number | null
+          max_storage_bytes: number | null
           max_users: number | null
           name: string
           price_cents: number | null
@@ -875,6 +876,7 @@ export type Database = {
           highlight?: boolean
           id: string
           max_properties?: number | null
+          max_storage_bytes?: number | null
           max_users?: number | null
           name: string
           price_cents?: number | null
@@ -893,6 +895,7 @@ export type Database = {
           highlight?: boolean
           id?: string
           max_properties?: number | null
+          max_storage_bytes?: number | null
           max_users?: number | null
           name?: string
           price_cents?: number | null

@@ -9,8 +9,9 @@ const arquivos = (n: number) => `${formatarNumero(n)} ${n === 1 ? "arquivo" : "a
 
 /**
  * Quanto a organização guarda de mídia da edição (BP-7.17, D3, RF12): total e
- * divisão por projeto e edição, pelo tamanho real dos objetos no R2. Sem
- * limite por plano por enquanto: a revisão dos planos vai usar este número.
+ * divisão por projeto e edição, pelo tamanho real dos objetos no R2. O limite
+ * do plano (0065, BP-54.19) soma também os documentos e PDFs e aparece no
+ * cartão do plano, pelo `billing_status`.
  */
 export const StorageUsageCard = ({ orgId }: { orgId: string | null }) => {
   const uso = useUsoDeArmazenamento(orgId);
@@ -30,7 +31,7 @@ export const StorageUsageCard = ({ orgId }: { orgId: string | null }) => {
             <CardTitle className="text-2xl">{formatarTamanho(uso.data.bytes)}</CardTitle>
             <p className="text-sm text-muted-foreground">
               {uso.data.objetos > 0 ? `${arquivos(uso.data.objetos)} guardados. ` : ""}
-              Vídeos e fotos do material das edições. Seu plano ainda não tem limite de armazenamento.
+              Vídeos e fotos do material das edições. O limite do plano, que soma também os documentos, aparece no cartão do plano.
             </p>
           </>
         )}

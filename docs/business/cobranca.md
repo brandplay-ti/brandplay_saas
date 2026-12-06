@@ -19,17 +19,22 @@ O portal do patrocinador não é afetado pela cobrança.
 Fonte: tabela `billing_plans`, editada pelo superadmin em `/admin/planos`
 (ADR-0008). Os valores abaixo são os da migration `0024`.
 
-| Plano      | Preço/mês    | Projetos | Usuários   | Contratação        |
-| ---------- | ------------ | ------------ | ---------- | ------------------ |
-| Starter    | R$ 490,00    | 3            | 1          | online             |
-| Pro        | R$ 1.490,00  | ilimitadas   | 10         | online             |
-| Enterprise | sob consulta | ilimitadas   | ilimitados | com o comercial    |
+| Plano      | Preço/mês    | Projetos | Usuários   | Armazenamento | Contratação        |
+| ---------- | ------------ | ------------ | ---------- | ------------- | ------------------ |
+| Starter    | R$ 490,00    | 3            | 1          | 100 GB        | online             |
+| Pro        | R$ 1.490,00  | ilimitadas   | 10         | 100 GB        | online             |
+| Enterprise | sob consulta | ilimitadas   | ilimitados | 100 GB        | com o comercial    |
 
 - **Projetos** contam só as raízes: uma edição/temporada de um projeto
   (`parent_property_id`) é o mesmo projeto em outro ano e não ocupa vaga.
 - **Usuários** = membros ativos (incluindo o owner) + convites pendentes. O
   convite reserva a vaga quando é feito; por isso aceitar um convite nunca é
   bloqueado.
+- **Armazenamento** (0065, BP-54.19): decisão de 2026-12-06, **todo plano tem
+  100 GB** (`billing_plans.max_storage_bytes`, GB decimal; plano novo nasce
+  com 100 GB). Conta tudo o que a organização guarda no R2: vídeos e fotos das
+  edições, documentos, PDFs gerados, com versões e arquivados. Regras em
+  `docs/business/armazenamento.md`, seção "Limite do plano".
 - A lista de recursos de cada plano (`features`) é texto comercial: nenhum
   módulo é bloqueado por plano. Só os limites acima são aplicados.
 
@@ -130,7 +135,8 @@ encerra na hora, para permitir contratar de novo com outra forma de pagamento.
 
 ## Limite atingido
 
-O cadastro que passaria do limite falha no banco. A tela mostra a mensagem e o
+O cadastro que passaria do limite falha no banco. No armazenamento, o que
+falha é o **início** de um envio (detalhe em `docs/business/armazenamento.md`). A tela mostra a mensagem e o
 plano mais barato que comporta o uso, com atalho para a tela de plano (para
 owner/admin).
 

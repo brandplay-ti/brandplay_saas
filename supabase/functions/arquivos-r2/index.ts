@@ -29,6 +29,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.103.3";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.103.3/cors";
+import { erroDeLimite } from "../_shared/limite_plano.ts";
 import { logContexto } from "../_shared/observabilidade.ts";
 import { configDoAmbiente, urlAssinada, type ConfigS3 } from "../_shared/s3.ts";
 import {
@@ -59,7 +60,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 class Falha extends Error {
-  constructor(readonly status: number, mensagem: string) {
+  /** `extra` vai no corpo da resposta (ex.: `hint` e `details` do limite do plano). */
+  constructor(readonly status: number, mensagem: string, readonly extra: Record<string, unknown> = {}) {
     super(mensagem);
   }
 }
@@ -188,6 +190,9 @@ Deno.serve(async (req) => {
         })
         .select(COLUNAS)
         .single();
+      // Limite de armazenamento do plano (0065): a tela explica o bloqueio.
+      const limite = erroDeLimite(error);
+      if (limite) throw new Falha(409, limite.error, { hint: limite.hint, details: limite.details });
       if (error || !criado) {
         // 23505: a versão já existe para este original.
         throw new Falha(error?.code === "23505" ? 409 : 500, "Não foi possível registrar o arquivo.");
@@ -360,7 +365,7 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   } catch (e) {
     if (e instanceof PedidoInvalido) return json({ error: e.message }, 400);
-    if (e instanceof Falha) return json({ error: e.message }, e.status);
+    if (e instanceof Falha) return json({ ...e.extra, error: e.message }, e.status);
     return json({ error: "erro interno" }, 500);
   }
 });

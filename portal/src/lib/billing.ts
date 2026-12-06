@@ -16,6 +16,8 @@ export interface BillingPlanSummary {
   price_cents: number | null;
   max_properties: number | null;
   max_users: number | null;
+  /** Teto de armazenamento em bytes (base 1000). Nulo é sem teto (0065). */
+  max_storage_bytes: number | null;
 }
 
 /** Retorno de `billing_status(_org_id)`. */
@@ -39,7 +41,13 @@ export interface BillingStatus {
     current_period_end: string | null;
     cancel_at_period_end: boolean;
   } | null;
-  usage: { properties: number; users_active: number; invites_pending: number };
+  usage: {
+    properties: number;
+    users_active: number;
+    invites_pending: number;
+    /** Bytes guardados no R2: mídia das edições e arquivos (0065). */
+    storage_bytes: number;
+  };
 }
 
 export const SUBSCRIPTION_STATUS_LABEL: Record<SubscriptionStatus, string> = {
@@ -206,7 +214,7 @@ export function describeStatus(status: BillingStatus, agora: Date = new Date()):
 
 // ─── Erro de limite do plano ─────────────────────────────────────────
 
-export type LimitedResource = "propriedades" | "usuarios" | "sem_plano";
+export type LimitedResource = "propriedades" | "usuarios" | "armazenamento" | "sem_plano";
 
 export interface PlanLimitError {
   resource: LimitedResource;
@@ -215,7 +223,7 @@ export interface PlanLimitError {
   message: string;
 }
 
-const RECURSOS: LimitedResource[] = ["propriedades", "usuarios", "sem_plano"];
+const RECURSOS: LimitedResource[] = ["propriedades", "usuarios", "armazenamento", "sem_plano"];
 
 /**
  * Reconhece o erro dos gatilhos de limite (0024): `hint = limite_plano:<recurso>`
@@ -247,6 +255,9 @@ export function parsePlanLimitError(erro: unknown): PlanLimitError | null {
 export function planLimitMessage(erro: PlanLimitError, nomeDoPlanoSugerido?: string | null): string {
   if (erro.resource === "sem_plano") {
     return "O teste grátis acabou e a organização não tem assinatura. Assine um plano em Plano e cobrança para continuar.";
+  }
+  if (erro.resource === "armazenamento" && !erro.suggestedPlanId) {
+    return `${erro.message} Se precisar de mais espaço, fale com o time comercial.`;
   }
   if (!erro.suggestedPlanId) return `${erro.message} Fale com o time comercial para ampliar o plano.`;
   const nome = nomeDoPlanoSugerido || erro.suggestedPlanId;

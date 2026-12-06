@@ -5,6 +5,7 @@
 // sem banco nem rede.
 
 import { urlAssinada, type ConfigS3 } from "./s3.ts";
+import { erroDeLimite, type ErroDeLimite } from "./limite_plano.ts";
 
 /** Validade das URLs que o próprio servidor usa (PUT e HEAD). */
 const VALIDADE_SERVIDOR = 5 * 60;
@@ -33,7 +34,12 @@ export type GravacaoDoPdf = {
   fetch?: Buscar;
 };
 
-export class FalhaNoArmazenamento extends Error {}
+export class FalhaNoArmazenamento extends Error {
+  /** Preenchido quando o limite de armazenamento do plano recusou o arquivo (0065). */
+  constructor(mensagem: string, readonly limite: ErroDeLimite | null = null) {
+    super(mensagem);
+  }
+}
 
 /** Grava o PDF e devolve o id do arquivo em `stored_files`. */
 export async function gravarPdfNoR2(g: GravacaoDoPdf): Promise<string> {
@@ -125,6 +131,8 @@ export function registroEmStoredFiles(
         })
         .select("id, object_key")
         .single();
+      const limite = erroDeLimite(error);
+      if (limite) throw new FalhaNoArmazenamento(limite.error, limite);
       if (error || !data) throw new FalhaNoArmazenamento("Não foi possível registrar o PDF.");
       return data;
     },

@@ -4,7 +4,7 @@ import { drawContainedLogo, fetchLogoBytes } from "../_shared/logo.ts";
 import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
 import { carregarMarca, caminhoDoLogo, componentesRgb } from "../_shared/marca.ts";
 import { quebrarTexto } from "../_shared/pdf_texto.ts";
-import { gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
+import { FalhaNoArmazenamento, gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
 import { configDoAmbiente } from "../_shared/s3.ts";
 
 
@@ -301,8 +301,10 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: String((e as Error).message ?? e) }), {
-      status: 500,
+    // Limite de armazenamento do plano (0065): 409 com hint, como as demais.
+    const limite = e instanceof FalhaNoArmazenamento ? e.limite : null;
+    return new Response(JSON.stringify(limite ?? { error: String((e as Error).message ?? e) }), {
+      status: limite ? 409 : 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

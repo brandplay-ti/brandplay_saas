@@ -144,24 +144,16 @@ async function atualizarItem(ctx: Contexto, id: string, campos: Record<string, u
   if (error) throw new Error("Falha ao gravar o item da migração.");
 }
 
+// O registro sai pela função do banco, que o cria fora do limite de
+// armazenamento do plano (0065): migrar não é arquivo novo do cliente.
 async function criarArquivo(ctx: Contexto, item: Item, mime: string): Promise<string> {
-  const { data, error } = await ctx.db
-    .from("stored_files")
-    .insert({
-      area: item.area,
-      resource_id: item.resource_id,
-      file_name: nomeDoArquivo(item.caminho),
-      mime_type: mime,
-      declared_size_bytes: item.tamanho_bytes,
-      status: "enviando",
-      created_by: item.criado_por,
-      object_key: "", // montada pelo gatilho da 0056
-    })
-    .select("id")
-    .single();
-  if (error || !data) throw new Falha("Não foi possível registrar o arquivo no banco.");
-  await atualizarItem(ctx, item.id, { stored_file_id: data.id, situacao: "copiando", partes: [] });
-  return data.id;
+  const { data, error } = await ctx.db.rpc("storage_r2_migracao_criar_arquivo", {
+    _item: item.id,
+    _nome: nomeDoArquivo(item.caminho),
+    _mime: mime,
+  });
+  if (error || typeof data !== "string") throw new Falha("Não foi possível registrar o arquivo no banco.");
+  return data;
 }
 
 async function lerArquivo(ctx: Contexto, id: string): Promise<Arquivo> {
