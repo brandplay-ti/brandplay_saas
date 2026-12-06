@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EvolucaoDoArmazenamento } from "@/components/admin/EvolucaoDoArmazenamento";
 import { StatTile } from "@/components/admin/StatTile";
 import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { FiltrosMobile } from "@/components/common/FiltrosMobile";
@@ -403,6 +404,8 @@ const AdminArmazenamentoCliente = () => {
           icon={FileWarning}
         />
       </div>
+
+      <EvolucaoDoArmazenamento orgId={orgId} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>

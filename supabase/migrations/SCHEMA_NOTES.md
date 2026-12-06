@@ -1496,3 +1496,37 @@ Testes em `supabase/tests/historico_armazenamento.sql`.
 Suposição: o histórico começa no dia em que a 0057 é aplicada. Não há como
 reconstruir os dias anteriores com fidelidade (objeto apagado não deixa
 rastro), então a série não é preenchida para trás.
+
+## Evolução e custo do armazenamento (0058, BP-54.08)
+
+- `storage_settings`: linha única (`id boolean` = `true`) com
+  `price_per_gb_month_cents` (centavos de real por GB-mês, 0 a 100.000; nulo =
+  não configurado). RLS ligada, nenhuma policy, tudo revogado de `anon` e
+  `authenticated`: só as funções abaixo leem e gravam. Não tem
+  `organization_id`, então não entra no teste (m) da cobrança.
+- `admin_armazenamento_definir_preco(_centavos, _comentario)`: só o
+  superadmin (`platform_admin_require()`). Nulo limpa o preço. Grava em
+  `platform_admin_audit_log` a ação `armazenamento_preco_alterado` com o antes
+  e o depois.
+- `admin_armazenamento_evolucao(_org default null, _meses default 12)`:
+  equipe da plataforma (`platform_staff_require()`); `_org` nulo é a
+  plataforma inteira; `_meses` de 1 a 36. Devolve jsonb
+  `{ meses, serie: [{ mes 'AAAA-MM', dia, bytes, video_bytes, foto_bytes,
+  documento_bytes }], atual: { dia, bytes } | null, base_do_mes: { dia, bytes }
+  | null, crescimento_mes_bytes, custo_visivel, preco_gb_mes_centavos,
+  custo_centavos }`.
+  - O mês vale o último dia registrado nele (0057). Mês sem registro vem com
+    `bytes` nulo, para o gráfico mostrar o buraco.
+  - Crescimento no mês = último registro − último registro antes do mês de
+    Brasília. Se o histórico começou neste mês, a base é o primeiro registro
+    do mês.
+  - Custo = GB atuais (10^9 bytes, D1) × preço, arredondado em centavos: o
+    custo de um mês inteiro com o volume de hoje, não rateado por dia.
+  - Custo e preço só para o superadmin. Para o suporte, `custo_visivel` é
+    `false` e os dois vêm nulos, como no faturamento.
+
+Testes em `supabase/tests/custo_armazenamento.sql`.
+
+Suposição: centavos bastam para o preço. O R2 cobra em torno de US$ 0,015 por
+GB-mês, ou poucos centavos de real; o arredondamento do preço pesa mais que o
+do custo. Se precisar de mais casas, a troca é uma coluna nova em migration.

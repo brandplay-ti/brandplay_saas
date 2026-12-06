@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   arvoreDeProjetos,
+  centavosDoPreco,
+  formatarCrescimento,
+  pontosDaEvolucao,
+  temHistorico,
+  type EvolucaoDoArmazenamento,
   filtrarClientes,
   filtrosParaRpc,
   idCurto,
@@ -183,5 +188,52 @@ describe("filtros da lista de arquivos", () => {
     expect(
       filtrosParaRpc({ tipo: "video", formato: undefined, enviado_de: "", arquivados: false, min_bytes: Number.NaN }),
     ).toEqual({ tipo: "video", arquivados: false });
+  });
+});
+
+describe("evolução do armazenamento (BP-54.08)", () => {
+  const evolucao = (bytes: Array<number | null>): EvolucaoDoArmazenamento => ({
+    meses: bytes.length,
+    serie: bytes.map((b, i) => ({
+      mes: `2026-${String(i + 10).padStart(2, "0")}`,
+      dia: b === null ? null : `2026-${String(i + 10).padStart(2, "0")}-28`,
+      bytes: b,
+      video_bytes: b,
+      foto_bytes: null,
+      documento_bytes: null,
+    })),
+    atual: null,
+    base_do_mes: null,
+    crescimento_mes_bytes: null,
+    custo_visivel: false,
+    preco_gb_mes_centavos: null,
+    custo_centavos: null,
+  });
+
+  it("formata o crescimento com sinal e a D1", () => {
+    expect(formatarCrescimento(1_500_000_000)).toBe("+1,5 GB");
+    expect(formatarCrescimento(-200_000_000)).toBe("−200 MB");
+    expect(formatarCrescimento(0)).toBe("Sem variação");
+    expect(formatarCrescimento(null)).toBe("—");
+  });
+
+  it("reconhece série sem nenhum registro", () => {
+    expect(temHistorico(evolucao([null, null]))).toBe(false);
+    expect(temHistorico(evolucao([null, 10]))).toBe(true);
+    expect(temHistorico(null)).toBe(false);
+  });
+
+  it("monta os pontos do gráfico mantendo o mês vazio", () => {
+    expect(pontosDaEvolucao(evolucao([null, 2_000_000_000]))).toEqual([
+      { mes: "out/26", bytes: null },
+      { mes: "nov/26", bytes: 2_000_000_000 },
+    ]);
+  });
+
+  it("converte o preço do campo em centavos", () => {
+    expect(centavosDoPreco("0.08")).toBe(8);
+    expect(centavosDoPreco("1.5")).toBe(150);
+    expect(centavosDoPreco("")).toBeNull();
+    expect(centavosDoPreco("-1")).toBeNull();
   });
 });

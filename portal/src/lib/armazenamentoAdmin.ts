@@ -5,6 +5,7 @@
 
 import { formatarTamanho } from "@/lib/armazenamento";
 import type { TipoDeCliente } from "@/lib/permissoes";
+import { formatMonth } from "@/lib/platformAdmin";
 
 // ─── Tipos ─────────────────────────────────────────────────────────────
 
@@ -357,4 +358,56 @@ export function filtrosParaRpc(f: FiltrosDosArquivos): Record<string, string | n
     saida[k] = v;
   }
   return saida;
+}
+
+// ─── Evolução, crescimento e custo (BP-54.08, 0058) ─────────────────────────
+
+/** Um mês da série: o último dia registrado nele. `bytes` nulo = mês sem registro. */
+export interface MesDaEvolucao {
+  mes: string;
+  dia: string | null;
+  bytes: number | null;
+  video_bytes: number | null;
+  foto_bytes: number | null;
+  documento_bytes: number | null;
+}
+
+/** Retorno de `admin_armazenamento_evolucao` (formato em SCHEMA_NOTES.md, 0058). */
+export interface EvolucaoDoArmazenamento {
+  meses: number;
+  serie: MesDaEvolucao[];
+  atual: { dia: string; bytes: number } | null;
+  base_do_mes: { dia: string; bytes: number } | null;
+  crescimento_mes_bytes: number | null;
+  /** Só o superadmin vê custo e preço; para o suporte vêm nulos. */
+  custo_visivel: boolean;
+  preco_gb_mes_centavos: number | null;
+  custo_centavos: number | null;
+}
+
+/**
+ * Crescimento para a tela, com sinal: `+1,5 GB`, `−200 MB`, `Sem variação`.
+ * Nulo (sem histórico) vira `—`. O tamanho segue a D1 (`formatarTamanho`).
+ */
+export function formatarCrescimento(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
+  if (bytes === 0) return "Sem variação";
+  return `${bytes > 0 ? "+" : "−"}${formatarTamanho(Math.abs(bytes))}`;
+}
+
+/** Há ao menos um mês com registro na série. */
+export function temHistorico(e: EvolucaoDoArmazenamento | null | undefined): boolean {
+  return !!e && e.serie.some((m) => m.bytes !== null);
+}
+
+/** Pontos do gráfico de 12 meses: rótulo curto do mês e bytes (nulo fica nulo, o gráfico mostra o buraco). */
+export function pontosDaEvolucao(e: EvolucaoDoArmazenamento) {
+  return e.serie.map((m) => ({ mes: formatMonth(m.mes), bytes: m.bytes }));
+}
+
+/** Valor do `CurrencyInput` (`"0.08"`) em centavos (8). Vazio = sem preço. */
+export function centavosDoPreco(valor: string): number | null {
+  if (valor.trim() === "") return null;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 }
