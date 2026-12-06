@@ -284,6 +284,12 @@ coluna de caminho guarda `r2:<id>`; caminho antigo continua lido do
 Supabase Storage até a migração (BP-54.15). Para saber de onde um arquivo vem,
 veja o prefixo da coluna.
 
+Desde a BP-54.12, os PDFs de contrato e de proposta também vão para o R2
+(`contracts.pdf_path`, `proposals.pdf_path`), e só o último de cada um fica
+guardado. Sem as `R2_*` no serviço `functions`, as duas funções de PDF
+respondem 503 ("armazenamento não configurado"): configure o R2 do ambiente
+antes de publicar.
+
 ### Envio pelo navegador (E2E)
 
 O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de

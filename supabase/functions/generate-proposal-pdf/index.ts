@@ -3,6 +3,8 @@ import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
 import { drawContainedLogo, fetchLogoBytes, publicLogoUrl } from "../_shared/logo.ts";
 import { carregarMarca, caminhoDoLogo, componentesRgb } from "../_shared/marca.ts";
 import { quebrarTexto } from "../_shared/pdf_texto.ts";
+import { gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
+import { configDoAmbiente } from "../_shared/s3.ts";
 
 
 const corsHeaders = {
@@ -47,6 +49,14 @@ Deno.serve(async (req) => {
       .eq("id", proposal_id)
       .single();
     if (pErr || !proposal) throw pErr ?? new Error("proposal not found");
+
+    const cfg = configDoAmbiente((nome) => Deno.env.get(nome));
+    if (!cfg) {
+      return new Response(JSON.stringify({ error: "Armazenamento de arquivos não configurado neste ambiente." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
 
     const { data: items } = await supabase
@@ -237,16 +247,36 @@ Deno.serve(async (req) => {
     page.drawText("Gerado por Brandplay", { x: 40, y: 30, size: 8, font, color: muted });
 
     const bytes = await pdf.save();
-    const path = `${user.id}/${proposal_id}/proposta-${Date.now()}.pdf`;
-    const { error: upErr } = await supabase.storage
-      .from("proposals")
-      .upload(path, bytes, { contentType: "application/pdf", upsert: true });
-    if (upErr) throw upErr;
+    // PDF no R2 (BP-54.12, 0060). A proposta já foi lida com o token do
+    // usuário (RLS); arquivo e referência são gravados pela service role, e
+    // o gatilho da 0059 apaga o PDF anterior quando a referência muda.
+    const servidor = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const arquivoId = await gravarPdfNoR2({
+      cfg,
+      bytes,
+      registro: registroEmStoredFiles(servidor, {
+        area: "propostas",
+        donoId: proposal.id,
+        nome: nomeDoPdf("proposta"),
+        tamanho: bytes.length,
+        userId: user.id,
+      }),
+    });
+    const path = `r2:${arquivoId}`;
+    const { error: refErr } = await servidor.from("proposals").update({ pdf_path: path }).eq("id", proposal.id);
+    if (refErr) {
+      await servidor.from("stored_files").delete().eq("id", arquivoId);
+      throw new Error("Não foi possível guardar o PDF na proposta.");
+    }
+    // PDF antigo, do Supabase Storage (antes da BP-54.12): sai do bucket.
+    if (proposal.pdf_path && !String(proposal.pdf_path).startsWith("r2:")) {
+      await servidor.storage.from("proposals").remove([String(proposal.pdf_path)]);
+    }
 
-    await supabase
-      .from("proposals")
-      .update({ pdf_path: path, total_value: grandTotal })
-      .eq("id", proposal_id);
+    // Total continua gravado com o token do usuário, como antes.
+    await supabase.from("proposals").update({ total_value: grandTotal }).eq("id", proposal_id);
 
     return new Response(JSON.stringify({ pdf_path: path }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

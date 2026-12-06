@@ -145,7 +145,10 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   ninguém apontar (e depois apagar) o arquivo de outro registro. A
   `report-view` assina evidência do R2 só da área `entregas`, da organização
   do relatório e da própria entrega. `ler_varios` devolve só os ids que a RLS
-  mostra a quem chama.
+  mostra a quem chama. Os PDFs gerados (`generate-contract-pdf`,
+  `generate-proposal-pdf`, 0060) só são gravados depois de a função ler o
+  contrato ou a proposta com o token do usuário; o arquivo e o `pdf_path`
+  são gravados pela service role, com o id da linha lida, nunca do corpo.
 - **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
   usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
   pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva

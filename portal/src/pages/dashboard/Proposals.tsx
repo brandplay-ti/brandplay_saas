@@ -12,6 +12,7 @@ import { NumberInput } from "@/components/NumberInput";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { DateInput } from "@/components/DateInput";
 import { formatarNumero, isoParaData } from "@/lib/mascaras";
+import { urlDoArquivo } from "@/lib/arquivosR2";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -546,8 +547,8 @@ export default function Proposals() {
     if (error) return toast.error("Erro ao gerar PDF", { description: error.message });
     toast.success("PDF gerado");
     if (data?.pdf_path) {
-      const { data: signed } = await supabase.storage.from("proposals").createSignedUrl(data.pdf_path, 60);
-      if (signed?.signedUrl) window.open(signed.signedUrl, "_blank");
+      const url = await urlDoArquivo({ bucket: "proposals", caminho: data.pdf_path, validade: 60 });
+      if (url) window.open(url, "_blank");
       setSelected({ ...selected, pdf_path: data.pdf_path });
       load();
     }
@@ -555,8 +556,8 @@ export default function Proposals() {
 
   const downloadPdf = async () => {
     if (!selected?.pdf_path) return;
-    const { data } = await supabase.storage.from("proposals").createSignedUrl(selected.pdf_path, 60);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+    const url = await urlDoArquivo({ bucket: "proposals", caminho: selected.pdf_path, validade: 60 });
+    if (url) window.open(url, "_blank");
   };
 
   const REJECTION_REASONS = ["Preço acima do orçamento", "Sem verba no momento", "Escolheu concorrente", "Timing inadequado", "Falta de fit com a marca", "Sem retorno / desistiu", "Outro"];

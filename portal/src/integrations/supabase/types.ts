@@ -1600,6 +1600,7 @@ export type Database = {
           organization_id: string | null
           owner_id: string
           payment_method: Database["public"]["Enums"]["payment_method"]
+          pdf_path: string | null
           property_id: string | null
           signatories: string | null
           sponsor_id: string | null
@@ -1629,6 +1630,7 @@ export type Database = {
           organization_id?: string | null
           owner_id: string
           payment_method?: Database["public"]["Enums"]["payment_method"]
+          pdf_path?: string | null
           property_id?: string | null
           signatories?: string | null
           sponsor_id?: string | null
@@ -1658,6 +1660,7 @@ export type Database = {
           organization_id?: string | null
           owner_id?: string
           payment_method?: Database["public"]["Enums"]["payment_method"]
+          pdf_path?: string | null
           property_id?: string | null
           signatories?: string | null
           sponsor_id?: string | null
