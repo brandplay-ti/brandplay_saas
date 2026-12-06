@@ -58,6 +58,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { NextStepsAI } from "@/components/pipeline/NextStepsAI";
 import { OpportunityContactsPanel } from "@/components/pipeline/OpportunityContactsPanel";
 import { getOpportunityStageChecklistIssues } from "@/lib/opportunityStageChecklist";
+import { descartarArquivo, enviarArquivoR2, urlDoArquivo } from "@/lib/arquivosR2";
 import { MissingInfoDialog, focusMissingField, type MissingInfoState } from "@/components/common/MissingInfoDialog";
 import { getStageSyncUpdate, type JourneySnapshot } from "@/lib/opportunityJourneyStage";
 import { dataLocal } from "@/lib/datas";
@@ -524,10 +525,10 @@ export function OpportunityDrawer({
     const comment = data as unknown as OpportunityComment;
     const uploadedAttachments: CommentAttachment[] = [];
     for (const file of commentFiles) {
-      const ext = file.name.split(".").pop() || "bin";
-      const path = `${orgId}/${opp.id}/${comment.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from("opportunity-comments").upload(path, file, { contentType: file.type, upsert: false });
-      if (uploadError) {
+      let path: string;
+      try {
+        path = await enviarArquivoR2({ area: "oportunidades", recursoId: opp.id, arquivo: file });
+      } catch {
         toast.error(`Falha ao anexar ${file.name}`);
         continue;
       }
@@ -546,6 +547,10 @@ export function OpportunityDrawer({
         .select("id, comment_id, storage_path, file_name, mime_type, size_bytes")
         .single();
       if (!attachmentError && attachmentData) uploadedAttachments.push(attachmentData as unknown as CommentAttachment);
+      else {
+        await descartarArquivo("opportunity-comments", path);
+        toast.error(`Falha ao anexar ${file.name}`);
+      }
     }
 
     setComments((prev) => [{ ...comment, opportunity_comment_attachments: uploadedAttachments }, ...prev]);
@@ -555,18 +560,21 @@ export function OpportunityDrawer({
   };
 
   const previewCommentAttachment = async (path: string) => {
-    const { data, error } = await supabase.storage.from("opportunity-comments").createSignedUrl(path, 3600);
-    if (error || !data?.signedUrl) return toast.error("Erro ao abrir anexo");
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    const url = await urlDoArquivo({ bucket: "opportunity-comments", caminho: path, validade: 3600 });
+    if (!url) return toast.error("Erro ao abrir anexo");
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const downloadCommentAttachment = async (attachment: CommentAttachment) => {
-    const { data, error } = await supabase.storage
-      .from("opportunity-comments")
-      .createSignedUrl(attachment.storage_path, 3600, { download: attachment.file_name });
-    if (error || !data?.signedUrl) return toast.error("Erro ao baixar anexo");
+    const url = await urlDoArquivo({
+      bucket: "opportunity-comments",
+      caminho: attachment.storage_path,
+      baixar: attachment.file_name,
+      validade: 3600,
+    });
+    if (!url) return toast.error("Erro ao baixar anexo");
     const link = document.createElement("a");
-    link.href = data.signedUrl;
+    link.href = url;
     link.download = attachment.file_name;
     document.body.appendChild(link);
     link.click();

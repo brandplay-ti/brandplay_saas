@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { captureGeo, compressImage, detectKind } from "@/lib/fieldUtils";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, urlsDosArquivos } from "@/lib/arquivosR2";
 import { dataLocal } from "@/lib/datas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
@@ -95,15 +96,8 @@ const FieldDeliveryDetail = () => {
       .eq("delivery_id", deliveryId)
       .order("created_at", { ascending: true });
     if (!data) return;
-    const withUrls = await Promise.all(
-      data.map(async (a) => {
-        const { data: signed } = await supabase.storage
-          .from("delivery-evidence")
-          .createSignedUrl(a.storage_path, 60 * 60 * 24);
-        return { ...(a as Attachment), url: signed?.signedUrl };
-      }),
-    );
-    setAttachments(withUrls);
+    const urls = await urlsDosArquivos("delivery-evidence", data.map((a) => a.storage_path), 60 * 60 * 24);
+    setAttachments(data.map((a, i) => ({ ...(a as Attachment), url: urls[i] ?? undefined })));
   }, []);
 
   useEffect(() => {
@@ -130,19 +124,15 @@ const FieldDeliveryDetail = () => {
     const kind = detectKind(file);
     let body: Blob = file;
     let contentType = file.type || "application/octet-stream";
-    let ext = file.name.split(".").pop() || "bin";
 
     if (kind === "image") {
       body = await compressImage(file);
       contentType = "image/jpeg";
-      ext = "jpg";
     }
 
-    const path = `${targetOrg}/${delivery.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error: upErr } = await supabase.storage
-      .from("delivery-evidence")
-      .upload(path, body, { contentType, upsert: false });
-    if (upErr) throw upErr;
+    // A foto comprimida vira JPEG: o nome acompanha, para o download abrir certo.
+    const nome = kind === "image" ? `${file.name.replace(/\.[^.]+$/, "") || "foto"}.jpg` : file.name;
+    const path = await enviarArquivoR2({ area: "entregas", recursoId: delivery.id, arquivo: body, nome, mime: contentType });
 
     const { error: insErr } = await supabase.from("delivery_attachments").insert([
       {
@@ -160,8 +150,8 @@ const FieldDeliveryDetail = () => {
       },
     ]);
     if (insErr) {
-      // Sem o registro, o arquivo no storage ficaria órfão.
-      await supabase.storage.from("delivery-evidence").remove([path]);
+      // Sem o registro, o arquivo ficaria órfão.
+      await descartarArquivo("delivery-evidence", path);
       throw insErr;
     }
   };
@@ -236,7 +226,7 @@ const FieldDeliveryDetail = () => {
       toast.error("Não foi possível remover o anexo", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : mensagemSemEdicao(MODULOS_DA_OPERACAO) });
       return;
     }
-    await supabase.storage.from("delivery-evidence").remove([att.storage_path]);
+    await apagarArquivoAntigo("delivery-evidence", att.storage_path);
     setAttachments((prev) => prev.filter((a) => a.id !== att.id));
     toast.success("Anexo removido");
   };

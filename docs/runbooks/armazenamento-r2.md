@@ -273,7 +273,16 @@ npm run supabase:testar-arquivos
 Ele envia um arquivo de patrocinador em 2 partes, lê, baixa, recusa um logo
 da marca maior que o limite pelo tamanho real, aborta, exclui (a chave vai para
 a fila de órfãos) e confere que um não membro, um financeiro e um comercial
-só fazem o que a linha dona deixa.
+só fazem o que a linha dona deixa. Confere também a leitura em lote
+(`ler_varios`) e a referência `r2:<id>` gravada num documento do
+patrocinador (0059): aceita para o próprio patrocinador, recusada (409) para
+outro, e o arquivo apagado junto com o documento.
+
+Desde a BP-54.11, contrato, documento e interação do patrocinador, anexo de
+oportunidade, anexo da entrega e evidência do checklist sobem para o R2. A
+coluna de caminho guarda `r2:<id>`; caminho antigo continua lido do
+Supabase Storage até a migração (BP-54.15). Para saber de onde um arquivo vem,
+veja o prefixo da coluna.
 
 ### Envio pelo navegador (E2E)
 

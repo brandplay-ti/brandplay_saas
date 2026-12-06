@@ -10,6 +10,7 @@
 //   POST { acao: "concluir", arquivo_id, partes }                  → fecha o envio, grava o tamanho real
 //   POST { acao: "abortar", arquivo_id }                           → descarta o envio em andamento
 //   POST { acao: "ler", arquivo_id, baixar? }                      → URL de GET
+//   POST { acao: "ler_varios", arquivo_ids }                       → URLs de GET (até 100; só os visíveis e enviados)
 //   POST { acao: "excluir", arquivo_id }                           → apaga (o R2 apaga em 30 dias)
 //
 // Regras:
@@ -163,6 +164,28 @@ Deno.serve(async (req) => {
         parte_minima_bytes: 5 * 1024 * 1024,
         max_bytes: REGRAS_DA_AREA[pedido.area].maxBytes,
       });
+    }
+
+    if (pedido.acao === "ler_varios") {
+      // Mesma regra do `ler`, em lote: só as linhas que a RLS do usuário mostra.
+      const { data } = await usuario
+        .from("stored_files")
+        .select("id, organization_id, object_key")
+        .in("id", pedido.arquivoIds)
+        .eq("status", "enviado");
+      const visiveis = (data ?? []) as Array<{ id: string; organization_id: string; object_key: string }>;
+      logContexto(req, { user_id: user.id, organization_id: visiveis[0]?.organization_id ?? null, code: "arquivos_r2_ler_varios" });
+      const urls: Record<string, string> = {};
+      for (const f of visiveis) {
+        urls[f.id] = await urlAssinada(cfg, {
+          metodo: "GET",
+          chave: f.object_key,
+          query: {},
+          expiraEmSegundos: VALIDADE_LEITURA_ARQUIVO,
+          publica: true,
+        });
+      }
+      return json({ urls, expira_em_segundos: VALIDADE_LEITURA_ARQUIVO });
     }
 
     const arquivo = await carregarArquivo(usuario, pedido.arquivoId);

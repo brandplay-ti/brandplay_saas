@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, Camera, CheckCircle2, Loader2, Circle } from "lucide-react";
 import { toast } from "sonner";
 import { captureGeo, compressImage } from "@/lib/fieldUtils";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, urlsDosArquivos } from "@/lib/arquivosR2";
 
 type Item = {
   id: string;
@@ -55,15 +56,11 @@ const FieldEventChecklist = () => {
       .order("position", { ascending: true });
 
     const list = (data as Item[]) || [];
-    // sign URLs for previews
-    const withUrls = await Promise.all(
-      list.map(async (it) => {
-        if (!it.evidence_path) return it;
-        const { data: signed } = await supabase.storage.from("delivery-evidence").createSignedUrl(it.evidence_path, 3600);
-        return { ...it, evidence_url: signed?.signedUrl || null };
-      }),
-    );
-    setItems(withUrls);
+    // URLs das prévias, numa chamada só para as do R2.
+    const comFoto = list.filter((it) => it.evidence_path);
+    const urls = await urlsDosArquivos("delivery-evidence", comFoto.map((it) => it.evidence_path!), 3600);
+    const porId = new Map(comFoto.map((it, i) => [it.id, urls[i]]));
+    setItems(list.map((it) => (it.evidence_path ? { ...it, evidence_url: porId.get(it.id) ?? null } : it)));
     setLoading(false);
   };
 
@@ -86,12 +83,14 @@ const FieldEventChecklist = () => {
     setSavingId(activeItemId);
     try {
       const [blob, geo] = await Promise.all([compressImage(file), captureGeo()]);
-      const path = `${orgId}/checklist-${activeItemId}/${Date.now()}.jpg`;
-      const { error: upErr } = await supabase.storage.from("delivery-evidence").upload(path, blob, {
-        contentType: "image/jpeg",
-        upsert: true,
+      const anterior = items.find((it) => it.id === activeItemId)?.evidence_path ?? null;
+      const path = await enviarArquivoR2({
+        area: "checklist",
+        recursoId: activeItemId,
+        arquivo: blob,
+        nome: `evidencia-${Date.now()}.jpg`,
+        mime: "image/jpeg",
       });
-      if (upErr) throw upErr;
 
       const { data: concluidos, error } = await supabase
         .from("property_checklist_items")
@@ -104,12 +103,13 @@ const FieldEventChecklist = () => {
         })
         .eq("id", activeItemId)
         .select("id");
-      if (error) throw error;
       // A RLS recusa o UPDATE sem erro (0 linhas): a foto enviada não vale sem o item.
-      if (!concluidos?.length) {
-        await supabase.storage.from("delivery-evidence").remove([path]);
-        throw new Error(mensagemSemEdicao(MODULOS_DA_OPERACAO));
+      if (error || !concluidos?.length) {
+        await descartarArquivo("delivery-evidence", path);
+        throw error ?? new Error(mensagemSemEdicao(MODULOS_DA_OPERACAO));
       }
+      // A foto anterior no R2 o banco apaga ao trocar a referência (0059).
+      await apagarArquivoAntigo("delivery-evidence", anterior);
 
       toast.success("Item concluído");
       await load();

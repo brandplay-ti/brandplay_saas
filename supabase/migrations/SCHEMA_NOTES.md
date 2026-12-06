@@ -1465,6 +1465,46 @@ Suposições:
 - Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
   não têm área: ficam para a BP-54.13/54.14 decidir.
 
+## Referências a arquivos no R2 (0059, BP-54.11)
+
+As telas de contrato, documento e interação do patrocinador, anexo de
+comentário da oportunidade, anexo da entrega e evidência do checklist enviam
+para o R2 pela `arquivos-r2`. Arquivo novo não vai mais para o Storage; o
+antigo continua lido de lá até a migração (BP-54.15).
+
+- A coluna de caminho que já existia guarda `r2:<stored_files.id>` (sem
+  coluna nova; parte delas é NOT NULL, e a tela lê os dois formatos por
+  `portal/src/lib/arquivosR2.ts`):
+
+  | Tabela | Coluna | Área | Dono (`resource_id`) |
+  |---|---|---|---|
+  | `contracts` | `file_path` | `contratos` | `id` |
+  | `sponsor_documents` | `file_path` | `patrocinadores` | `sponsor_id` |
+  | `sponsor_interactions` | `attachment_url` | `patrocinadores` | `sponsor_id` |
+  | `opportunity_comment_attachments` | `storage_path` | `oportunidades` | `opportunity_id` |
+  | `delivery_attachments` | `storage_path` | `entregas` | `delivery_id` |
+  | `property_checklist_items` | `evidence_path` | `checklist` | `id` |
+
+- `tg_referencia_de_arquivo_r2` (SECURITY DEFINER, só `service_role`),
+  BEFORE (`trg_<t>_05_arquivo_r2`): `r2:` com uuid inválido → 22P02; arquivo
+  de outra área ou de outro dono (inclusive de outra organização) → 23503.
+  Confere também quando o dono da linha muda. Caminho antigo passa sem
+  checagem.
+- AFTER (`trg_<t>_zz_arquivo_r2_apagado`): referência trocada, limpa ou linha
+  apagada apagam o arquivo antigo de `stored_files` (a chave vai para a fila
+  de órfãos da 0053). A tela não apaga arquivo do R2 que já está numa linha;
+  só descarta o que subiu e não chegou a ser gravado.
+- A `report-view` assina evidência do R2 só se o arquivo é da área `entregas`,
+  da organização do relatório e da própria contrapartida (entrega).
+- `arquivos-r2` ganhou `ler_varios` (até 100 ids; devolve só os que a RLS
+  mostra), usado nas listas de anexos.
+
+Teste em `supabase/tests/referencias_arquivos_r2.sql`.
+
+Suposição: proposta (`proposals.pdf_path`) é gerada pela Edge Function e fica
+para a BP-54.12; a importação de evidência para o BrandTrack lê do R2 e grava
+no `brandtrack-media` até a BP-54.14.
+
 ## Histórico diário do armazenamento (0057, BP-54.07)
 
 `storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave

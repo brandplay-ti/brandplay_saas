@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { AREAS, cabeNaArea, lerPedidoDeArquivo, mimeDaArea, PedidoInvalido, REGRAS_DA_AREA } from "./arquivos_r2.ts";
+import { AREAS, cabeNaArea, idDeArquivoR2, lerPedidoDeArquivo, mimeDaArea, PedidoInvalido, REGRAS_DA_AREA } from "./arquivos_r2.ts";
 
 const RECURSO = "c5000000-0000-4000-8000-000000000001";
 const ARQUIVO = "f5000000-0000-4000-8000-000000000001";
@@ -109,4 +109,26 @@ Deno.test("demais ações: só o id do arquivo, partes validadas como na midia-r
   assertThrows(() => lerPedidoDeArquivo({ acao: "concluir", arquivo_id: ARQUIVO, partes: [{ numero: 1, etag: "x" }] }), PedidoInvalido);
   assertThrows(() => lerPedidoDeArquivo({ acao: "apagar_tudo" }), PedidoInvalido);
   assertThrows(() => lerPedidoDeArquivo(null), PedidoInvalido);
+});
+
+Deno.test("ler_varios: ids validados, sem repetição, de 1 a 100", () => {
+  const OUTRO = "22222222-2222-4222-8222-222222222222";
+  assertEquals(lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO, OUTRO, ARQUIVO.toUpperCase()] }), {
+    acao: "ler_varios",
+    arquivoIds: [ARQUIVO, OUTRO],
+  });
+  assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [] }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: [ARQUIVO, "x"] }), PedidoInvalido);
+  assertThrows(() => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: ARQUIVO }), PedidoInvalido);
+  assertThrows(
+    () => lerPedidoDeArquivo({ acao: "ler_varios", arquivo_ids: Array.from({ length: 101 }, () => ARQUIVO) }),
+    PedidoInvalido,
+  );
+});
+
+Deno.test("idDeArquivoR2: só r2:<uuid>; caminho antigo do Storage é null", () => {
+  assertEquals(idDeArquivoR2(`r2:${ARQUIVO.toUpperCase()}`), ARQUIVO);
+  assertEquals(idDeArquivoR2("org/entrega/123.jpg"), null);
+  assertEquals(idDeArquivoR2("r2:nao-e-uuid"), null);
+  assertEquals(idDeArquivoR2(null), null);
 });

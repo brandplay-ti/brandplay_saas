@@ -132,6 +132,12 @@ const baixar = await chamar({ acao: "ler", arquivo_id: arquivoId, baixar: true }
 const disp = (await fetch(baixar.dados.url, { headers: { Range: "bytes=0-0" } })).headers.get("content-disposition") ?? "";
 ok(/attachment/.test(disp) && /Proposta%20comercial%20%C3%A9%20aqui\.pdf/.test(disp), `baixar com nome do arquivo (${disp})`);
 
+// 3b. Ler em lote (BP-54.11): só os visíveis e enviados, numa chamada.
+const lote = await chamar({ acao: "ler_varios", arquivo_ids: [arquivoId, randomUUID()] });
+ok(lote.status === 200 && Object.keys(lote.dados.urls).join() === arquivoId, `ler_varios devolve só o arquivo existente → ${lote.status}`);
+const doLote = Buffer.from(await (await fetch(lote.dados.urls[arquivoId])).arrayBuffer());
+ok(doLote.equals(Buffer.concat([parte1, parte2])), "URL do lote baixa o conteúdo enviado");
+
 // 4. Envio concluído não assina mais partes.
 ok((await chamar({ acao: "assinar_partes", arquivo_id: arquivoId, partes: [1] })).status === 409, "arquivo enviado: assinar_partes → 409");
 
@@ -158,6 +164,8 @@ const intruso = fn((await login("superadmin@brandplay.local", "brandplay-dev")).
 ok((await intruso({ acao: "ler", arquivo_id: arquivoId })).status === 404, "não membro: ler → 404");
 ok((await intruso({ acao: "excluir", arquivo_id: arquivoId })).status === 404, "não membro: excluir → 404");
 ok((await intruso({ acao: "criar", area: "patrocinadores", recurso_id: patrocinador.id, nome: "x", tamanho: 1 })).status === 403, "não membro: criar → 403");
+const loteIntruso = await intruso({ acao: "ler_varios", arquivo_ids: [arquivoId] });
+ok(loteIntruso.status === 200 && Object.keys(loteIntruso.dados.urls).length === 0, "não membro: ler_varios sem nenhuma URL");
 
 // 8. Financeiro (crm só leitura): lê o arquivo do patrocinador, não envia nem apaga.
 const fin = await membroDeTeste("financeiro");
@@ -170,6 +178,23 @@ const com = await membroDeTeste("comercial");
 const doComercial = await com({ acao: "criar", area: "patrocinadores", recurso_id: patrocinador.id, nome: "ata.txt", mime: "text/plain", tamanho: 3 });
 ok(doComercial.status === 200, `comercial: criar no patrocinador → ${doComercial.status}`);
 ok((await com({ acao: "criar", area: "marca", recurso_id: org, nome: "logo.png", mime: "image/png", tamanho: 1 })).status === 403, "comercial: criar na marca → 403");
+
+// 9b. Referência na linha (0059, BP-54.11): o documento do patrocinador aponta
+// para o arquivo; apagar o documento apaga o arquivo.
+const ref = `r2:${doComercial.dados.arquivo_id}`;
+const doc = await restOwner("POST", "sponsor_documents", {
+  organization_id: org, sponsor_id: patrocinador.id, title: "Ata", file_name: "ata.txt", file_path: ref,
+});
+ok(doc.status === 201, `documento com referência r2: → ${doc.status}`);
+const [outroPatrocinador] = (await restOwner("POST", "sponsors", { organization_id: org, owner_id: owner.id, name: "E2E Outro" })).dados;
+const errado = await restOwner("POST", "sponsor_documents", {
+  organization_id: org, sponsor_id: outroPatrocinador.id, title: "X", file_name: "x.txt", file_path: ref,
+});
+ok(errado.status === 409, `documento de outro patrocinador com o mesmo arquivo → ${errado.status}`);
+await restOwner("DELETE", `sponsor_documents?id=eq.${doc.dados[0].id}`, null, "return=minimal");
+const aposApagar = (await servico("GET", `stored_files?id=eq.${doComercial.dados.arquivo_id}&select=id`)).dados;
+ok(aposApagar.length === 0, "apagar o documento apaga o arquivo referenciado");
+await restOwner("DELETE", `sponsors?id=eq.${outroPatrocinador.id}`, null, "return=minimal");
 
 // 10. Excluir: some do banco e a chave vai para a fila de órfãos.
 ok((await chamar({ acao: "excluir", arquivo_id: arquivoId })).status === 200, "owner: excluir → 200");

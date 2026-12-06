@@ -44,6 +44,9 @@ const CONTROLE = /[\u0000-\u001f\u007f-\u009f]/;
 /** Validade da URL de leitura de um arquivo (segundos). */
 export const VALIDADE_LEITURA_ARQUIVO = 60 * 60;
 
+/** Teto de arquivos por `ler_varios` (lista de anexos das entregas). */
+export const MAX_LEITURA_EM_LOTE = 100;
+
 export type PedidoArquivo =
   | { acao: "criar"; area: Area; recursoId: string; nome: string; mime: string; tamanho: number }
   | { acao: "assinar_partes"; arquivoId: string; partes: number[] }
@@ -51,6 +54,7 @@ export type PedidoArquivo =
   | { acao: "concluir"; arquivoId: string; partes: ParteEnviada[] }
   | { acao: "abortar"; arquivoId: string }
   | { acao: "ler"; arquivoId: string; baixar: boolean }
+  | { acao: "ler_varios"; arquivoIds: string[] }
   | { acao: "excluir"; arquivoId: string };
 
 /** Mesmo erro da `midia-r2`: a função responde 400 com a mensagem. */
@@ -129,9 +133,26 @@ export function lerPedidoDeArquivo(corpo: unknown): PedidoArquivo {
     case "ler":
       if (c.baixar !== undefined && typeof c.baixar !== "boolean") throw new PedidoDeArquivoInvalido("baixar inválido.");
       return { acao: "ler", arquivoId: uuid(c.arquivo_id, "arquivo_id"), baixar: c.baixar === true };
+    case "ler_varios": {
+      const ids = c.arquivo_ids;
+      if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_LEITURA_EM_LOTE) {
+        throw new PedidoDeArquivoInvalido(`arquivo_ids deve ter de 1 a ${MAX_LEITURA_EM_LOTE} ids.`);
+      }
+      return { acao: "ler_varios", arquivoIds: [...new Set(ids.map((id) => uuid(id, "arquivo_ids")))] };
+    }
     case "excluir":
       return { acao: "excluir", arquivoId: uuid(c.arquivo_id, "arquivo_id") };
     default:
       throw new PedidoDeArquivoInvalido("Ação inválida.");
   }
+}
+
+/**
+ * Id do arquivo quando a coluna de caminho aponta para o R2 (`r2:<uuid>`,
+ * 0059); `null` para o caminho antigo do Supabase Storage.
+ */
+export function idDeArquivoR2(caminho: unknown): string | null {
+  if (typeof caminho !== "string" || !caminho.startsWith("r2:")) return null;
+  const id = caminho.slice(3);
+  return UUID.test(id) ? id.toLowerCase() : null;
 }

@@ -89,7 +89,11 @@ estender esse fluxo.
   escrita por `arquivo_pode_escrever` (policies de UPDATE dela, via
   `FOR UPDATE`). Área nova entra no `check`, nas duas funções, no gatilho de
   vínculos, num gatilho de exclusão na tabela dona e em `REGRAS_DA_AREA`.
-  Nunca policy de escrita em `stored_files` para `authenticated`.
+  Nunca policy de escrita em `stored_files` para `authenticated`. Coluna
+  de caminho com `r2:<id>` (0059) só aponta arquivo da área e do dono da
+  linha; tabela nova que guarde referência ganha os dois gatilhos
+  `tg_referencia_de_arquivo_r2`. Na `report-view`, evidência do R2 só da
+  própria entrega e da organização do relatório.
   **`limpar-r2-orfaos`** (0053) — sem usuário: só o token de
   `r2_limpeza_config` (chamada do `pg_cron`/`pg_net`); apaga só o que está na
   fila `r2_orphan_objects` e só chave no formato da 0049, nunca chave vinda do
