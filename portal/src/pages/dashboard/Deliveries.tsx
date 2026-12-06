@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { MODULOS_DA_OPERACAO, mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
+import { urlsDosArquivos } from "@/lib/arquivosR2";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -450,14 +451,8 @@ export default function Deliveries() {
         .order("created_at", { ascending: true });
 
       const list = atts ?? [];
-      const signed = await Promise.all(
-        list.map(async (a) => {
-          const { data } = await supabase.storage
-            .from("delivery-evidence")
-            .createSignedUrl(a.storage_path as string, 60 * 60 * 6);
-          return { ...a, url: data?.signedUrl as string | undefined };
-        })
-      );
+      const urls = await urlsDosArquivos("delivery-evidence", list.map((a) => a.storage_path as string), 60 * 60 * 6);
+      const signed = list.map((a, i) => ({ ...a, url: urls[i] ?? undefined }));
       const byDelivery: Record<string, typeof signed> = {};
       for (const a of signed) {
         const key = a.delivery_id as string;
@@ -1532,14 +1527,9 @@ function DetailSheet({
         .select("id, storage_path, file_name, mime_type, kind, geo, taken_at, created_at")
         .eq("delivery_id", delivery.id)
         .order("created_at", { ascending: true });
-      const signed = await Promise.all(
-        (data ?? []).map(async (a: Record<string, unknown>) => {
-          const { data: s } = await supabase.storage
-            .from("delivery-evidence")
-            .createSignedUrl(a.storage_path as string, 60 * 60 * 6);
-          return { ...(a as unknown as FieldAtt), url: s?.signedUrl };
-        })
-      );
+      const lista = (data ?? []) as unknown as Array<FieldAtt & { storage_path: string }>;
+      const urls = await urlsDosArquivos("delivery-evidence", lista.map((a) => a.storage_path), 60 * 60 * 6);
+      const signed = lista.map((a, i) => ({ ...a, url: urls[i] ?? undefined }));
       if (!cancelled) { setFieldAtts(signed); setFieldLoading(false); }
     };
     load();

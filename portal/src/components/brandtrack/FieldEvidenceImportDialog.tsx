@@ -18,6 +18,7 @@ import {
 import { Smartphone, Loader2, Image as ImageIcon, Video, Package, Building2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { urlDoArquivo } from "@/lib/arquivosR2";
 
 type FieldAttachment = {
   id: string;
@@ -146,15 +147,14 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
       const att = items.find((a) => a.id === id);
       if (!att) continue;
       try {
-        const { data: signed, error: signErr } = await supabase.storage
-          .from("delivery-evidence")
-          .createSignedUrl(att.storage_path, 3600);
-        if (signErr || !signed?.signedUrl) throw new Error(signErr?.message ?? "Falha ao ler arquivo de campo");
+        const url = await urlDoArquivo({ bucket: "delivery-evidence", caminho: att.storage_path, validade: 3600 });
+        if (!url) throw new Error("Falha ao ler arquivo de campo");
 
-        const blob = await (await fetch(signed.signedUrl)).blob();
+        const blob = await (await fetch(url)).blob();
         const isImage = (att.kind ?? "") === "image" || blob.type.startsWith("image/");
         const contentType = att.mime_type || blob.type || (isImage ? "image/jpeg" : "video/mp4");
-        const ext = att.storage_path.split(".").pop() || (isImage ? "jpg" : "mp4");
+        // A extensão vem do nome: a evidência no R2 não tem extensão no caminho.
+        const ext = att.file_name.match(/\.([a-z0-9]{1,8})$/i)?.[1] || (isImage ? "jpg" : "mp4");
         const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
 
         const { error: upErr } = await supabase.storage

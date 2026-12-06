@@ -23,9 +23,10 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { mensagemDeErroDeGravacao, mensagemSemEdicao } from "@/lib/permissoes";
 import { formatarTamanho } from "@/lib/armazenamento";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, urlDoArquivo } from "@/lib/arquivosR2";
 
 const db = supabase as any;
-const BUCKET = "sponsor-documents";
+const BUCKET = "sponsor-documents" as const;
 const MAX_SIZE = 20 * 1024 * 1024;
 
 export const DOC_CATEGORIES = [
@@ -115,14 +116,12 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
       return;
     }
     setSaving(true);
-    const safeName = file.name.replace(/[^\w.\-]+/g, "_");
-    const path = `${organizationId}/${sponsorId}/${crypto.randomUUID()}-${safeName}`;
-    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, {
-      cacheControl: "3600", upsert: false, contentType: file.type || undefined,
-    });
-    if (upErr) {
+    let path: string;
+    try {
+      path = await enviarArquivoR2({ area: "patrocinadores", recursoId: sponsorId, arquivo: file });
+    } catch (e) {
       setSaving(false);
-      toast.error("Falha no upload", { description: upErr.message });
+      toast.error("Falha no upload", { description: e instanceof Error ? e.message : undefined });
       return;
     }
     const { data: { user } } = await supabase.auth.getUser();
@@ -142,7 +141,7 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
     });
     setSaving(false);
     if (error) {
-      await supabase.storage.from(BUCKET).remove([path]);
+      await descartarArquivo(BUCKET, path);
       toast.error("Erro ao salvar", { description: mensagemDeErroDeGravacao(error, "crm") });
       return;
     }
@@ -153,12 +152,12 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
   };
 
   const handleDownload = async (doc: SponsorDocument) => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(doc.file_path, 60 * 10);
-    if (error || !data?.signedUrl) {
+    const url = await urlDoArquivo({ bucket: BUCKET, caminho: doc.file_path, validade: 60 * 10 });
+    if (!url) {
       toast.error("Não foi possível abrir o arquivo");
       return;
     }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleDelete = async (doc: SponsorDocument) => {
@@ -174,7 +173,8 @@ export function SponsorDocumentsPanel({ sponsorId, organizationId, editable }: P
       toast.error("Erro ao excluir", { description: error ? mensagemDeErroDeGravacao(error, "crm") : mensagemSemEdicao("crm") });
       return;
     }
-    await supabase.storage.from(BUCKET).remove([doc.file_path]);
+    // Arquivo no R2 o banco apaga com a linha (0059); o antigo do Storage, a tela.
+    await apagarArquivoAntigo(BUCKET, doc.file_path);
     toast.success("Arquivo excluído");
     load();
   };

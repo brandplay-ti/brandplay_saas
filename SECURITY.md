@@ -140,6 +140,12 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   no R2, e o que passa do limite da área é apagado. Só o servidor grava
   `stored_files`. Teste em `supabase/tests/arquivos_r2.sql`; roteiro de
   isolamento `supabase/tools/testar-arquivos-r2.mjs` (só stack local).
+  As tabelas donas guardam `r2:<id>` na coluna de caminho (0059, BP-54.11);
+  o gatilho só aceita arquivo da mesma área e do mesmo dono da linha, para
+  ninguém apontar (e depois apagar) o arquivo de outro registro. A
+  `report-view` assina evidência do R2 só da área `entregas`, da organização
+  do relatório e da própria entrega. `ler_varios` devolve só os ids que a RLS
+  mostra a quem chama.
 - **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
   usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
   pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva

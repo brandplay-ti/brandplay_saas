@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { type StatusTone } from "@/lib/statusTone";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, urlDoArquivo } from "@/lib/arquivosR2";
 import { PaymentScheduleFields } from "@/components/contracts/PaymentScheduleFields";
 
 import {
@@ -351,9 +352,7 @@ export default function Contracts() {
       toast.error("Erro ao excluir", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DO_CONTRATO) : "Só o proprietário ou um administrador exclui contratos." });
       return;
     }
-    if (c?.file_path) {
-      await supabase.storage.from("contracts").remove([c.file_path]);
-    }
+    await apagarArquivoAntigo("contracts", c?.file_path);
     toast.success("Contrato removido");
     setDeleteId(null);
     setDetailId(null);
@@ -991,48 +990,8 @@ function ContractDetail({
     setUploading(true);
 
     try {
-      const ext = file.name.split(".").pop() || "pdf";
-      const path = `${user.id}/${contract.id}-${Date.now()}.${ext}`;
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.access_token) {
-        throw new Error("Sessão inválida para upload");
-      }
-
-      const projectUrl = import.meta.env.VITE_PUBLIC_SUPABASE_URL as string;
-      // Carregado só no upload: fica fora do chunk da página de contratos.
-      const { Upload: TusUpload } = await import("tus-js-client");
-
-      await new Promise<void>((resolve, reject) => {
-        const upload = new TusUpload(file, {
-          endpoint: `${projectUrl}/storage/v1/upload/resumable`,
-          retryDelays: [0, 1000, 3000, 5000],
-          headers: {
-            authorization: `Bearer ${session.access_token}`,
-            "x-upsert": "true",
-          },
-          uploadDataDuringCreation: true,
-          removeFingerprintOnSuccess: true,
-          chunkSize: 6 * 1024 * 1024,
-          metadata: {
-            bucketName: "contracts",
-            objectName: path,
-            contentType: file.type || "application/pdf",
-            cacheControl: "3600",
-          },
-          onError: reject,
-          onSuccess: () => resolve(),
-        });
-
-        upload.findPreviousUploads().then((previousUploads) => {
-          if (previousUploads.length > 0) {
-            upload.resumeFromPreviousUpload(previousUploads[0]);
-          }
-          upload.start();
-        }).catch(reject);
-      });
+      const anterior = contract.file_path;
+      const path = await enviarArquivoR2({ area: "contratos", recursoId: contract.id, arquivo: file });
 
       const { error: updErr } = await supabase
         .from("contracts")
@@ -1040,8 +999,11 @@ function ContractDetail({
         .eq("id", contract.id);
 
       if (updErr) {
+        await descartarArquivo("contracts", path);
         throw updErr;
       }
+      // O arquivo anterior no R2 o banco apaga ao trocar a referência (0059).
+      await apagarArquivoAntigo("contracts", anterior);
 
       toast.success("Arquivo enviado");
       onChanged();
@@ -1119,18 +1081,18 @@ function ContractDetail({
 
   const handleDownload = async () => {
     if (!contract.file_path) return;
-    const { data, error } = await supabase.storage.from("contracts").createSignedUrl(contract.file_path, 60);
-    if (error || !data) {
+    const url = await urlDoArquivo({ bucket: "contracts", caminho: contract.file_path, validade: 60 });
+    if (!url) {
       toast.error("Erro ao gerar link");
       return;
     }
-    window.open(data.signedUrl, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleRemoveFile = async () => {
     if (!contract.file_path) return;
-    // Primeiro a linha: o storage aceita qualquer membro (contracts_bucket_org),
-    // e o arquivo só sai se o contrato deixou de apontar para ele.
+    // Primeiro a linha: o arquivo só sai se o contrato deixou de apontar para
+    // ele. No R2 quem apaga é o banco (0059); o antigo do Storage, a tela.
     const { data: alterados, error } = await supabase
       .from("contracts")
       .update({ file_path: null, file_name: null })
@@ -1140,7 +1102,7 @@ function ContractDetail({
       toast.error("Erro ao remover arquivo", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DO_CONTRATO) : mensagemSemEdicao(MODULOS_DO_CONTRATO) });
       return;
     }
-    await supabase.storage.from("contracts").remove([contract.file_path]);
+    await apagarArquivoAntigo("contracts", contract.file_path);
     toast.success("Arquivo removido");
     onChanged();
   };
