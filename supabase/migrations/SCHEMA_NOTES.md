@@ -1561,6 +1561,61 @@ Suposições:
 
 Teste (h) em `supabase/tests/referencias_arquivos_r2.sql`.
 
+## Arquivos públicos no R2 (0062, BP-54.13, ADR-0018)
+
+Os buckets públicos do Storage (`property-media`, `asset-photos`,
+`sponsor-logos`, `org-logos`) deixam de receber arquivo: foto e vídeo do
+projeto, foto de ativo, logos e peças do kit de marca vão para o R2 como
+arquivos de `stored_files`. O bucket continua privado; a página pública
+recebe URL assinada.
+
+- Áreas novas: `projetos` (dono = `sports_properties`, galeria e capa),
+  `ativos` (dono = `assets`) e `brandtrack_marcas` (dono =
+  `brandtrack_brands`). `arquivo_dono_visivel`, `arquivo_pode_escrever` e
+  `tg_arquivos_vinculos` cobrem as três. Logo de patrocinador usa
+  `patrocinadores`; logo da organização e peças do kit, `marca`.
+- **Versões**: `stored_files.original_id` (FK para o original, `on delete
+  cascade`) e `versao` (`original`, `miniatura`, `exibicao`). Check:
+  `versao = 'original'` se e só se `original_id` é nulo; índice único
+  `(original_id, versao)`. A versão herda área, dono e organização do
+  original no gatilho (o valor enviado é descartado), só existe em
+  `projetos` e `ativos`, não tem versão de versão, e nem `original_id` nem
+  `versao` mudam depois. Cada versão tem chave própria
+  (`<org>/<área>/<dono>/<id>`): o MinIO não aceita objeto e "pasta" com o
+  mesmo nome. Apagar o original apaga as versões e manda as chaves para a
+  fila de órfãos (0053).
+- Gatilho da 0059 em `property_media.storage_path` (`projetos`,
+  `property_id`), `sports_properties.public_cover_path` (`projetos`, `id`),
+  `asset_photos.storage_path` (`ativos`, `asset_id`), `sponsors.logo_path`
+  (`patrocinadores`, `id`), `organizations.logo_path` (`marca`, `id`),
+  `organization_brand_assets.storage_path` (`marca`, `organization_id`) e
+  `brandtrack_brands.logo_path` (`brandtrack_marcas`, `id`). Dono apagado
+  (projeto, ativo, marca do BrandTrack) leva os arquivos.
+- `media_kit_arquivos(_slug)`: `SECURITY DEFINER`, só `service_role`.
+  Devolve o conjunto da página do projeto publicado e só ele: capa, galeria
+  (foto, vídeo; sem `contains_minors`; até 100), capa de cada ativo alocado
+  (`is_cover` primeiro, depois `position`; até 100) e logo de patrocinador
+  com contrato `ativo`/`vencendo` no projeto ou cota vendida nele (até 100).
+  Do R2, foto só pelas versões, logo e vídeo pelo original, e só arquivo
+  `enviado` da área, do dono e da organização esperados. Caminho antigo do
+  Storage sai como está, em `caminho_antigo`.
+- Policy `property_media_public_read` passa a exigir `not contains_minors`:
+  o `anon` não vê mais a linha da foto marcada com menores.
+
+Suposições:
+
+- Até a BP-54.15 os caminhos antigos convivem com `r2:<id>` nas mesmas
+  colunas; a tela e as funções tratam os dois.
+- `sports_properties.public_cover_path` não tem tela que grave; ganhou o
+  gatilho para quando ganhar. O portal do patrocinador (`PortalReports`)
+  ainda lê esse caminho pelo bucket antigo.
+- O histórico do armazenamento (0057) soma todo `stored_files` como
+  `documento`: foto de projeto, de ativo e as versões entram ali, não em
+  `foto`, e cada versão conta como um objeto. Separar por tipo é uma mudança
+  da 0057, fora desta demanda.
+
+Teste em `supabase/tests/arquivos_publicos_r2.sql`.
+
 ## Histórico diário do armazenamento (0057, BP-54.07)
 
 `storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave

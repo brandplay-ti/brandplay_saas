@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { LOGO_BOX_CSS, logoFrameHtml, publicLogoUrl } from "../_shared/logo.ts";
+import { assinarNaJanela, carregarIndice, idsDoR2, IndiceDeArquivos } from "../_shared/arquivos_publicos.ts";
+import { configDoAmbiente } from "../_shared/s3.ts";
 import { carregarMarca, corSegura, PRIMARIA_PADRAO, SECUNDARIA_PADRAO } from "../_shared/marca.ts";
 
 
@@ -66,15 +68,38 @@ Deno.serve(async (req) => {
     // Logos (marca própria ou patrocinador) para exibição padronizada no relatório
     const [{ data: btBrands }, { data: sponsorRows }] = await Promise.all([
       orgDaMidia
-        ? userClient.from("brandtrack_brands").select("name, logo_path").eq("organization_id", orgDaMidia)
-        : userClient.from("brandtrack_brands").select("name, logo_path"),
+        ? userClient.from("brandtrack_brands").select("id, organization_id, name, logo_path").eq("organization_id", orgDaMidia)
+        : userClient.from("brandtrack_brands").select("id, organization_id, name, logo_path"),
       orgDaMidia
-        ? userClient.from("sponsors").select("name, logo_path").eq("organization_id", orgDaMidia)
-        : userClient.from("sponsors").select("name, logo_path"),
+        ? userClient.from("sponsors").select("id, organization_id, name, logo_path").eq("organization_id", orgDaMidia)
+        : userClient.from("sponsors").select("id, organization_id, name, logo_path"),
     ]);
+    type LinhaDeLogo = { id: string; organization_id: string | null; name: string; logo_path: string | null };
+    const comArea = [
+      ...((sponsorRows ?? []) as LinhaDeLogo[]).map((row) => ({ row, area: "patrocinadores" as const })),
+      ...((btBrands ?? []) as LinhaDeLogo[]).map((row) => ({ row, area: "brandtrack_marcas" as const })),
+    ];
+    // Logo no R2 (0062): lido com o token do usuário, por organização, e
+    // assinado em janela fixa para o navegador (ADR-0018).
+    const cfgR2 = comArea.some(({ row }) => row.logo_path?.startsWith("r2:"))
+      ? configDoAmbiente((nome) => Deno.env.get(nome))
+      : null;
+    const indices = new Map<string, IndiceDeArquivos>();
+    if (cfgR2) {
+      for (const orgId of new Set(comArea.map(({ row }) => row.organization_id).filter((o): o is string => Boolean(o)))) {
+        const ids = idsDoR2(comArea.filter(({ row }) => row.organization_id === orgId).map(({ row }) => row.logo_path));
+        indices.set(orgId, await carregarIndice(userClient, orgId, ids));
+      }
+    }
     const logoByName = new Map<string, string>();
-    for (const row of [...(sponsorRows ?? []), ...(btBrands ?? [])] as { name: string; logo_path: string | null }[]) {
-      const url = publicLogoUrl(SUPABASE_URL, "sponsor-logos", row.logo_path);
+    for (const { row, area } of comArea) {
+      let url: string | null = null;
+      if (row.logo_path?.startsWith("r2:")) {
+        const chaves = row.organization_id ? indices.get(row.organization_id)?.chaves(row.logo_path, area, row.id) : null;
+        url = chaves && cfgR2 ? await assinarNaJanela(cfgR2, chaves.original) : null;
+      } else {
+        url = publicLogoUrl(SUPABASE_URL, "sponsor-logos", row.logo_path);
+      }
       if (row?.name && url) logoByName.set(row.name.trim().toLowerCase(), url);
     }
     const logoFor = (name: string) => logoByName.get(String(name ?? "").trim().toLowerCase()) ?? null;

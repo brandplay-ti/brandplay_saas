@@ -54,7 +54,17 @@ function criarTela(largura: number, altura: number): Tela {
  * com o original, e a versão de relatório fica para o processamento no
  * servidor (BP-7.10).
  */
-export async function gerarVersaoDeRelatorio(foto: Blob, nome: string): Promise<File | null> {
+export function gerarVersaoDeRelatorio(foto: Blob, nome: string): Promise<File | null> {
+  return gerarVersaoReduzida(foto, nome, LADO_MAIOR);
+}
+
+/**
+ * Versão reduzida da foto, até `ladoMaior` px no lado maior, em WebP (ou
+ * JPEG), sem os metadados da câmera. Também gera as versões `miniatura` e
+ * `exibicao` dos arquivos públicos no R2 (BP-54.13, ADR-0018). `null` quando
+ * o navegador não abre o formato.
+ */
+export async function gerarVersaoReduzida(foto: Blob, nome: string, ladoMaior: number): Promise<File | null> {
   let imagem: ImageBitmap;
   try {
     // A orientação vem do EXIF: foto de celular de pé continua de pé.
@@ -63,7 +73,7 @@ export async function gerarVersaoDeRelatorio(foto: Blob, nome: string): Promise<
     return null;
   }
   try {
-    const { largura, altura } = dimensoesDoRelatorio(imagem.width, imagem.height);
+    const { largura, altura } = dimensoesDoRelatorio(imagem.width, imagem.height, ladoMaior);
     const tela = criarTela(largura, altura);
     tela.desenhar(imagem, largura, altura);
     // WebP primeiro; navegador que não exporta WebP devolve PNG: aí vai JPEG.

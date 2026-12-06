@@ -69,7 +69,11 @@ estender esse fluxo.
   de lead). Qualquer alteração nessa página ou nas policies `*_public_read`
   precisa considerar que é acessível sem login, por qualquer visitante da
   internet — nunca exponha ali um campo que não esteja explicitamente
-  destinado a ser público.
+  destinado a ser público. As imagens vêm da Edge Function `media-kit`
+  (ADR-0018, 0062), sem login: só o slug na entrada, a lista de
+  `media_kit_arquivos` (só `service_role`, nada com menores, foto só pelas
+  versões) e URL do R2 em janela fixa. Nunca assine ali caminho, chave ou id
+  vindo do pedido.
 - **Relatório em landing page** (`/r/:slug`, `report-view`, ADR-0011) — sem
   login e sem policy `anon`: a função usa service role e só devolve os campos
   de `report_landing_data` (0040). Nunca acrescente ali valor de contrato,

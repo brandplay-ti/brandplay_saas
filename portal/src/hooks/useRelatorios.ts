@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import { readEdgeFunctionError } from "@/lib/edgeFunctionError";
 import type { PaginaRelatorio } from "@/lib/relatorioLanding";
+import { descartarArquivo, enviarFotoR2 } from "@/lib/arquivosR2";
 
 // Dados do relatório em landing page (ADR-0011). A organização de cada linha
 // nova vem do projeto, por gatilho no banco (0040), e não do portal.
@@ -324,7 +325,10 @@ export function useSalvarFoto(propertyId: string | undefined) {
   });
 }
 
-/** Envia fotos para a galeria do projeto (mesmo caminho do `PropertyMediaGallery`). */
+/**
+ * Envia fotos para a galeria do projeto (como o `PropertyMediaGallery`): no
+ * R2, com as versões miniatura e exibição (0062, ADR-0018).
+ */
 export function useEnviarFotos(propertyId: string | undefined, userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
@@ -332,12 +336,10 @@ export function useEnviarFotos(propertyId: string | undefined, userId: string | 
       let enviadas = 0;
       const falhas: string[] = [];
       for (const arquivo of arquivos) {
-        const ext = (arquivo.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const path = `${userId}/${propertyId}/${crypto.randomUUID()}.${ext || "jpg"}`;
-        const { error: erroUpload } = await supabase.storage
-          .from("property-media")
-          .upload(path, arquivo, { upsert: false, contentType: arquivo.type });
-        if (erroUpload) {
+        let path: string;
+        try {
+          path = await enviarFotoR2({ area: "projetos", recursoId: propertyId!, arquivo });
+        } catch {
           falhas.push(arquivo.name);
           continue;
         }
@@ -348,7 +350,7 @@ export function useEnviarFotos(propertyId: string | undefined, userId: string | 
           storage_path: path,
         });
         if (error) {
-          await supabase.storage.from("property-media").remove([path]);
+          await descartarArquivo("property-media", path);
           falhas.push(arquivo.name);
           continue;
         }

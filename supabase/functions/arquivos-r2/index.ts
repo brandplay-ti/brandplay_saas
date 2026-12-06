@@ -5,12 +5,13 @@
 // esta função confere a permissão, assina e registra o que o R2 guardou.
 //
 //   POST { acao: "criar", area, recurso_id, nome, mime?, tamanho } → arquivo_id
+//   POST { acao: "criar_versao", original_id, versao, nome, mime, tamanho } → arquivo_id da versão (0062)
 //   POST { acao: "assinar_partes", arquivo_id, partes }            → URLs de PUT por parte
 //   POST { acao: "listar_partes", arquivo_id }                     → partes já no R2 (retomada)
 //   POST { acao: "concluir", arquivo_id, partes }                  → fecha o envio, grava o tamanho real
 //   POST { acao: "abortar", arquivo_id }                           → descarta o envio em andamento
-//   POST { acao: "ler", arquivo_id, baixar? }                      → URL de GET
-//   POST { acao: "ler_varios", arquivo_ids }                       → URLs de GET (até 100; só os visíveis e enviados)
+//   POST { acao: "ler", arquivo_id, baixar?, versao? }             → URL de GET
+//   POST { acao: "ler_varios", arquivo_ids, versao? }              → URLs de GET (até 100; só os visíveis e enviados)
 //   POST { acao: "excluir", arquivo_id }                           → apaga (o R2 apaga em 30 dias)
 //
 // Regras:
@@ -21,7 +22,10 @@
 //     (`arquivo_pode_escrever`, com o token do usuário);
 //   - o caminho do objeto é o do banco, nunca do corpo;
 //   - o tamanho gravado é o do HEAD no R2; acima do limite da área, o objeto
-//     é apagado e o envio fica com erro.
+//     é apagado e o envio fica com erro;
+//   - leitura sem download é assinada em janela fixa (ADR-0018): a mesma URL
+//     na mesma hora, para o navegador reaproveitar a imagem. Com `versao`, sai
+//     a versão da foto (0062); sem ela, o original.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.103.3";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.103.3/cors";
@@ -37,11 +41,18 @@ import {
   xmlDeConclusao,
 } from "../_shared/midia_r2.ts";
 import {
+  AREAS_COM_VERSOES,
+  CACHE_CONTROL_DO_OBJETO,
   cabeNaArea,
+  inicioDaJanela,
   lerPedidoDeArquivo,
+  MAX_BYTES_DA_VERSAO,
   REGRAS_DA_AREA,
+  VALIDADE_DA_JANELA,
   VALIDADE_LEITURA_ARQUIVO,
+  validadeRestante,
   type Area,
+  type Versao,
 } from "../_shared/arquivos_r2.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -62,9 +73,26 @@ type Arquivo = {
   object_key: string;
   status: string;
   upload_id: string | null;
+  versao: "original" | Versao;
 };
 
-const COLUNAS = "id, organization_id, area, resource_id, file_name, object_key, status, upload_id";
+const COLUNAS = "id, organization_id, area, resource_id, file_name, object_key, status, upload_id, versao";
+
+/** Limite do arquivo: o da área no original, o da versão na versão. */
+const limiteDo = (arquivo: Pick<Arquivo, "area" | "versao">) =>
+  arquivo.versao === "original" ? REGRAS_DA_AREA[arquivo.area].maxBytes : MAX_BYTES_DA_VERSAO;
+
+/** URL de leitura assinada no início da hora (janela fixa, ADR-0018). */
+function urlNaJanela(cfg: ConfigS3, chave: string): Promise<string> {
+  return urlAssinada(cfg, {
+    metodo: "GET",
+    chave,
+    query: {},
+    expiraEmSegundos: VALIDADE_DA_JANELA,
+    publica: true,
+    agora: inicioDaJanela(),
+  });
+}
 
 /** Arquivo visto pela RLS do usuário: sem linha, 404 (não diz se existe em outra organização). */
 async function carregarArquivo(usuario: SupabaseClient, id: string): Promise<Arquivo> {
@@ -131,14 +159,26 @@ Deno.serve(async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    if (pedido.acao === "criar") {
-      await exigirEscrita(usuario, pedido.area, pedido.recursoId);
+    if (pedido.acao === "criar" || pedido.acao === "criar_versao") {
+      let linha: Record<string, unknown>;
+      if (pedido.acao === "criar") {
+        await exigirEscrita(usuario, pedido.area, pedido.recursoId);
+        linha = { area: pedido.area, resource_id: pedido.recursoId };
+      } else {
+        // A versão é do original que o usuário vê e pode alterar; área, dono
+        // e organização vêm dele, pelo gatilho da 0062.
+        const original = await carregarArquivo(usuario, pedido.originalId);
+        if (original.versao !== "original" || !AREAS_COM_VERSOES.includes(original.area)) {
+          throw new Falha(400, "Este arquivo não tem versões.");
+        }
+        await exigirEscrita(usuario, original.area, original.resource_id);
+        linha = { area: original.area, resource_id: original.resource_id, original_id: original.id, versao: pedido.versao };
+      }
       // Organização e chave saem do gatilho, a partir da linha dona.
       const { data: criado, error } = await servidor
         .from("stored_files")
         .insert({
-          area: pedido.area,
-          resource_id: pedido.recursoId,
+          ...linha,
           file_name: pedido.nome,
           mime_type: pedido.mime,
           declared_size_bytes: pedido.tamanho,
@@ -148,11 +188,17 @@ Deno.serve(async (req) => {
         })
         .select(COLUNAS)
         .single();
-      if (error || !criado) throw new Falha(500, "Não foi possível registrar o arquivo.");
+      if (error || !criado) {
+        // 23505: a versão já existe para este original.
+        throw new Falha(error?.code === "23505" ? 409 : 500, "Não foi possível registrar o arquivo.");
+      }
       const arquivo = criado as Arquivo;
-      logContexto(req, { user_id: user.id, organization_id: arquivo.organization_id, code: "arquivos_r2_criar" });
+      logContexto(req, { user_id: user.id, organization_id: arquivo.organization_id, code: `arquivos_r2_${pedido.acao}` });
 
-      const inicio = await s3(cfg, "POST", arquivo.object_key, { uploads: "" }, { headers: { "Content-Type": pedido.mime } });
+      // O R2 devolve no GET o Cache-Control gravado aqui (ADR-0018, item 2).
+      const inicio = await s3(cfg, "POST", arquivo.object_key, { uploads: "" }, {
+        headers: { "Content-Type": pedido.mime, "Cache-Control": CACHE_CONTROL_DO_OBJETO },
+      });
       const uploadId = lerUploadId(await inicio.text());
       if (!inicio.ok || !uploadId) {
         await servidor.from("stored_files").update({ status: "erro" }).eq("id", arquivo.id);
@@ -162,7 +208,7 @@ Deno.serve(async (req) => {
       return json({
         arquivo_id: arquivo.id,
         parte_minima_bytes: 5 * 1024 * 1024,
-        max_bytes: REGRAS_DA_AREA[pedido.area].maxBytes,
+        max_bytes: limiteDo(arquivo),
       });
     }
 
@@ -172,20 +218,26 @@ Deno.serve(async (req) => {
         .from("stored_files")
         .select("id, organization_id, object_key")
         .in("id", pedido.arquivoIds)
+        .eq("versao", "original")
         .eq("status", "enviado");
       const visiveis = (data ?? []) as Array<{ id: string; organization_id: string; object_key: string }>;
       logContexto(req, { user_id: user.id, organization_id: visiveis[0]?.organization_id ?? null, code: "arquivos_r2_ler_varios" });
-      const urls: Record<string, string> = {};
-      for (const f of visiveis) {
-        urls[f.id] = await urlAssinada(cfg, {
-          metodo: "GET",
-          chave: f.object_key,
-          query: {},
-          expiraEmSegundos: VALIDADE_LEITURA_ARQUIVO,
-          publica: true,
-        });
+      const chaves = new Map(visiveis.map((f) => [f.id, f.object_key]));
+      if (pedido.versao && visiveis.length > 0) {
+        // Versão pedida, onde houver; o original fica no lugar da que falta.
+        const { data: versoes } = await usuario
+          .from("stored_files")
+          .select("original_id, object_key")
+          .in("original_id", [...chaves.keys()])
+          .eq("versao", pedido.versao)
+          .eq("status", "enviado");
+        for (const v of (versoes ?? []) as Array<{ original_id: string; object_key: string }>) {
+          if (chaves.has(v.original_id)) chaves.set(v.original_id, v.object_key);
+        }
       }
-      return json({ urls, expira_em_segundos: VALIDADE_LEITURA_ARQUIVO });
+      const urls: Record<string, string> = {};
+      for (const [id, chave] of chaves) urls[id] = await urlNaJanela(cfg, chave);
+      return json({ urls, expira_em_segundos: validadeRestante() });
     }
 
     const arquivo = await carregarArquivo(usuario, pedido.arquivoId);
@@ -193,15 +245,28 @@ Deno.serve(async (req) => {
     if (pedido.acao === "ler") {
       if (arquivo.status !== "enviado") throw new Falha(404, "Este arquivo ainda não foi enviado.");
       logContexto(req, { user_id: user.id, organization_id: arquivo.organization_id, code: "arquivos_r2_ler" });
-      const query: Record<string, string> = pedido.baixar ? { "response-content-disposition": nomeParaDownload(arquivo.file_name) } : {};
-      const url = await urlAssinada(cfg, {
-        metodo: "GET",
-        chave: arquivo.object_key,
-        query,
-        expiraEmSegundos: VALIDADE_LEITURA_ARQUIVO,
-        publica: true,
-      });
-      return json({ url, expira_em_segundos: VALIDADE_LEITURA_ARQUIVO });
+      if (pedido.baixar) {
+        const url = await urlAssinada(cfg, {
+          metodo: "GET",
+          chave: arquivo.object_key,
+          query: { "response-content-disposition": nomeParaDownload(arquivo.file_name) },
+          expiraEmSegundos: VALIDADE_LEITURA_ARQUIVO,
+          publica: true,
+        });
+        return json({ url, expira_em_segundos: VALIDADE_LEITURA_ARQUIVO });
+      }
+      let chave = arquivo.object_key;
+      if (pedido.versao && arquivo.versao === "original") {
+        const { data: versao } = await usuario
+          .from("stored_files")
+          .select("object_key")
+          .eq("original_id", arquivo.id)
+          .eq("versao", pedido.versao)
+          .eq("status", "enviado")
+          .maybeSingle();
+        if (versao) chave = (versao as { object_key: string }).object_key;
+      }
+      return json({ url: await urlNaJanela(cfg, chave), expira_em_segundos: validadeRestante() });
     }
 
     // As ações abaixo alteram o arquivo: exigem escrita na linha dona.
@@ -273,11 +338,12 @@ Deno.serve(async (req) => {
       }
 
       // O limite vale pelo tamanho real, não pelo declarado ao criar.
-      if (!cabeNaArea(arquivo.area, tamanho)) {
+      const cabe = arquivo.versao === "original" ? cabeNaArea(arquivo.area, tamanho) : tamanho <= MAX_BYTES_DA_VERSAO;
+      if (!cabe) {
         const apagado = await s3(cfg, "DELETE", arquivo.object_key, {});
         await apagado.body?.cancel();
         await servidor.from("stored_files").update({ status: "erro", upload_id: null }).eq("id", arquivo.id);
-        throw new Falha(413, `Arquivo acima do limite de ${REGRAS_DA_AREA[arquivo.area].maxBytes / 1_000_000} MB.`);
+        throw new Falha(413, `Arquivo acima do limite de ${limiteDo(arquivo) / 1_000_000} MB.`);
       }
 
       const { error } = await servidor

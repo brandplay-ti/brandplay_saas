@@ -22,6 +22,14 @@ operação do R2 em `docs/runbooks/armazenamento-r2.md`.
   esquema da decisão D-D do plano.
 - **Quem enviou** cada arquivo fica só no banco (`created_by`), nunca no
   caminho.
+- O bucket do R2 é **sempre privado**, inclusive para o que aparece em página
+  pública (ADR-0018). O media kit (`/p/:slug`) e o relatório (`/r/:slug`)
+  recebem URL assinada de uma função que decide no banco o que é público:
+  projeto publicado, nada marcado com menores. Despublicar encerra o acesso
+  em até 2 horas. Link de imagem copiado da página para de abrir.
+- Foto de projeto e de ativo ganha, no envio, as versões `miniatura`
+  (720 px) e `exibicao` (1.920 px). A página pública só recebe as versões,
+  nunca o original. As versões contam no armazenamento do cliente.
 
 ## Tamanho que conta
 

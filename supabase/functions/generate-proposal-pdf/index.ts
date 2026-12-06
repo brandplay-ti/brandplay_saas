@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
-import { drawContainedLogo, fetchLogoBytes, publicLogoUrl } from "../_shared/logo.ts";
+import { drawContainedLogo, fetchLogoBytes } from "../_shared/logo.ts";
+import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
 import { carregarMarca, caminhoDoLogo, componentesRgb } from "../_shared/marca.ts";
 import { quebrarTexto } from "../_shared/pdf_texto.ts";
 import { gravarPdfNoR2, nomeDoPdf, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
@@ -79,7 +80,16 @@ Deno.serve(async (req) => {
     let y = height - 60;
 
     const orgLogo = await fetchLogoBytes(
-      publicLogoUrl(Deno.env.get("SUPABASE_URL")!, "org-logos", caminhoDoLogo(marca, "fundo_escuro")),
+      await urlDoLogoParaServidor({
+        leitor: supabase,
+        cfg,
+        organizationId: proposal.organization_id,
+        caminho: caminhoDoLogo(marca, "fundo_escuro"),
+        area: "marca",
+        dono: proposal.organization_id,
+        bucket: "org-logos",
+        supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+      }),
     );
 
     // Header
@@ -102,7 +112,16 @@ Deno.serve(async (req) => {
 
     // Sponsor logo — centered and proportional inside a fixed white frame
     const logoBytes = await fetchLogoBytes(
-      publicLogoUrl(Deno.env.get("SUPABASE_URL")!, "sponsor-logos", proposal.sponsor?.logo_path),
+      await urlDoLogoParaServidor({
+        leitor: supabase,
+        cfg,
+        organizationId: proposal.organization_id,
+        caminho: proposal.sponsor?.logo_path,
+        area: "patrocinadores",
+        dono: proposal.sponsor_id,
+        bucket: "sponsor-logos",
+        supabaseUrl: Deno.env.get("SUPABASE_URL")!,
+      }),
     );
     const logoBox = { x: width - 40 - 96, y: height - 72, width: 96, height: 56 };
     if (logoBytes) {

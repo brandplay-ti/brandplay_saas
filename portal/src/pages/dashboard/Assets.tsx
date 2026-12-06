@@ -46,6 +46,8 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatarNumero } from "@/lib/mascaras";
+import { apagarArquivoAntigo, descartarArquivo, enviarFotoR2, ErroDeArquivo } from "@/lib/arquivosR2";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 import {
   CATEGORIAS_PADRAO_DE_ATIVO,
   CHAVE_DAS_CATEGORIAS_DE_ATIVO,
@@ -72,7 +74,7 @@ interface Asset {
 interface SponsorOption { id: string; name: string }
 
 interface Property { id: string; name: string; }
-interface Photo { id: string; storage_path: string; is_cover: boolean; position: number; url: string; }
+interface Photo { id: string; storage_path: string; is_cover: boolean; position: number; }
 interface Allocation { id?: string; asset_id: string; property_id: string; }
 
 const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -106,7 +108,8 @@ export default function Assets() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [coverByAsset, setCoverByAsset] = useState<Record<string, string>>({});
+  // Caminho da capa de cada ativo: `r2:<id>` (0062) ou o antigo do bucket asset-photos.
+  const [coverPathByAsset, setCoverPathByAsset] = useState<Record<string, string>>({});
   const [properties, setProperties] = useState<Property[]>([]);
   const [sponsors, setSponsors] = useState<SponsorOption[]>([]);
   const [allAllocations, setAllAllocations] = useState<Allocation[]>([]);
@@ -143,6 +146,13 @@ export default function Assets() {
 
   const [selected, setSelected] = useState<Asset | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  // Miniatura (720 px) da capa de cada ativo e das fotos do ativo aberto.
+  const urlsDasCapas = useUrlsDosArquivos("asset-photos", Object.values(coverPathByAsset), "miniatura");
+  const urlDaCapa = (assetId: string) => {
+    const caminho = coverPathByAsset[assetId];
+    return caminho ? urlsDasCapas.get(caminho) ?? null : null;
+  };
+  const urlsDasFotos = useUrlsDosArquivos("asset-photos", photos.map((p) => p.storage_path), "miniatura");
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [editForm, setEditForm] = useState({
     name: "",
@@ -222,10 +232,9 @@ export default function Assets() {
     const covers: Record<string, string> = {};
     (ph ?? []).forEach((row: any) => {
       if (covers[row.asset_id] && !row.is_cover) return;
-      const { data } = supabase.storage.from("asset-photos").getPublicUrl(row.storage_path);
-      covers[row.asset_id] = data.publicUrl;
+      covers[row.asset_id] = row.storage_path;
     });
-    setCoverByAsset(covers);
+    setCoverPathByAsset(covers);
     setLoading(false);
   };
 
@@ -301,21 +310,7 @@ export default function Assets() {
     }
 
     for (let i = 0; i < createFiles.length; i++) {
-      const file = createFiles[i];
-      const ext = file.name.split(".").pop();
-      const path = `${user.id}/${inserted.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("asset-photos").upload(path, file);
-      if (upErr) {
-        toast.error("Falha no upload", { description: upErr.message });
-        continue;
-      }
-      await supabase.from("asset_photos" as any).insert({
-        asset_id: inserted.id,
-        organization_id: orgId,
-        storage_path: path,
-        is_cover: i === 0,
-        position: i,
-      });
+      await enviarFotoDoAtivo(createFiles[i], inserted.id, orgId, { capa: i === 0, posicao: i });
     }
 
     setSaving(false);
@@ -343,33 +338,44 @@ export default function Assets() {
       supabase.from("asset_photos" as any).select("*").eq("asset_id", asset.id).eq("organization_id", asset.organization_id).order("position"),
       supabase.from("asset_allocations" as any).select("id,property_id").eq("asset_id", asset.id).eq("organization_id", asset.organization_id),
     ]);
-    setPhotos(
-      (ph ?? []).map((p: any) => ({
-        ...p,
-        url: supabase.storage.from("asset-photos").getPublicUrl(p.storage_path).data.publicUrl,
-      })),
-    );
+    setPhotos((ph ?? []) as unknown as Photo[]);
     setAllocations((al ?? []) as unknown as Allocation[]);
+  };
+
+  /**
+   * Foto do ativo no R2, com as versões miniatura e exibição (ADR-0018). Se a
+   * linha não grava, o arquivo enviado é descartado.
+   */
+  const enviarFotoDoAtivo = async (file: File, assetId: string, organizationId: string, o: { capa: boolean; posicao: number }) => {
+    let referencia: string;
+    try {
+      referencia = await enviarFotoR2({ area: "ativos", recursoId: assetId, arquivo: file });
+    } catch (erro) {
+      toast.error("Falha no upload", { description: `${file.name}: ${erro instanceof ErroDeArquivo ? erro.message : "tente de novo."}` });
+      return false;
+    }
+    const { error } = await supabase.from("asset_photos" as any).insert({
+      asset_id: assetId,
+      organization_id: organizationId,
+      storage_path: referencia,
+      is_cover: o.capa,
+      position: o.posicao,
+    });
+    if (error) {
+      // A linha não entrou: o arquivo enviado não tem dono e sai já.
+      await descartarArquivo("asset-photos", referencia);
+      toast.error("Falha no upload", { description: mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) });
+      return false;
+    }
+    return true;
   };
 
   const uploadPhotos = async (files: FileList | null) => {
     if (!files || !selected || !user) return;
+    let posicao = photos.length;
     for (const file of Array.from(files)) {
-      const ext = file.name.split(".").pop();
-      const path = `${user.id}/${selected.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("asset-photos").upload(path, file);
-      if (upErr) {
-        toast.error("Falha no upload", { description: upErr.message });
-        continue;
-      }
-      const isFirst = photos.length === 0;
-      await supabase.from("asset_photos" as any).insert({
-        asset_id: selected.id,
-        organization_id: selected.organization_id,
-        storage_path: path,
-        is_cover: isFirst,
-        position: photos.length,
-      });
+      const ok = await enviarFotoDoAtivo(file, selected.id, selected.organization_id, { capa: posicao === 0, posicao });
+      if (ok) posicao++;
     }
     openDetail(selected);
     load();
@@ -401,7 +407,8 @@ export default function Assets() {
     // só sai do storage se a foto saiu de fato.
     const { data: apagadas, error } = await supabase.from("asset_photos").delete().eq("id", photo.id).select("id");
     if (error || !apagadas?.length) return toast.error("Não foi possível remover a foto", { description: error ? mensagemDeErroDeGravacao(error, MODULOS_DA_OPERACAO) : mensagemSemEdicao(MODULOS_DA_OPERACAO) });
-    await supabase.storage.from("asset-photos").remove([photo.storage_path]);
+    // No R2 o banco apaga o arquivo junto com a linha (0062).
+    await apagarArquivoAntigo("asset-photos", photo.storage_path);
     if (selected) openDetail(selected);
     load();
   };
@@ -582,8 +589,8 @@ export default function Assets() {
                   className="text-left rounded-lg border bg-card hover:shadow-md transition-shadow overflow-hidden"
                 >
                   <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
-                    {coverByAsset[a.id] ? (
-                      <img src={coverByAsset[a.id]} alt={a.name} className="w-full h-full object-cover" />
+                    {urlDaCapa(a.id) ? (
+                      <img src={urlDaCapa(a.id)!} alt={a.name} className="w-full h-full object-cover" />
                     ) : (
                       <Boxes className="h-10 w-10 text-muted-foreground" />
                     )}
@@ -633,8 +640,8 @@ export default function Assets() {
                   className="w-full text-left flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors"
                 >
                   <div className="h-14 w-20 shrink-0 rounded-md bg-muted flex items-center justify-center overflow-hidden">
-                    {coverByAsset[a.id] ? (
-                      <img src={coverByAsset[a.id]} alt={a.name} className="w-full h-full object-cover" />
+                    {urlDaCapa(a.id) ? (
+                      <img src={urlDaCapa(a.id)!} alt={a.name} className="w-full h-full object-cover" />
                     ) : (
                       <Boxes className="h-5 w-5 text-muted-foreground" />
                     )}
@@ -1057,7 +1064,7 @@ export default function Assets() {
                     <div className="grid grid-cols-3 gap-2">
                       {photos.map((p) => (
                         <div key={p.id} className="relative group rounded-md overflow-hidden border bg-muted aspect-square">
-                          <img src={p.url} alt="" className="w-full h-full object-cover" />
+                          <img src={urlsDasFotos.get(p.storage_path)} alt="" className="w-full h-full object-cover" />
                           {p.is_cover && (
                             <Badge className="absolute top-1 left-1 bg-primary text-primary-foreground gap-1">
                               <Star className="h-3 w-3" /> Capa

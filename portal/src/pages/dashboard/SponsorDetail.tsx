@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlDoArquivo } from "@/hooks/useUrlsDosArquivos";
 import { useOrganization } from "@/hooks/useOrganization";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,6 +78,8 @@ export default function SponsorDetail() {
   const editable = canWrite("crm");
   const podeRenovar = canWrite("vendas");
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
+  // Logo no R2 (0062) ou ainda no bucket público antigo (até a BP-54.15).
+  const logoUrl = useUrlDoArquivo("sponsor-logos", sponsor?.logo_path);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [opportunities, setOpportunities] = useState<any[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
@@ -184,9 +187,6 @@ export default function SponsorDetail() {
   if (loading) return <LoadingSkeleton variant="detalhe" />;
   if (!sponsor) return <p className="text-sm text-muted-foreground">Patrocinador não encontrado.</p>;
 
-  const logoUrl = sponsor.logo_path
-    ? supabase.storage.from("sponsor-logos").getPublicUrl(sponsor.logo_path).data.publicUrl
-    : null;
   const daysNoContact = daysSince(sponsor.last_contact_at);
 
   // Barra fixa do celular (MOB-13): ligar, WhatsApp e e-mail do contato
