@@ -59,7 +59,7 @@ ENV VITE_PUBLIC_SUPABASE_ANON_KEY=$VITE_PUBLIC_SUPABASE_ANON_KEY
 #   homologacao nao declarar
 #
 # O build confere pelo Supabase embutido: contra db.brandplay.com.br sem ela,
-# ou contra teste.db.brandplay.com.br com ela, o build para.
+# ou contra db.teste.brandplay.com.br com ela, o build para.
 ARG VITE_PUBLIC_SITE_URL
 
 ENV VITE_PUBLIC_SITE_URL=$VITE_PUBLIC_SITE_URL

@@ -17,7 +17,7 @@ O desenho e o porquê de cada regra estão em
 
   | Ambiente    | Portal                   | Supabase (Kong)             |
   | ----------- | ------------------------ | --------------------------- |
-  | Homologação | `teste.brandplay.com.br` | `teste.db.brandplay.com.br` |
+  | Homologação | `teste.brandplay.com.br` | `db.teste.brandplay.com.br` |
   | Produção    | `brandplay.com.br`       | `db.brandplay.com.br`       |
 
   Os exemplos abaixo usam os valores de homologação.
@@ -67,7 +67,7 @@ Crie (uma vez) o projeto `brandplay`. Os quatro serviços abaixo vivem nele.
      homologação, live em produção). O endpoint do webhook no Stripe e o
      portal do cliente são configurados no Dashboard do Stripe — passo a passo
      em `docs/runbooks/cobranca.md`, "Configurar o Stripe num ambiente".
-6. **Domains**: `teste.db.brandplay.com.br` → serviço `kong`, porta `8000`,
+6. **Domains**: `db.teste.brandplay.com.br` → serviço `kong`, porta `8000`,
    HTTPS ligado (Let's Encrypt). Nenhum outro serviço do stack recebe domínio
    — o `db.` é o nome do Supabase, não uma porta do Postgres.
 7. **Deploy**. Espere **todos** os serviços ficarem saudáveis — `functions`
@@ -76,8 +76,8 @@ Crie (uma vez) o projeto `brandplay`. Os quatro serviços abaixo vivem nele.
 Conferir de fora:
 
 ```bash
-curl -sI https://teste.db.brandplay.com.br/auth/v1/health      # Server: kong/…
-curl -fsS https://teste.db.brandplay.com.br/functions/v1/saude # {"status":"ok"}
+curl -sI https://db.teste.brandplay.com.br/auth/v1/health      # Server: kong/…
+curl -fsS https://db.teste.brandplay.com.br/functions/v1/saude # {"status":"ok"}
 ```
 
 ## 3. Banco: migrations
@@ -98,7 +98,7 @@ comando na VPS) e confira com a seção "Conferir" de lá.
 5. **Build arguments** (não variáveis de runtime — o Vite as embute no build):
 
    ```
-   VITE_PUBLIC_SUPABASE_URL=https://teste.db.brandplay.com.br
+   VITE_PUBLIC_SUPABASE_URL=https://db.teste.brandplay.com.br
    VITE_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY deste ambiente>
    ```
 
@@ -124,7 +124,7 @@ comando na VPS) e confira com a seção "Conferir" de lá.
 ## 5. Conferir o ambiente inteiro
 
 ```bash
-npm run supabase:checar -- https://teste.db.brandplay.com.br <ANON_KEY> --portal https://teste.brandplay.com.br
+npm run supabase:checar -- https://db.teste.brandplay.com.br <ANON_KEY> --portal https://teste.brandplay.com.br
 ```
 
 Ele sobe pela pilha (bundle publicado → domínio → chave → CORS → schema →

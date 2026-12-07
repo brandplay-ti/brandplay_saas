@@ -15,7 +15,7 @@ dela. Promover é abrir PR `dev` → `hml` e, validado em homologação, `hml` �
 
 | Serviço             | Tipo no Dockploy | Fonte                                | Branch | Watch paths                | Domínio                                   |
 | ------------------- | ---------------- | ------------------------------------ | ------ | -------------------------- | ----------------------------------------- |
-| `supabase-hml`      | Compose          | `docker/supabase/docker-compose.yml` | `hml`  | `docker/**`, `supabase/**` | `teste.db.brandplay.com.br` → `kong:8000` |
+| `supabase-hml`      | Compose          | `docker/supabase/docker-compose.yml` | `hml`  | `docker/**`, `supabase/**` | `db.teste.brandplay.com.br` → `kong:8000` |
 | `portal-hml`        | Application      | pasta base `/portal`, `Dockerfile`   | `hml`  | `portal/**`                | `teste.brandplay.com.br` → porta `3000`   |
 | `supabase-producao` | Compose          | `docker/supabase/docker-compose.yml` | `main` | `docker/**`, `supabase/**` | `db.brandplay.com.br` → `kong:8000`       |
 | `portal-producao`   | Application      | pasta base `/portal`, `Dockerfile`   | `main` | `portal/**`                | `brandplay.com.br` → porta `3000`         |
@@ -26,6 +26,12 @@ Postgres: o banco continua sem domínio e sem porta publicada
 (`docs/infrastructure/networking.md`). Se `www.brandplay.com.br` existir no
 DNS, ele deve redirecionar (301) para `brandplay.com.br` no Traefik: com as
 duas versões no ar, a indexação se divide entre elas.
+
+O Supabase de homologação está publicado como `db.teste.brandplay.com.br`: é o
+endereço que o portal de homologação embute, conferido no bundle em
+2026-12-07. A documentação dizia `teste.db.brandplay.com.br`, nome que também
+responde pelo Kong na mesma VPS. Não use esse nome em configuração nova.
+Antes de removê-lo, confira no Dockploy a que serviço ele aponta.
 
 Regras que não podem variar entre os dois ambientes:
 
@@ -61,9 +67,9 @@ As que mudam por ambiente e mais costumam ficar esquecidas:
 | Variável                   | Homologação                         | Produção                      |
 | -------------------------- | ----------------------------------- | ----------------------------- |
 | `COMPOSE_PROJECT_NAME`     | `brandplay-hml`                     | `brandplay-producao`          |
-| `SUPABASE_HOST`            | `teste.db.brandplay.com.br`         | `db.brandplay.com.br`         |
-| `API_EXTERNAL_URL`         | `https://teste.db.brandplay.com.br` | `https://db.brandplay.com.br` |
-| `SUPABASE_PUBLIC_URL`      | `https://teste.db.brandplay.com.br` | `https://db.brandplay.com.br` |
+| `SUPABASE_HOST`            | `db.teste.brandplay.com.br`         | `db.brandplay.com.br`         |
+| `API_EXTERNAL_URL`         | `https://db.teste.brandplay.com.br` | `https://db.brandplay.com.br` |
+| `SUPABASE_PUBLIC_URL`      | `https://db.teste.brandplay.com.br` | `https://db.brandplay.com.br` |
 | `SITE_URL`                 | `https://teste.brandplay.com.br`    | `https://brandplay.com.br`    |
 | `ADDITIONAL_REDIRECT_URLS` | `https://teste.brandplay.com.br/**` | `https://brandplay.com.br/**` |
 | `APP_URL`                  | `https://teste.brandplay.com.br`    | `https://brandplay.com.br`    |
@@ -185,7 +191,7 @@ código 0 e o bundle leva string vazia (tela branca no navegador).
 
 `VITE_PUBLIC_SUPABASE_URL` precisa do esquema, e o valor é o domínio do
 **Kong** daquele ambiente: `https://db.brandplay.com.br` em produção,
-`https://teste.db.brandplay.com.br` em homologação.
+`https://db.teste.brandplay.com.br` em homologação.
 
 Trocar qualquer um dos dois valores exige **rebuild**, não restart. Enquanto
 ninguém reconstrói, o Dockploy mostra o valor novo e o portal no ar carrega o
@@ -215,7 +221,7 @@ Os dois erros possíveis passam sem sintoma (esquecida em produção, o site som
 dos buscadores; copiada para homologação, ela passa a competir com produção),
 então o build confere a variável pelo Supabase que embute
 (`conferirAmbiente`, em `seo.ts`): contra `db.brandplay.com.br` ele exige
-`https://brandplay.com.br`, e contra `teste.db.brandplay.com.br` exige que ela
+`https://brandplay.com.br`, e contra `db.teste.brandplay.com.br` exige que ela
 esteja vazia. Mudar um desses domínios é mudar também aquela tabela. Fora deles
 (local, CI), o build só avisa quando ela falta.
 
@@ -278,4 +284,4 @@ CI verde → backup → migrations (homologação primeiro) → redeploy do port
 
 Diagnóstico de um ambiente que "não conecta": `npm run supabase:checar --
 https://db.brandplay.com.br <ANON_KEY> --portal https://brandplay.com.br` (em
-homologação, `teste.db.brandplay.com.br` e `teste.brandplay.com.br`).
+homologação, `db.teste.brandplay.com.br` e `teste.brandplay.com.br`).
