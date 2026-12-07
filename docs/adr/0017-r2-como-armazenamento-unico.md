@@ -62,4 +62,8 @@ crescem com o uso.
 - O limite de `FILE_SIZE_LIMIT` e os limites por bucket viram regra da Edge
   Function, por tipo de arquivo.
 - A migração dos arquivos existentes é uma operação de dados em cada ambiente,
-  com conferência de tamanho e checksum e runbook próprio (BP-54.15).
+  com conferência de tamanho e checksum e runbook próprio (BP-54.15). Entregue
+  na 0064: o inventário parte das colunas, não do bucket (o dono vem da linha
+  que referencia); a Edge Function `migrar-storage-r2` confere o MD5 de cada
+  pedaço com o ETag do R2 e o tamanho final; nada sai do Storage antes da
+  BP-54.18. Runbook: `docs/runbooks/migracao-storage-r2.md`.

@@ -1707,3 +1707,74 @@ Testes em `supabase/tests/nomes_armazenamento.sql`.
 Suposição: projetos e pastas vêm inteiros, sem paginação. Uma organização com
 milhares de pastas pesa na resposta; se aparecer, a troca é paginar por
 projeto.
+
+## Migração do Storage para o R2 (0064, BP-54.15, ADR-0017)
+
+Copia para o R2 os arquivos que ainda estão nos 11 buckets do Storage e troca
+a coluna de caminho para `r2:<id>`. Operação de dados, feita pela Edge
+Function `migrar-storage-r2` (runbook `docs/runbooks/migracao-storage-r2.md`).
+
+- `storage_r2_migracao_colunas()`: as 17 colunas que apontam para os buckets
+  antigos, com bucket, área e coluna do dono (as tabelas das 0059–0062). É
+  também a lista branca dos `update` dinâmicos.
+- `storage_r2_migracao`: um item por referência. Os campos:
+  - `bucket`, `caminho` e `grupo` (`<tabela>:<coluna>:<id>`; BrandTrack
+    `brandtrack:<projeto>`; objeto sem referência `-`), únicos juntos;
+  - `area` e `resource_id`, da linha que referencia;
+  - `referencias` (`[{tabela, coluna, id, valor}]`), o valor de cada linha
+    no momento do inventário;
+  - `situacao`, um de `pendente`, `copiando`, `migrado`, `descartado`, `erro`,
+    `sem_dono`, `sem_objeto`, `sem_referencia`;
+  - `stored_file_id`, com `on delete set null`;
+  - `partes` (`[{numero, etag, bytes}]`), as partes já copiadas do multipart;
+  - `tentativas` e `ultimo_erro`.
+
+  Dado da plataforma, sem `organization_id` (a organização sai do arquivo, pelo
+  dono). RLS ligada, sem policy; só `service_role` lê e atualiza.
+- `storage_r2_migracao_config`: token da chamada à Edge Function, como o
+  `r2_limpeza_config` da 0053.
+- `storage_r2_migracao_inventariar()`: reexecutável, uma execução por vez
+  (advisory lock). Cria e atualiza os itens que não começaram:
+  - Cada linha é um item com arquivo próprio. Se o logo da organização e a
+    peça do kit usavam o mesmo objeto, cada um ganha a sua cópia, porque o
+    gatilho da 0059 apaga o arquivo quando a referência muda.
+  - Exceção: a mídia do BrandTrack e as detecções do mesmo projeto e caminho
+    dividem o item, como a 0061 prevê.
+  - PDF de contrato anterior à 0060, que não tinha coluna: o mais recente de
+    cada contrato com `pdf_path` vazio, pelo segundo segmento do caminho, a
+    regra da policy da 0007.
+  - Item que perdeu a referência antes da cópia fica `descartado`.
+  - Item migrado que ganhou referência nova ao caminho antigo (backup
+    restaurado) troca na hora.
+- `storage_r2_migracao_concluir(item)`: exige o arquivo `enviado`. Troca cada
+  referência que ainda tem o valor do inventário; os gatilhos das 0059–0062
+  conferem área e dono. Se nenhuma sobrou, a cópia é apagada (vai para a fila
+  da 0053) e o item fica `descartado`.
+- `storage_r2_migracao_reabrir()` devolve à fila os itens em `erro`.
+  `storage_r2_migracao_desfazer()` volta as colunas migradas ao caminho antigo
+  e apaga as cópias. As duas são só para quem opera o banco.
+
+A Edge Function lê o Storage com a service role e só copia o que o inventário
+listou; nunca recebe bucket, caminho ou dono do corpo.
+
+- **Conferência:** o MD5 de cada pedaço tem de bater com o ETag do R2, e o
+  tamanho final (HEAD) com o do Storage.
+- **Multipart:** acima de 8 MiB, retomável entre chamadas.
+- **Versões:** foto de projeto e de ativo ganha `miniatura` e `exibicao` pelo
+  `/render/image` do Storage (imgproxy).
+- **Falhas:** depois de 5 tentativas, o item fica `erro` e a cópia incompleta
+  sai.
+
+Testes em `supabase/tests/migracao_storage_r2.sql` e
+`supabase/functions/_shared/migracao_storage_test.ts`.
+
+Suposições:
+
+- **Fica fora:** `billing-receipts`, que é dado da cobrança e não está entre
+  os 11 buckets. Objetos `sem_referencia` e `sem_dono` não são copiados; a
+  decisão é da BP-54.18, antes de apagar os buckets.
+- **Valor da coluna:** é o caminho puro do objeto. URL completa do Storage
+  (`/storage/v1/object/<tipo>/<bucket>/...`) é convertida; outro formato fica
+  `sem_objeto`.
+- **Dados copiados do Storage:** o nome do arquivo no R2 é o último segmento
+  do caminho, e `created_by` é o `owner` do objeto.
