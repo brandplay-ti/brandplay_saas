@@ -204,3 +204,20 @@ export function mensagemDoErroDePasta(erro: unknown): string {
   if (e?.code === "23514" && e.message) return e.message;
   return "Não foi possível salvar. Tente de novo.";
 }
+
+/** Status em que o original da mídia já está no R2 e pode ser baixado. */
+export const STATUS_COM_ORIGINAL = ["enviado", "processando", "pronto"] as const;
+
+/**
+ * URL temporária para baixar o original da mídia, com o nome do envio
+ * (BP-7.21). A `midia-r2` só assina depois de ler a mídia com o token de quem
+ * pede: sem linha visível pela RLS, sem URL.
+ */
+export async function urlParaBaixarMidia(mediaId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke("midia-r2", {
+    body: { acao: "ler", media_id: mediaId, variante: "original", baixar: true },
+  });
+  const url = (data as { url?: unknown } | null)?.url;
+  if (error || typeof url !== "string") throw error ?? new Error("Sem URL para baixar");
+  return url;
+}

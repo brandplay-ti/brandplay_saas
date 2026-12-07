@@ -2,6 +2,8 @@ import { Fragment, useMemo, useState, type FormEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
+  Download,
+  FileText,
   Film,
   Folder,
   FolderInput,
@@ -11,6 +13,7 @@ import {
   MoreHorizontal,
   Pencil,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +59,8 @@ import {
   useMoverPasta,
   usePastasDaEdicao,
   useRenomearPasta,
+  STATUS_COM_ORIGINAL,
+  urlParaBaixarMidia,
   type MidiaDaEdicaoRow,
   type PastaDaEdicaoRow,
 } from "@/hooks/usePastasDaEdicao";
@@ -93,18 +98,33 @@ interface EditionMediaFoldersProps {
   trilha: string[];
   /** Só experiência: quem decide é a RLS (padrão 7, crm ou operacional). */
   podeEditar: boolean;
+  /**
+   * Acervo do projeto (BP-7.21): o material do projeto raiz, que as edições
+   * leem sem copiar. `editar` no próprio projeto; `ler` dentro de uma edição,
+   * só para navegar e baixar.
+   */
+  acervo?: "editar" | "ler";
+  /** No acervo lido pela edição: endereço do Material do projeto, onde ele se edita. */
+  linkDoProjeto?: string;
 }
+
+const ICONE_DO_TIPO: Record<string, typeof Film> = { video: Film, foto: ImageIcon, arquivo: FileText };
 
 /**
  * Pastas e arquivos do material da edição (BP-7.04, D12). A edição é a pasta
  * raiz; o usuário cria subpastas e pode deixar arquivos na raiz. Nada é
- * apagado: pasta e arquivo se arquivam.
+ * apagado: pasta e arquivo se arquivam. No projeto raiz, o mesmo material é o
+ * acervo, compartilhado com as edições (BP-7.21).
  */
-const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFoldersProps) => {
+const EditionMediaFolders = ({ propertyId, trilha, podeEditar: podeEditarNaRls, acervo, linkDoProjeto }: EditionMediaFoldersProps) => {
   const confirm = useConfirm();
   const pastasQuery = usePastasDaEdicao(propertyId);
   const midiasQuery = useMidiasDaEdicao(propertyId);
-  const [mostrarArquivadas, setMostrarArquivadas] = useFiltroSalvo("midia-da-edicao", "arquivadas", false);
+  const somenteLeitura = acervo === "ler";
+  const podeEditar = podeEditarNaRls && !somenteLeitura;
+  const [arquivadasSalvo, setMostrarArquivadas] = useFiltroSalvo("midia-da-edicao", "arquivadas", false);
+  const mostrarArquivadas = arquivadasSalvo && !somenteLeitura;
+  const [baixando, setBaixando] = useState<string | null>(null);
   const [pastaAtualId, setPastaAtualId] = useState<string | null>(null);
   const [dialogoDeNome, setDialogoDeNome] = useState<DialogoDeNome | null>(null);
   const [nome, setNome] = useState("");
@@ -259,6 +279,23 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
     }
   };
 
+  const baixar = async (midia: MidiaDaEdicaoRow) => {
+    setBaixando(midia.id);
+    try {
+      const url = await urlParaBaixarMidia(midia.id);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = midia.file_name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      toast.error(`Não foi possível baixar "${midia.file_name}".`);
+    } finally {
+      setBaixando(null);
+    }
+  };
+
   if (pastasQuery.isLoading || midiasQuery.isLoading) return <LoadingSkeleton />;
   if (pastasQuery.isError || midiasQuery.isError) {
     return (
@@ -276,14 +313,35 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
     <Card>
       <CardHeader className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="text-lg">Material da edição</CardTitle>
+          <div className="space-y-1">
+            <CardTitle className="text-lg">{acervo ? "Acervo do projeto" : "Material da edição"}</CardTitle>
+            {acervo === "editar" && (
+              <p className="text-sm text-muted-foreground">
+                Logos, manuais, artes e arquivos fixos do projeto. Toda edição vê o acervo sem precisar enviar de novo.
+              </p>
+            )}
+            {somenteLeitura && (
+              <p className="text-sm text-muted-foreground">
+                Arquivos fixos do projeto, compartilhados com todas as edições.{" "}
+                {linkDoProjeto ? (
+                  <Link to={linkDoProjeto} className="font-medium text-primary underline-offset-4 hover:underline">
+                    Para mudar, abra o projeto.
+                  </Link>
+                ) : (
+                  "Para mudar, abra o projeto."
+                )}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Switch id="mostrar-arquivadas" checked={mostrarArquivadas} onCheckedChange={setMostrarArquivadas} />
-              <Label htmlFor="mostrar-arquivadas" className="text-sm font-normal">
-                Mostrar arquivados
-              </Label>
-            </div>
+            {!somenteLeitura && (
+              <div className="flex items-center gap-2">
+                <Switch id={`mostrar-arquivadas-${propertyId}`} checked={mostrarArquivadas} onCheckedChange={setMostrarArquivadas} />
+                <Label htmlFor={`mostrar-arquivadas-${propertyId}`} className="text-sm font-normal">
+                  Mostrar arquivados
+                </Label>
+              </div>
+            )}
             {podeEditar && (
               <>
                 <BotaoEnviarMaterial
@@ -298,7 +356,7 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
             )}
           </div>
         </div>
-        <Breadcrumb aria-label="Pasta atual">
+        <Breadcrumb aria-label={acervo ? "Pasta atual do acervo" : "Pasta atual"}>
           <BreadcrumbList>
             {trilha.map((nomeDaTrilha, i) => (
               <Fragment key={`${nomeDaTrilha}-${i}`}>
@@ -310,11 +368,11 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
             ))}
             <BreadcrumbItem>
               {caminho.length === 0 ? (
-                <BreadcrumbPage>Material</BreadcrumbPage>
+                <BreadcrumbPage>{acervo ? "Acervo" : "Material"}</BreadcrumbPage>
               ) : (
                 <BreadcrumbLink asChild>
                   <button type="button" onClick={() => setPastaAtualId(null)}>
-                    Material
+                    {acervo ? "Acervo" : "Material"}
                   </button>
                 </BreadcrumbLink>
               )}
@@ -339,16 +397,22 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
         </Breadcrumb>
       </CardHeader>
       <CardContent>
-        <ListaDeEnvios propertyId={propertyId} podeEditar={podeEditar} />
+        {!somenteLeitura && <ListaDeEnvios propertyId={propertyId} podeEditar={podeEditar} />}
         {vazio ? (
           <EmptyState
             icon={FolderOpen}
             bordered={false}
-            title={pastaAtual ? "Pasta vazia" : "Nenhuma pasta ainda"}
+            title={pastaAtual ? "Pasta vazia" : acervo ? "Acervo vazio" : "Nenhuma pasta ainda"}
             description={
-              podeEditar
-                ? "Envie vídeos e fotos e organize em pastas: por jogo, dia, câmera, o que fizer sentido. Arquivos também podem ficar aqui, sem pasta."
-                : "Ainda não há material nesta pasta."
+              somenteLeitura
+                ? pastaAtual
+                  ? "Ainda não há arquivos nesta pasta do acervo."
+                  : "O projeto ainda não tem arquivos fixos. Logos, manuais e artes enviados no Material do projeto aparecem aqui, em todas as edições."
+                : !podeEditar
+                  ? "Ainda não há material nesta pasta."
+                  : acervo
+                    ? "Envie logos, manuais da marca, artes (PSD, AI, PDF) e fontes. Organize em pastas se quiser: toda edição do projeto vê o acervo."
+                    : "Envie vídeos, fotos e documentos e organize em pastas: por jogo, dia, câmera, o que fizer sentido. Arquivos também podem ficar aqui, sem pasta."
             }
             action={
               podeEditar && !pastaAtual?.archived_at ? (
@@ -408,7 +472,8 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
               );
             })}
             {arquivos.map((midia) => {
-              const Icone = midia.kind === "video" ? Film : ImageIcon;
+              const Icone = ICONE_DO_TIPO[midia.kind] ?? FileText;
+              const temOriginal = (STATUS_COM_ORIGINAL as readonly string[]).includes(midia.status);
               return (
                 <li key={midia.id} className="flex items-center gap-3 px-3 py-2">
                   <Icone className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -418,6 +483,18 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
                   </span>
                   <Badge variant="outline">{STATUS_DA_MIDIA[midia.status] ?? midia.status}</Badge>
                   {midia.archived_at && <Badge variant="secondary">Arquivado</Badge>}
+                  {temOriginal && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Baixar ${midia.file_name}`}
+                      title="Baixar"
+                      disabled={baixando === midia.id}
+                      onClick={() => baixar(midia)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  )}
                   {podeEditar && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -461,7 +538,7 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
                 {dialogoDeNome?.modo === "criar" && dialogoDeNome.paiId
                   ? `Dentro de "${pastas.find((p) => p.id === dialogoDeNome.paiId)?.name ?? ""}".`
                   : dialogoDeNome?.modo === "criar"
-                    ? "Na raiz do material da edição."
+                    ? acervo ? "Na raiz do acervo do projeto." : "Na raiz do material da edição."
                     : "O nome só muda na tela: os arquivos não saem do lugar."}
               </DialogDescription>
             </DialogHeader>

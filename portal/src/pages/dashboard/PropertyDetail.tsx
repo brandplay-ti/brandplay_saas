@@ -1407,6 +1407,11 @@ export default function PropertyDetail() {
   const trilhaDoMaterial = [orgName, projetoRaiz?.name, property.name].filter(
     (nome): nome is string => !!nome,
   );
+  // Acervo do projeto (BP-7.21): o material do raiz vale para todas as edições.
+  // No raiz com edições, o Material vira o acervo; na edição, ele aparece
+  // embaixo, só para navegar e baixar.
+  const raizComEdicoes = !property.parent_property_id && seasons.some((s) => s.parent_property_id === property.id);
+  const trilhaDoAcervo = [orgName, projetoRaiz?.name].filter((nome): nome is string => !!nome);
 
   const upcomingEvents = events.filter((e) => new Date(e.starts_at) >= new Date());
   const pastEvents = events.filter((e) => new Date(e.starts_at) < new Date());
@@ -2797,7 +2802,17 @@ export default function PropertyDetail() {
             propertyId={property.id}
             trilha={trilhaDoMaterial}
             podeEditar={podeEditarMaterial}
+            acervo={raizComEdicoes ? "editar" : undefined}
           />
+          {property.parent_property_id && (
+            <EditionMediaFolders
+              propertyId={property.parent_property_id}
+              trilha={trilhaDoAcervo}
+              podeEditar={false}
+              acervo="ler"
+              linkDoProjeto={`/dashboard/propriedades/${property.parent_property_id}?aba=material`}
+            />
+          )}
         </TabsContent>
 
         {/* CHECKLIST */}

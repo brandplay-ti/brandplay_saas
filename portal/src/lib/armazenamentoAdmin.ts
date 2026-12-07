@@ -27,7 +27,7 @@ export type ClienteDoArmazenamento = {
   envios_parados: number;
 };
 
-export type TipoDeMidia = "video" | "foto";
+export type TipoDeMidia = "video" | "foto" | "arquivo";
 
 export const STATUS_DE_MIDIA = ["aguardando_envio", "enviando", "enviado", "processando", "pronto", "erro"] as const;
 export type StatusDeMidia = (typeof STATUS_DE_MIDIA)[number];
@@ -133,7 +133,7 @@ export type FiltrosDosArquivos = {
 
 // ─── Rótulos ───────────────────────────────────────────────────────────
 
-export const ROTULO_DO_TIPO: Record<TipoDeMidia, string> = { video: "Vídeo", foto: "Foto" };
+export const ROTULO_DO_TIPO: Record<TipoDeMidia, string> = { video: "Vídeo", foto: "Foto", arquivo: "Documento" };
 
 export const ROTULO_DO_STATUS: Record<StatusDeMidia, string> = {
   aguardando_envio: "Aguardando envio",

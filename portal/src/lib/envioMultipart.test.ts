@@ -239,14 +239,25 @@ describe("validações do arquivo", () => {
     expect(tipoDaMidia({ name: "A001.MXF", type: "" })).toBe("video");
     expect(tipoDaMidia({ name: "capa.jpg", type: "image/jpeg" })).toBe("foto");
     expect(tipoDaMidia({ name: "IMG_1.CR3", type: "" })).toBe("foto");
-    expect(tipoDaMidia({ name: "contrato.pdf", type: "application/pdf" })).toBeNull();
     expect(tipoDaMidia({ name: "sem-extensao", type: "" })).toBeNull();
+    expect(tipoDaMidia({ name: "programa.exe", type: "application/x-msdownload" })).toBeNull();
+  });
+
+  it("reconhece os arquivos fixos do acervo, mesmo com MIME de imagem (BP-7.21)", () => {
+    expect(tipoDaMidia({ name: "contrato.pdf", type: "application/pdf" })).toBe("arquivo");
+    expect(tipoDaMidia({ name: "sem-extensao", type: "application/pdf" })).toBe("arquivo");
+    expect(tipoDaMidia({ name: "Logo.PSD", type: "image/vnd.adobe.photoshop" })).toBe("arquivo");
+    expect(tipoDaMidia({ name: "marca.svg", type: "image/svg+xml" })).toBe("arquivo");
+    expect(tipoDaMidia({ name: "fonte.otf", type: "" })).toBe("arquivo");
+    expect(tipoDaMidia({ name: "apresentacao.pptx", type: "" })).toBe("arquivo");
   });
 
   it("o accept do seletor cobre as extensões que o envio reconhece", () => {
     expect(ACEITE_DE_ARQUIVOS).toContain("video/*");
     expect(ACEITE_DE_ARQUIVOS).toContain(".mxf");
     expect(ACEITE_DE_ARQUIVOS).toContain(".cr3");
+    expect(ACEITE_DE_ARQUIVOS).toContain(".pdf");
+    expect(ACEITE_DE_ARQUIVOS).toContain(".psd");
   });
 
   it("aceita só MIME no formato do banco", () => {

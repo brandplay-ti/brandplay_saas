@@ -32,8 +32,9 @@ function consulta(tabela: string) {
   return q;
 }
 
+const invocar = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (tabela: string) => consulta(tabela) },
+  supabase: { from: (tabela: string) => consulta(tabela), functions: { invoke: invocar } },
 }));
 vi.mock("@/hooks/useOrganization", () => ({
   useOrganization: () => ({ orgId: "org-teste" }),
@@ -59,7 +60,7 @@ import EditionMediaFolders from "./EditionMediaFolders";
 
 const EDICAO = "94000000-0000-4000-8000-000000000026";
 
-function montar(podeEditar = true) {
+function montar(podeEditar = true, acervo?: "editar" | "ler") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -67,13 +68,14 @@ function montar(podeEditar = true) {
     </QueryClientProvider>
   );
   return render(
-    <EditionMediaFolders propertyId={EDICAO} trilha={["Cliente X", "Copa do Mundo", "Copa 2026"]} podeEditar={podeEditar} />,
+    <EditionMediaFolders propertyId={EDICAO} trilha={["Cliente X", "Copa do Mundo", "Copa 2026"]} podeEditar={podeEditar} acervo={acervo} />,
     { wrapper: Wrapper },
   );
 }
 
 beforeEach(() => {
   escritas.length = 0;
+  invocar.mockReset();
   try {
     localStorage.clear();
   } catch {
@@ -111,6 +113,51 @@ beforeEach(() => {
 });
 
 describe("EditionMediaFolders", () => {
+  it("baixa o original pela midia-r2, só de arquivo já enviado (BP-7.21)", async () => {
+    invocar.mockResolvedValue({ data: { url: "https://r2.exemplo/capa.jpg?assinada" }, error: null });
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    montar();
+    fireEvent.click(await screen.findByRole("button", { name: "Baixar capa.jpg" }));
+    await waitFor(() => expect(clique).toHaveBeenCalledTimes(1));
+    expect(invocar).toHaveBeenCalledWith("midia-r2", {
+      body: { acao: "ler", media_id: "m2", variante: "original", baixar: true },
+    });
+    clique.mockRestore();
+    // Vídeo ainda aguardando envio: não há original para baixar.
+    fireEvent.click(screen.getByText("Jogo 1"));
+    expect(await screen.findByText("gol.mp4")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Baixar gol.mp4" })).not.toBeInTheDocument();
+  });
+
+  it("acervo dentro da edição: só navega e baixa, sem enviar nem mexer (BP-7.21)", async () => {
+    linhas.edition_media.push({
+      id: "m3",
+      folder_id: null,
+      kind: "arquivo",
+      file_name: "manual-da-marca.pdf",
+      status: "pronto",
+      declared_size_bytes: 1_000,
+      archived_at: null,
+      created_at: "2026-11-01",
+    });
+    montar(true, "ler");
+    expect(await screen.findByText("Acervo do projeto")).toBeInTheDocument();
+    expect(screen.getByText("manual-da-marca.pdf")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Baixar manual-da-marca.pdf" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nova pasta/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Enviar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ações d/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Mostrar arquivados")).not.toBeInTheDocument();
+    // Pasta arquivada não aparece no acervo lido pela edição.
+    expect(screen.queryByText("Antiga")).not.toBeInTheDocument();
+  });
+
+  it("acervo no projeto: mesmo material, com título de acervo e edição liberada", async () => {
+    montar(true, "editar");
+    expect(await screen.findByText("Acervo do projeto")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Nova pasta/ }).length).toBeGreaterThan(0);
+  });
+
   it("mostra a trilha com os nomes, as pastas ativas e os arquivos da raiz", async () => {
     montar();
     expect(await screen.findByText("Jogo 1")).toBeInTheDocument();

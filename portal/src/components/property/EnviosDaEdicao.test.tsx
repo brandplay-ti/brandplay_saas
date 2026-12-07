@@ -98,9 +98,9 @@ beforeEach(() => {
 
 describe("mensagemDaSelecao", () => {
   it("resume adicionados, retomados e recusados", () => {
-    expect(mensagemDaSelecao({ adicionados: 2, retomados: 1, recusados: [{ nome: "a.pdf", motivo: "Não é vídeo nem foto." }] })).toEqual({
+    expect(mensagemDaSelecao({ adicionados: 2, retomados: 1, recusados: [{ nome: "a.exe", motivo: "Formato que o material não aceita." }] })).toEqual({
       tipo: "sucesso",
-      texto: "2 arquivos na fila. 1 envio retomado. 1 recusado (a.pdf: Não é vídeo nem foto.).",
+      texto: "2 arquivos na fila. 1 envio retomado. 1 recusado (a.exe: Formato que o material não aceita.).",
     });
     expect(mensagemDaSelecao({ adicionados: 0, retomados: 0, recusados: [{ nome: "a.pdf", motivo: "x" }] })?.tipo).toBe("erro");
     expect(mensagemDaSelecao({ adicionados: 0, retomados: 0, recusados: [] })).toBeNull();

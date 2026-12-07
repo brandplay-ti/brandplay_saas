@@ -46,6 +46,14 @@ Deno.test("status depois do envio: vídeo processado no navegador fica pronto, e
   assertEquals(statusDaMidiaAposEnvio(video("pronto"), new Set(["original", "analise", "sinais"])), null);
 });
 
+Deno.test("status depois do envio: arquivo do acervo fica pronto só com o original (BP-7.21)", () => {
+  const arquivo = (status: string) => ({ kind: "arquivo", status });
+  assertEquals(statusDaMidiaAposEnvio(arquivo("enviando"), new Set(["original"])), "pronto");
+  assertEquals(statusDaMidiaAposEnvio(arquivo("erro"), new Set(["original"])), "pronto");
+  assertEquals(statusDaMidiaAposEnvio(arquivo("enviando"), new Set<string>()), null);
+  assertEquals(statusDaMidiaAposEnvio(arquivo("pronto"), new Set(["original"])), null);
+});
+
 Deno.test("teto da versão gerada: só o original fica sem teto (RNF5)", () => {
   assertEquals(tetoDaVariante("original"), null);
   assertEquals(tetoDaVariante("sinais"), 5 * 1024 * 1024);

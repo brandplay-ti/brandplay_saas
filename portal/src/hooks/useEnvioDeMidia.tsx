@@ -458,7 +458,7 @@ export const EnvioDeMidiaProvider = ({ children }: { children: ReactNode }) => {
         const kind = tipoDaMidia(arquivo);
         const erroNoNome = erroNoNomeDoArquivo(arquivo.name);
         if (!kind || erroNoNome) {
-          resultado.recusados.push({ nome: arquivo.name, motivo: erroNoNome ?? "Não é vídeo nem foto." });
+          resultado.recusados.push({ nome: arquivo.name, motivo: erroNoNome ?? "Formato que o material não aceita." });
           continue;
         }
         const mime = mimeAceito(arquivo.type);
