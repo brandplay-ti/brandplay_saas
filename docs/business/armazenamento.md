@@ -38,6 +38,35 @@ O tamanho de um arquivo é o lido no R2 pelo servidor depois do envio
 objeto com status `enviado`. Um arquivo pode ter mais de um objeto (original e
 versões, como a `relatorio` das fotos); o tamanho do arquivo é a soma deles.
 
+## Limite do plano
+
+Decisão do produto (2026-12-06, BP-54.19, migration 0065): **todo plano tem
+100 GB de armazenamento, e o limite bloqueia**.
+
+- **O que conta:** a soma do tamanho real (seção anterior) de tudo o que a
+  organização guarda no R2: mídia das edições (com as variantes `analise`,
+  `miniatura`, `relatorio`) e os demais arquivos (contratos, propostas,
+  documentos, logos, fotos, PDFs gerados, com as versões de foto). Arquivados
+  contam, porque continuam ocupando o R2. Envio em andamento só conta quando
+  termina.
+- **O que bloqueia:** o **início** de um envio novo, quando o uso já chegou a
+  100 GB ou quando o arquivo (pelo tamanho que o navegador informa) não cabe
+  no que resta. Vale também para recomeçar um envio de mídia que deu erro e
+  para gerar o PDF de contrato ou proposta. A mensagem diz o uso e o limite e
+  pede para apagar arquivos.
+- **O que não bloqueia:** envio que já começou termina, mesmo que outro
+  envio simultâneo passe do limite (o uso pode ultrapassar os 100 GB por pouco
+  nesse caso). Versões de foto e variantes da mídia, geradas a partir de um
+  original já aceito, também não bloqueiam, mas contam. A migração dos
+  arquivos antigos do Supabase Storage (BP-54.15) passa fora do limite.
+- **Ninguém perde nada:** acima do limite, o cliente continua vendo e baixando
+  tudo; só não envia arquivo novo. Apagar arquivos libera espaço na hora.
+- **Onde aparece:** no cartão do plano, em Plano e cobrança (`X de 100,0 GB`),
+  no catálogo de planos e na lista de planos do `/admin`. O superadmin muda o
+  teto de um plano em `/admin/planos` (em GB; vazio = sem limite).
+- **Troca de plano** é recusada se o armazenamento atual não couber no plano
+  novo, como projetos e usuários. Hoje todos os planos têm o mesmo teto.
+
 ## Como o tamanho aparece na tela
 
 O banco guarda bytes. A tela **nunca** mostra bytes. A conversão é em base

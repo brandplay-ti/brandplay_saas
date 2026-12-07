@@ -38,6 +38,8 @@ type Acao = "create" | "update" | "sync";
 const ACOES: Acao[] = ["create", "update", "sync"];
 
 interface PlanoRow extends CatalogPlan {
+  /** Teto de armazenamento em bytes (0065). Nulo é sem teto. */
+  max_storage_bytes: number | null;
   features: string[];
   highlight: boolean;
   active: boolean;
@@ -48,7 +50,7 @@ interface PlanoRow extends CatalogPlan {
 
 type CamposEditaveis = Pick<
   PlanoRow,
-  "name" | "description" | "price_cents" | "max_properties" | "max_users" | "features" | "highlight" | "active" | "sort_order"
+  "name" | "description" | "price_cents" | "max_properties" | "max_users" | "max_storage_bytes" | "features" | "highlight" | "active" | "sort_order"
 >;
 
 interface Corpo {
@@ -104,6 +106,17 @@ function validarCampos(entrada: Record<string, unknown>, criando: boolean): Part
   }
   if ("max_users" in entrada) {
     campos.max_users = inteiroOuNulo(entrada.max_users, "Usuários", 1, 100_000);
+  }
+  if ("max_storage_bytes" in entrada) {
+    // Bytes em base 1000, de 1 GB a 1 PB. A tela manda em GB inteiros.
+    const valor = entrada.max_storage_bytes;
+    if (
+      valor !== null &&
+      (typeof valor !== "number" || !Number.isSafeInteger(valor) || valor < 1_000_000_000 || valor > 1_000_000_000_000_000)
+    ) {
+      throw new ErroDeNegocio("Armazenamento: de 1 GB a 1.000.000 GB, ou vazio para sem limite.", 400);
+    }
+    campos.max_storage_bytes = valor as number | null;
   }
   if ("features" in entrada) {
     const lista = entrada.features;

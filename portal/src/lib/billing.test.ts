@@ -25,9 +25,9 @@ function status(parcial: Partial<BillingStatus>): BillingStatus {
     has_customer: false,
     provisional_access_hours: 72,
     provisional_access: null,
-    plan: { id: "pro", name: "Pro", price_cents: 149000, max_properties: null, max_users: 10 },
+    plan: { id: "pro", name: "Pro", price_cents: 149000, max_properties: null, max_users: 10, max_storage_bytes: 100_000_000_000 },
     subscription: null,
-    usage: { properties: 0, users_active: 1, invites_pending: 0 },
+    usage: { properties: 0, users_active: 1, invites_pending: 0, storage_bytes: 0 },
     ...parcial,
   };
 }
@@ -160,6 +160,16 @@ describe("parsePlanLimitError", () => {
       suggestedPlanId: null,
       message: "Limite de usuários",
     });
+  });
+
+  it("reconhece o limite de armazenamento (0065)", () => {
+    const erro = parsePlanLimitError({
+      error: "Limite de armazenamento do plano Pro atingido: 100,0 GB de 100,0 GB em uso.",
+      hint: "limite_plano:armazenamento",
+      details: "",
+    });
+    expect(erro?.resource).toBe("armazenamento");
+    expect(erro && planLimitMessage(erro)).toContain("time comercial");
   });
 
   it("ignora erro que não é de limite", () => {

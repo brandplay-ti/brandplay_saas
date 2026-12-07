@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { BillingAction } from "@/hooks/useBilling";
+import { formatarTamanho } from "@/lib/armazenamento";
 import {
   describeStatus,
   formatCents,
@@ -40,6 +41,8 @@ export const CurrentPlanCard = ({ status, contractedPlanName, canManage, pending
   const plano = status.plan;
   const sub = status.subscription;
   const usuarios = status.usage.users_active + status.usage.invites_pending;
+  const armazenamento = status.usage.storage_bytes ?? 0;
+  const limiteDeArmazenamento = plano?.max_storage_bytes ?? null;
   const ocupado = pendingAction !== null;
 
   const podeCancelar =
@@ -93,6 +96,23 @@ export const CurrentPlanCard = ({ status, contractedPlanName, canManage, pending
               status.usage.invites_pending > 0
                 ? `Inclui ${status.usage.invites_pending} convite(s) pendente(s): o convite reserva a vaga.`
                 : "Membros ativos, contando o proprietário."
+            }
+          />
+          <UsageMeter
+            label="Armazenamento"
+            uso={armazenamento}
+            limite={limiteDeArmazenamento}
+            unidade=""
+            semPlano={!plano}
+            texto={
+              !plano || limiteDeArmazenamento == null
+                ? `${formatarTamanho(armazenamento)}${plano ? " (sem limite)" : ""}`
+                : `${formatarTamanho(armazenamento)} de ${formatarTamanho(limiteDeArmazenamento)}`
+            }
+            nota={
+              limiteDeArmazenamento != null && armazenamento >= limiteDeArmazenamento
+                ? "Limite atingido: novos envios ficam bloqueados até você apagar arquivos."
+                : "Vídeos, fotos e documentos. Ao atingir o limite, novos envios são bloqueados."
             }
           />
         </div>
@@ -157,6 +177,8 @@ export const CurrentPlanCard = ({ status, contractedPlanName, canManage, pending
 
 interface UsageMeterProps {
   label: string;
+  /** Texto pronto de uso, no lugar do `usageLabel` (ex.: tamanho em GB). */
+  texto?: string;
   uso: number;
   limite: number | null;
   unidade: string;
@@ -164,18 +186,19 @@ interface UsageMeterProps {
   nota: string;
 }
 
-const UsageMeter = ({ label, uso, limite, unidade, semPlano, nota }: UsageMeterProps) => {
-  const percentual = usagePercent(uso, limite);
+const UsageMeter = ({ label, texto, uso, limite, unidade, semPlano, nota }: UsageMeterProps) => {
+  const percentual = semPlano ? null : usagePercent(uso, limite);
+  const rotulo = texto ?? (semPlano ? `${uso} ${unidade}` : usageLabel(uso, limite, unidade));
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">{semPlano ? `${uso} ${unidade}` : usageLabel(uso, limite, unidade)}</span>
+        <span className="text-muted-foreground">{rotulo}</span>
       </div>
       {percentual !== null && (
         <Progress
           value={percentual}
-          aria-label={`${label}: ${usageLabel(uso, limite, unidade)}`}
+          aria-label={`${label}: ${rotulo}`}
           className={percentual >= 100 ? "[&>div]:bg-warning" : undefined}
         />
       )}

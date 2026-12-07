@@ -24,6 +24,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSavePlan, type BillingPlan, type PlanFields, type SavePlanResult } from "@/hooks/usePlatformAdmin";
 import { centsToInput, parseFeatures, parseLimit, parseReais, stripeSyncNotice } from "@/lib/platformAdmin";
 
+/** GB decimal, como o R2 cobra e como as telas mostram (D1 de armazenamento). */
+const GB = 1_000_000_000;
+const gbParaBytes = (gb: number | null) => (gb === null ? null : gb * GB);
+
 const limite = (rotulo: string, minimo: number) =>
   z.string().refine((v) => {
     const n = parseLimit(v);
@@ -43,6 +47,7 @@ const schema = z.object({
   }, "Valor em reais (ex.: 490,00), a partir de R$ 1,00. Vazio = sob consulta."),
   maxProperties: limite("Projetos", 0),
   maxUsers: limite("Usuários", 1),
+  maxStorageGb: limite("Armazenamento (GB)", 1),
   features: z.string().refine((v) => {
     const lista = parseFeatures(v);
     return lista.length <= 20 && lista.every((f) => f.length <= 80);
@@ -63,6 +68,12 @@ function valoresIniciais(plano: BillingPlan | null): Valores {
     price: centsToInput(plano?.price_cents ?? null),
     maxProperties: plano?.max_properties == null ? "" : String(plano.max_properties),
     maxUsers: plano?.max_users == null ? "" : String(plano.max_users),
+    // Planos novos começam com o teto padrão de 100 GB (0065, BP-54.19).
+    maxStorageGb: plano
+      ? plano.max_storage_bytes == null
+        ? ""
+        : String(Math.round(plano.max_storage_bytes / GB))
+      : "100",
     features: (plano?.features ?? []).join("\n"),
     highlight: plano?.highlight ?? false,
     active: plano?.active ?? true,
@@ -78,6 +89,7 @@ function campos(v: Valores): PlanFields {
     price_cents: parseReais(v.price),
     max_properties: parseLimit(v.maxProperties),
     max_users: parseLimit(v.maxUsers),
+    max_storage_bytes: gbParaBytes(parseLimit(v.maxStorageGb)),
     features: parseFeatures(v.features),
     highlight: v.highlight,
     active: v.active,
@@ -244,6 +256,22 @@ export const PlanFormDialog = ({ trigger, plan }: Props) => {
                 )}
               />
             </div>
+            <FormField
+              control={form.control}
+              name="maxStorageGb"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Armazenamento (GB)</FormLabel>
+                  <FormControl>
+                    <NumberInput ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} onValueChange={field.onChange} placeholder="Sem limite" />
+                  </FormControl>
+                  <FormDescription>
+                    Vídeos, fotos e documentos da organização. Ao atingir o teto, novos envios são bloqueados.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {mudouPreco && (
               <Alert>
                 <Info className="h-4 w-4" />

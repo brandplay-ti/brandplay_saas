@@ -220,7 +220,7 @@ migração porque o patrocinador não lê `stored_files`.
 
 | ID | Demanda | Tam. | Depende de |
 |---|---|---|---|
-| BP-54.19 | Limite de armazenamento por plano (`billing_plans`) com gatilho `trg_zz_billing_limit` (`hint = 'limite_plano:armazenamento'`) | M | 54.15 |
+| BP-54.19 | Limite de armazenamento por plano (`billing_plans`) com gatilho `trg_zz_billing_limit` (`hint = 'limite_plano:armazenamento'`). **Feita (0065):** 100 GB em todo plano, com bloqueio do início do envio (decisão de 2026-12-06, regras em `docs/business/armazenamento.md`) | M | 54.15 |
 | BP-54.20 | Alertas de cliente perto do limite e de envios com erro na Visão geral do `/admin` | P | 54.19 |
 
 ## 6. Fora do escopo
