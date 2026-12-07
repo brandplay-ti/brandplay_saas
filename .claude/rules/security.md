@@ -116,7 +116,9 @@ estender esse fluxo.
   `ai_credential_events`; resposta, aviso e log só com `key_hint`.
 - **Suporte da plataforma** (`platform_admins.role = 'suporte'`, 0046) — lê
   pela `is_platform_staff()`/`platform_staff_require()` só o que a demanda deu
-  a ele (clientes, ficha, desconto, baixa, sessão de suporte). Função ou Edge
+  a ele (clientes, ficha, desconto, baixa, sessão de suporte, métricas do
+  armazenamento). Nome de dado do cliente no `/admin` só com sessão de suporte
+  vigente e leitura auditada (ADR-0020, `admin_armazenamento_nomes`). Função ou Edge
   Function administrativa nova é do superadmin (`platform_admin_require()`,
   `role = 'superadmin'`) a menos que a regra de negócio diga o contrário.
   Nenhuma função de `authenticated` grava, rebaixa ou revoga superadmin.

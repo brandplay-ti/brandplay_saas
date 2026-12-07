@@ -234,6 +234,8 @@ const ACAO_DE_AUDITORIA: Record<string, string> = {
   suporte_revogado: "Suporte revogado",
   fatura_baixada: "Baixa manual de fatura",
   tipo_de_cliente_alterado: "Tipo de cliente alterado",
+  armazenamento_preco_alterado: "Preço do armazenamento alterado",
+  armazenamento_nomes_lidos: "Nomes do armazenamento lidos",
 };
 
 export function auditActionLabel(acao: string): string {

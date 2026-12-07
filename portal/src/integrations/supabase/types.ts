@@ -6609,6 +6609,10 @@ export type Database = {
         Args: { _meses?: number; _org?: string }
         Returns: Json
       }
+      admin_armazenamento_nomes: {
+        Args: { _media_ids?: string[]; _org_id: string }
+        Returns: Json
+      }
       admin_cliente_detalhe: { Args: { _org_id: string }; Returns: Json }
       admin_clientes: {
         Args: never

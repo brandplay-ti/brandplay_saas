@@ -1392,8 +1392,8 @@ Suposições:
 
 - Só métricas e ids (D7, ADR-0008): nenhum nome de projeto, edição, pasta ou
   arquivo, legenda, etiqueta, mensagem de erro, caminho, chave do objeto nem
-  URL. O nome da organização sai, como em `admin_clientes`. Nomes só com a
-  D-B (BP-54.17).
+  URL. O nome da organização sai, como em `admin_clientes`. Nomes só com
+  sessão de suporte, pela `admin_armazenamento_nomes` (0063, BP-54.17).
 - Tamanho é a soma de `size_bytes` dos objetos `enviado` (D5), original e
   versões. Arquivados contam no total, porque ocupam o R2, e aparecem também à
   parte. A lista traz também mídia sem objeto enviado (0 bytes), para o
@@ -1681,6 +1681,32 @@ Testes em `supabase/tests/custo_armazenamento.sql`.
 Suposição: centavos bastam para o preço. O R2 cobra em torno de US$ 0,015 por
 GB-mês, ou poucos centavos de real; o arredondamento do preço pesa mais que o
 do custo. Se precisar de mais casas, a troca é uma coluna nova em migration.
+
+## Nomes do armazenamento com sessão de suporte (0063, BP-54.17, ADR-0020)
+
+- `admin_armazenamento_nomes(_org_id, _media_ids default '{}')`: equipe da
+  plataforma (`platform_staff_require()`) **com sessão de suporte vigente**
+  naquela organização (`sessao_suporte_vigente`, 0035). Sem sessão, recusa
+  com `42501` e hint `sessao_suporte_necessaria`, sem gravar auditoria. Até
+  200 ids por chamada (a página da lista).
+- Devolve jsonb `{ projetos: {id: nome}, pastas: [{ id, property_id, nome,
+  arquivada }], arquivos: {id: file_name}, envios_por_usuario: [{ user_id,
+  nome, arquivos, bytes, ultimo_envio_em }] }`. Projetos e pastas são todos os
+  da organização (os seletores precisam deles); arquivos, só os ids pedidos e
+  da organização. Envios por usuário agrupam `edition_media.created_by` com o
+  tamanho da 0055, os 50 maiores, com `profiles.full_name` (nunca e-mail); o
+  grupo sem autor vem com `user_id` nulo.
+- Cada chamada aceita grava `armazenamento_nomes_lidos` em
+  `platform_admin_audit_log`, com a organização, a sessão
+  (`target_type = 'platform_support_session'`) e `after = { arquivos: n }`.
+- Fora: caminho, chave do objeto, URL, legenda, etiqueta, mensagem de erro e
+  e-mail.
+
+Testes em `supabase/tests/nomes_armazenamento.sql`.
+
+Suposição: projetos e pastas vêm inteiros, sem paginação. Uma organização com
+milhares de pastas pesa na resposta; se aparecer, a troca é paginar por
+projeto.
 
 ## Migração do Storage para o R2 (0064, BP-54.15, ADR-0017)
 
