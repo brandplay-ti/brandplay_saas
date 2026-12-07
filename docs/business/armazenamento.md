@@ -94,7 +94,7 @@ todo o portal (cliente e `/admin`).
 |---|---|
 | Membros da organização | O uso da própria organização em Plano e cobrança (BP-7.17) e a mídia que a RLS deixa ver |
 | Equipe da plataforma (superadmin e suporte) | **Métricas**: totais, quantidade de arquivos, tipo, formato, status, datas e tamanhos, por cliente; projeto e edição identificados por número, sem nome |
-| Equipe da plataforma com sessão de suporte ativa na organização | Também os nomes de projeto, edição, pasta e arquivo (decisão D-B do plano, pendente) |
+| Equipe da plataforma com sessão de suporte ativa na organização | Também os nomes de projeto, edição, pasta e arquivo e os envios por usuário (nome do perfil), com cada leitura na auditoria (ADR-0020). A sessão se abre pela própria tela ("Ver nomes", 2 horas) |
 
 A equipe da plataforma nunca recebe link do arquivo nem miniatura: ver o
 conteúdo continua só com os membros (ADR-0008).

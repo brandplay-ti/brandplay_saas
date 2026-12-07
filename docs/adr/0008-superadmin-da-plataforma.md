@@ -158,6 +158,17 @@ A equipe da plataforma ganhou um segundo papel, o **Suporte**, em
   da 0035 não muda: a sessão não cria membership nem concede owner, expira
   sozinha e é auditada.
 
+## Atualização (0063, BP-54.17): nomes do armazenamento com sessão de suporte
+
+A [ADR-0020](0020-nomes-no-admin-com-sessao-de-suporte.md) revisa o escopo
+desta decisão num ponto: no armazenamento do `/admin`, a equipe da plataforma
+(superadmin e suporte) vê nomes de projeto, edição, pasta e arquivo e os
+envios por usuário (nome do perfil), mas só com sessão de suporte vigente
+naquela organização, e cada leitura grava `armazenamento_nomes_lidos` em
+`platform_admin_audit_log`. Sem sessão, as funções `admin_armazenamento_*`
+continuam só com métricas e ids. Caminho, URL, miniatura, legenda, erro e
+e-mail seguem fora.
+
 ## Relacionados
 
 ADR-0002 (tenant), ADR-0007 (cobrança), `docs/architecture/plano-superadmin.md`,
