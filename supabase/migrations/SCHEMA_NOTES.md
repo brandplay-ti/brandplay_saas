@@ -1149,13 +1149,19 @@ Suposições:
   com original e `relatorio` no R2 → `pronto` (foto não tem outro
   processamento). Foto em formato que o navegador não abre (HEIC no Chrome,
   RAW, TIFF) sobe só com o original e fica `enviado` até o plano B gerar a
-  versão de relatório (BP-7.10). Vídeo fica `enviado` até o processamento da
-  BP-7.08. Status posterior (`processando`, `pronto`) não volta atrás.
+  versão de relatório (BP-7.10). **Vídeo** com original, `analise` e
+  `sinais` no R2 → `pronto` (BP-7.08: as duas são geradas no navegador; a
+  `miniatura` é opcional). Vídeo processado pelo servidor, ou cujo preparo
+  no navegador falhou, fica `enviado` até o plano B (BP-7.10). Status
+  posterior (`processando`, `pronto`) não volta atrás.
 - O `upload_id` do multipart do R2 fica legível para os membros: sozinho não
   serve para nada sem a chave do R2, que só a Edge Function tem.
 - Segmentos (corte inteligente) ficam para a BP-7.12, porque dependem das
-  categorias em aberto (D6). Metadados do vídeo (duração, codec, resolução)
-  entram com o processamento (BP-7.08).
+  categorias em aberto (D6). Metadados do vídeo: a duração vai no objeto
+  `sinais` (JSON, versão 1, `portal/src/lib/sinaisDeVideo.ts`), com as trocas
+  de cena e a energia do áudio por segundo. Colunas de metadados em
+  `edition_media` ficam para quando a análise (BP-7.12) precisar filtrar por
+  elas.
 
 ## Guias de tela dispensados (0050, BP-49)
 

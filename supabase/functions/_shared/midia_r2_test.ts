@@ -8,6 +8,7 @@ import {
   normalizarEtag,
   PedidoInvalido,
   statusDaMidiaAposEnvio,
+  tetoDaVariante,
   xmlDeConclusao,
 } from "./midia_r2.ts";
 
@@ -28,9 +29,34 @@ Deno.test("status depois do envio: vídeo para em enviado, sem voltar de um stat
   assertEquals(statusDaMidiaAposEnvio(video("erro"), new Set(["original"])), "enviado");
   // Relatório não é variante de vídeo: não promove para pronto.
   assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["original", "relatorio"])), "enviado");
-  // Processamento (BP-7.08) já passou deste ponto: o envio de outra variante não mexe.
-  assertEquals(statusDaMidiaAposEnvio(video("processando"), new Set(["original", "analise"])), null);
+  // Só a análise, sem os sinais, ainda não basta.
+  assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["original", "analise"])), "enviado");
+  // Processamento no servidor (BP-7.10) já passou deste ponto: o envio de outra variante não mexe.
+  assertEquals(statusDaMidiaAposEnvio(video("processando"), new Set(["original", "analise", "sinais"])), null);
   assertEquals(statusDaMidiaAposEnvio(video("pronto"), new Set(["original"])), null);
+});
+
+Deno.test("status depois do envio: vídeo processado no navegador fica pronto, em qualquer ordem (BP-7.08)", () => {
+  const video = (status: string) => ({ kind: "video", status });
+  // Análise e sinais sobem antes do original: sem original, nada muda.
+  assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["analise", "sinais", "miniatura"])), null);
+  assertEquals(statusDaMidiaAposEnvio(video("enviando"), new Set(["analise", "sinais", "original"])), "pronto");
+  // Original já tinha subido: os sinais chegam depois e completam.
+  assertEquals(statusDaMidiaAposEnvio(video("enviado"), new Set(["original", "analise", "sinais"])), "pronto");
+  assertEquals(statusDaMidiaAposEnvio(video("pronto"), new Set(["original", "analise", "sinais"])), null);
+});
+
+Deno.test("teto da versão gerada: só o original fica sem teto (RNF5)", () => {
+  assertEquals(tetoDaVariante("original"), null);
+  assertEquals(tetoDaVariante("sinais"), 5 * 1024 * 1024);
+  assertEquals(tetoDaVariante("miniatura"), 2 * 1024 * 1024);
+  assertEquals(tetoDaVariante("relatorio"), 20 * 1024 * 1024);
+  assertEquals(tetoDaVariante("analise"), 4 * 1024 * 1024 * 1024);
+});
+
+Deno.test("sinais: só JSON", () => {
+  assertEquals(mimeDoObjeto("sinais", null, "application/json"), "application/json");
+  assertThrows(() => mimeDoObjeto("sinais", null, "text/plain"), PedidoInvalido);
 });
 
 const MIDIA = "e4000000-0000-4000-8000-000000000001";

@@ -2,36 +2,65 @@
 // variantes aceitas e o XML do upload multipart do S3/R2. Sem rede nem banco,
 // para os testes do `_shared` cobrirem.
 
-/** Variantes que o navegador pode enviar hoje (D10, seção 6.4 da BP-7). */
-export const VARIANTES = ["original", "analise", "miniatura", "relatorio"] as const;
+/**
+ * Variantes que o navegador pode enviar hoje (D10, seção 6.4 da BP-7). `sinais`
+ * é o JSON da BP-7.08 (trocas de cena e energia do áudio), no mesmo formato que
+ * o processamento em GPU (BP-7.10) vai gravar.
+ */
+export const VARIANTES = ["original", "analise", "miniatura", "relatorio", "sinais"] as const;
 export type Variante = (typeof VARIANTES)[number];
 
 /**
  * Tipos aceitos por variante. O original é o arquivo do cliente: vale o
  * `mime_type` gravado na mídia, ou binário genérico. As outras são geradas no
- * navegador e têm formato conhecido; o servidor confere o resto na BP-7.08
- * (RNF5).
+ * navegador e têm formato conhecido.
  */
 const MIMES_DA_VARIANTE: Record<Exclude<Variante, "original">, readonly string[]> = {
   analise: ["video/mp4", "video/webm"],
   miniatura: ["image/jpeg", "image/webp"],
   relatorio: ["image/webp", "image/jpeg"],
+  sinais: ["application/json"],
 };
 
+const MB = 1024 * 1024;
+
 /**
- * Status da mídia depois que uma variante termina de subir (BP-7.09). O
+ * Teto do tamanho real (HEAD no R2) de cada versão gerada no navegador (RNF5).
+ * O navegador pode ser adulterado: o servidor confere ao concluir e recusa o
+ * que passa do teto. A versão de análise é 480p em taxa baixa (~1 Mbps, menos
+ * de 1 GB em 2 h); o teto deixa folga. O original não tem teto aqui: o limite
+ * dele é o do plano (0065).
+ */
+const TETO_DA_VARIANTE: Record<Exclude<Variante, "original">, number> = {
+  analise: 4 * 1024 * MB,
+  miniatura: 2 * MB,
+  relatorio: 20 * MB,
+  sinais: 5 * MB,
+};
+
+/** Teto em bytes da variante, ou `null` quando não há (o original). */
+export function tetoDaVariante(v: Variante): number | null {
+  return v === "original" ? null : TETO_DA_VARIANTE[v];
+}
+
+/**
+ * Status da mídia depois que uma variante termina de subir (BP-7.09, 7.08). O
  * original sobe: `enviado`. Foto com original e versão de relatório no R2:
- * `pronto`, porque a foto não tem outro processamento. Vídeo segue `enviado`
- * até o processamento da BP-7.08. `null`: não muda nada (status que já
- * passou deste ponto, ou variante que não conclui sozinha).
+ * `pronto`, porque a foto não tem outro processamento. Vídeo com original,
+ * versão de análise e sinais: `pronto` para a análise (BP-7.12); sem elas
+ * (processamento no servidor, BP-7.10), segue `enviado`. `null`: não muda
+ * nada (status que já passou deste ponto, ou variante que não conclui sozinha).
  */
 export function statusDaMidiaAposEnvio(
   midia: { kind: string; status: string },
   variantesEnviadas: ReadonlySet<string>,
 ): "enviado" | "pronto" | null {
   if (!variantesEnviadas.has("original")) return null;
-  if (midia.kind === "foto" && variantesEnviadas.has("relatorio")) {
-    return midia.status === "pronto" ? null : "pronto";
+  const completa = midia.kind === "foto"
+    ? variantesEnviadas.has("relatorio")
+    : midia.kind === "video" && variantesEnviadas.has("analise") && variantesEnviadas.has("sinais");
+  if (completa) {
+    return ["aguardando_envio", "enviando", "enviado", "erro"].includes(midia.status) ? "pronto" : null;
   }
   return ["aguardando_envio", "enviando", "erro"].includes(midia.status) ? "enviado" : null;
 }

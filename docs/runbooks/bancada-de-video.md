@@ -78,11 +78,46 @@ Leitura com cuidado:
   em 480p, não a leitura. Isso precisa ser confirmado com as amostras reais e
   em outras máquinas antes de calibrar a BP-7.06.
 
+## Primeira pasta real de cliente (2026-12-06)
+
+Levantamento em `docs/business/material-do-evento.md`: 688 vídeos, quase
+todos `mp4` e `MOV` de celular (15 MB a ~700 MB), sem câmera profissional
+(nenhum `mxf`, `braw`, `r3d` nem ProRes pelo nome). Só a listagem foi feita;
+os arquivos ainda precisam passar pela bancada para confirmar o codec (o
+iPhone grava em HEVC por padrão).
+
+## Na tela de envio (BP-7.06, BP-7.08)
+
+A medição da bancada roda também, sem a tela de admin, quando a pessoa escolhe
+vídeos para enviar (`testeDeCapacidade.ts`, diálogo "Teste dos vídeos nesta
+máquina"):
+
+- cada vídeo é inspecionado e, para cada formato novo (contêiner, codec,
+  resolução, quadros por segundo), mede ~10 s da versão de análise. A medição
+  fica no `localStorage` (`brandplay:capacidade-video`) por 30 dias e por
+  navegador;
+- o diálogo mostra onde cada vídeo será processado: nesta máquina (com o tempo
+  estimado), no servidor (com o motivo de `MOTIVO_DO_PLANO_B`) ou no próximo
+  envio, quando a soma passaria das 2 horas (`planejarEnvio`);
+- os que ficam nesta máquina passam por `prepararVideo`
+  (`processamentoNoNavegador.ts`) enquanto o original sobe: versão de análise
+  (H.264 480p, sem áudio, gravada no OPFS), miniatura (JPEG 640 px) e sinais
+  (JSON com as trocas de cena e a energia do áudio por segundo). As três sobem
+  como variantes do mesmo objeto, na frente do original, que cede a vez e
+  retoma de onde parou.
+
+Conferido no navegador do app em 2026-12-07 com um H.264 720p de 6 s gerado
+na hora (corte de cena aos 3 s, 2 s de silêncio): análise 854×480 `avc` sem
+áudio, troca de cena em 3,0 s (intensidade 0,99), áudio em -90 dB nos 2
+primeiros segundos e -9 dBFS depois. Falta conferir com os `IMG_####.MOV`
+(HEVC) da pasta real e com um arquivo longo (dezenas de minutos), para ver o
+uso de memória e o OPFS em arquivo grande.
+
 ## O que falta para fechar a BP-7.02
 
-- Amostras reais dos clientes (D14): câmera, codec, resolução, taxa e
-  tamanho. Sem elas, a proporção que vai para o plano B não tem como ser
-  estimada.
+- Medir na bancada alguns arquivos da pasta real (`IMG_####.MOV` e um `mp4`
+  de peça pronta), e amostras de outros clientes, se houver câmera
+  profissional (D14).
 - Medição nas três máquinas, com os JSONs guardados.
 - ProRes e MXF: o Mediabunny lê ProRes em MOV (a decodificação depende do
   navegador ou de uma extensão em WASM, avaliada à parte) e não lê MXF. Com a

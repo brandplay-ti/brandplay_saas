@@ -38,6 +38,16 @@ test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
     return page.getByRole("tabpanel", { name: "Material" });
   };
 
+  // Vídeo escolhido passa pelo teste de capacidade (BP-7.06). O arquivo de
+  // teste não é um vídeo de verdade: o navegador não decodifica e ele vai
+  // para o servidor, subindo só o original.
+  const confirmarTeste = async (page: Page) => {
+    const dialogo = page.getByRole("dialog", { name: "Teste dos vídeos nesta máquina" });
+    await expect(dialogo.getByText("Processa no servidor")).toBeVisible({ timeout: 30_000 });
+    await dialogo.getByRole("button", { name: "Enviar 1 arquivo" }).click();
+    await expect(dialogo).toBeHidden();
+  };
+
   const arquivoDeTeste = (nome: string) => {
     const caminho = test.info().outputPath(nome);
     writeFileSync(caminho, Buffer.alloc(TAMANHO, 7));
@@ -50,6 +60,7 @@ test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
     const card = await abrirMaterial(page);
 
     await card.getByLabel("Escolher arquivos para enviar").setInputFiles(arquivo);
+    await confirmarTeste(page);
     const envios = card.getByRole("region", { name: "Envios" });
     await expect(envios.getByText("jogo-1.mp4")).toBeVisible();
     await expect(envios.getByText("Enviado", { exact: true })).toBeVisible({ timeout: 60_000 });
@@ -148,6 +159,7 @@ test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
     let card = await abrirMaterial(page);
     const parte1 = page.waitForResponse((r) => /partNumber=1/.test(r.url()) && r.request().method() === "PUT");
     await card.getByLabel("Escolher arquivos para enviar").setInputFiles(arquivo);
+    await confirmarTeste(page);
     expect((await parte1).ok()).toBeTruthy();
     await expect.poll(() => parte2Pedida).toBe(true);
 

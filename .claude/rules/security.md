@@ -83,7 +83,10 @@ estender esse fluxo.
 - **Mídia da edição no R2** (`midia-r2`, ADR-0015) — assina URL só depois de
   ler a mídia com o token do usuário (sem linha visível pela RLS, sem URL);
   envio exige escrita em `crm`/`operacional`; caminho do objeto só o do banco,
-  nunca do corpo; tamanho gravado é o do HEAD no R2. Patrocinador e visitante
+  nunca do corpo; tamanho gravado é o do HEAD no R2. Versão gerada no
+  navegador (`analise`, `miniatura`, `sinais`, `relatorio`) é entrada não
+  confiável: tipo da lista da variante e teto de tamanho
+  (`TETO_DA_VARIANTE`), conferido no HEAD; o que passa é apagado. Patrocinador e visitante
   só recebem URL do R2 pela `report-view`: versão `relatorio` de foto marcada
   para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
   (D10, D11). Nunca o original nem caminho vindo do corpo.
