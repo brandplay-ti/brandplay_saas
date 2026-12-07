@@ -21,8 +21,8 @@ import {
   montarSinais,
 } from "@/lib/sinaisDeVideo";
 
-/** Altura da versão de análise (seção 7.1, D5). */
-export const ALTURA_DA_ANALISE = 480;
+/** Lado menor da versão de análise, em pixels: "480p" (seção 7.1, D5). */
+export const LADO_DA_ANALISE = 480;
 export const LARGURA_DA_MINIATURA = 640;
 const LARGURA_DO_QUADRO_DE_CENA = 64;
 const PASTA_NO_NAVEGADOR = "brandplay-analise";
@@ -48,6 +48,16 @@ const PESO: Record<EtapaDoPreparo, [inicio: number, fim: number]> = {
 export function progressoGeral(etapa: EtapaDoPreparo, dentro: number): number {
   const [ini, fim] = PESO[etapa];
   return ini + (fim - ini) * Math.min(1, Math.max(0, dentro));
+}
+
+/**
+ * Tamanho da versão de análise: o lado menor fica em 480. Vídeo em pé, como o
+ * de celular (2160×3840), sai 480×854; com a altura fixa em 480 ele sairia
+ * 270×480, pequeno demais para ler marca e placa. As medidas são as de
+ * exibição, já com a rotação do arquivo.
+ */
+export function tamanhoDaAnalise(largura: number, altura: number): { width: number } | { height: number } {
+  return altura > largura ? { width: LADO_DA_ANALISE } : { height: LADO_DA_ANALISE };
 }
 
 /** Nome dos arquivos gerados: o do original sem extensão, com o sufixo da versão. */
@@ -133,12 +143,20 @@ async function gerarVersaoDeAnalise(arquivo: File, opcoes: Opcoes): Promise<File
     target = new mb.BufferTarget();
   }
   try {
+    const trilha = await input.getPrimaryVideoTrack();
+    if (!trilha) throw new Error("O arquivo não tem vídeo.");
     const output = new mb.Output({ format: new mb.Mp4OutputFormat(), target });
     const conversao = await mb.Conversion.init({
       input,
       output,
       tracks: "primary",
-      video: { height: ALTURA_DA_ANALISE, fit: "contain", codec: "avc", bitrate: mb.QUALITY_LOW, forceTranscode: true },
+      video: {
+        ...tamanhoDaAnalise(trilha.displayWidth, trilha.displayHeight),
+        fit: "contain",
+        codec: "avc",
+        bitrate: mb.QUALITY_LOW,
+        forceTranscode: true,
+      },
       audio: { discard: true },
       showWarnings: false,
     });
