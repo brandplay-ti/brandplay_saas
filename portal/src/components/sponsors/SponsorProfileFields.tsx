@@ -22,6 +22,14 @@ export const SOCIAL_NETWORKS = [
 ] as const;
 
 export type SocialKey = (typeof SOCIAL_NETWORKS)[number]["key"];
+
+/**
+ * Redes sem consulta oficial dos números de um perfil qualquer: o TikTok só
+ * entrega seguidores à própria conta que autoriza o app, e a página pública
+ * bloqueia acesso automatizado (ADR-0022). Ficam fora da busca automática.
+ */
+const REDES_SO_MANUAIS: readonly SocialKey[] = ["tiktok"];
+const temBuscaAutomatica = (key: string) => !(REDES_SO_MANUAIS as readonly string[]).includes(key);
 export type SocialStat = { followers?: number | null; engagement?: number | null; posts?: number | null };
 
 export interface SponsorProfileValue {
@@ -162,7 +170,7 @@ export function SponsorProfileFields({ value, onChange, showRegistration = true 
       const pending: Record<string, string> = {};
       for (const n of SOCIAL_NETWORKS) {
         const url = (value.social_links[n.key] ?? "").trim();
-        if (isValidUrl(url) && fetchedRef.current[n.key] !== url) {
+        if (temBuscaAutomatica(n.key) && isValidUrl(url) && fetchedRef.current[n.key] !== url) {
           fetchedRef.current[n.key] = url;
           pending[n.key] = url;
         }
@@ -177,7 +185,7 @@ export function SponsorProfileFields({ value, onChange, showRegistration = true 
     const links: Record<string, string> = {};
     for (const n of SOCIAL_NETWORKS) {
       const url = (value.social_links[n.key] ?? "").trim();
-      if (isValidUrl(url)) links[n.key] = url;
+      if (temBuscaAutomatica(n.key) && isValidUrl(url)) links[n.key] = url;
     }
     if (!Object.keys(links).length) return toast.info("Adicione ao menos uma URL de rede social.");
     fetchStats(links);
@@ -283,6 +291,7 @@ export function SponsorProfileFields({ value, onChange, showRegistration = true 
             const stat = value.social_stats[n.key] ?? {};
             const loading = loadingKeys.includes(n.key);
             const url = (value.social_links[n.key] ?? "").trim();
+            const automatica = temBuscaAutomatica(n.key);
             return (
               <div key={n.key} className="rounded-md border p-2 space-y-2">
                 <div className="flex items-center gap-2">
@@ -292,19 +301,26 @@ export function SponsorProfileFields({ value, onChange, showRegistration = true 
                     onChange={(e) => set({ social_links: { ...value.social_links, [n.key]: e.target.value } })}
                     placeholder={n.placeholder}
                   />
-                  <Button
-                    aria-label="Atualizar números desta rede"
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="shrink-0"
-                    disabled={loading || !isValidUrl(url)}
-                    onClick={() => fetchStats({ [n.key]: url })}
-                    title="Atualizar números desta rede"
-                  >
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                  </Button>
+                  {automatica && (
+                    <Button
+                      aria-label="Atualizar números desta rede"
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0"
+                      disabled={loading || !isValidUrl(url)}
+                      onClick={() => fetchStats({ [n.key]: url })}
+                      title="Atualizar números desta rede"
+                    >
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    </Button>
+                  )}
                 </div>
+                {!automatica && (
+                  <p className="text-xs text-muted-foreground">
+                    O {n.label} não oferece consulta pública desses números. Por enquanto, preencha manualmente.
+                  </p>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                   <NumberInput placeholder="Seguidores"
                     value={stat.followers ?? ""}
