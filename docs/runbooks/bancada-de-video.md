@@ -109,9 +109,29 @@ máquina"):
 Conferido no navegador do app em 2026-12-07 com um H.264 720p de 6 s gerado
 na hora (corte de cena aos 3 s, 2 s de silêncio): análise 854×480 `avc` sem
 áudio, troca de cena em 3,0 s (intensidade 0,99), áudio em -90 dB nos 2
-primeiros segundos e -9 dBFS depois. Falta conferir com os `IMG_####.MOV`
-(HEVC) da pasta real e com um arquivo longo (dezenas de minutos), para ver o
-uso de memória e o OPFS em arquivo grande.
+primeiros segundos e -9 dBFS depois.
+
+### Vídeo real do cliente (2026-12-07)
+
+`IMG_5958.mov` da pasta do cliente (`docs/business/material-do-evento.md`),
+baixado só para o teste e apagado depois. Navegador do app (Chrome 156,
+Windows, 12 núcleos, 16 GB):
+
+| | |
+| --- | --- |
+| Arquivo | QuickTime, 157 MB, 29 s, HEVC Main 10 HDR 2160×3840 (em pé), 30 fps, ~43 Mbps, AAC estéreo |
+| Teste de capacidade | decodifica por hardware; 0,44× o tempo real; destino "nesta máquina"; ~65 s estimados; ~17 GB deste formato por envio; o próprio teste levou 23 s |
+| Preparo completo | 65 s na primeira rodada, 43 s na segunda; pico de 62 MB de memória JS (o arquivo não vai para a memória) |
+| Versão de análise | H.264 480×854, ~2,3 Mbps, 8 MB (20× menor que o original) |
+| Miniatura | JPEG 640×1138, 67 KB, cores corretas (o HDR é convertido sem ficar lavado) |
+| Sinais | uma troca de cena aos 28,5 s (a câmera vira para o chão, tomada única); energia do áudio entre -12 e -33 dBFS |
+
+Achado corrigido: a versão de análise fixava a altura em 480, e o vídeo em pé
+saía 270×480. Agora o lado menor fica em 480 (`tamanhoDaAnalise`), e a
+bancada mede com o mesmo tamanho.
+
+Falta conferir com um arquivo longo (dezenas de minutos), para ver a memória
+e o OPFS em arquivo grande.
 
 ## O que falta para fechar a BP-7.02
 

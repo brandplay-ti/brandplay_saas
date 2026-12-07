@@ -13,6 +13,7 @@
 // (BP-7.06) e a estimativa do que vai para o plano B (BP-7.18).
 
 import { destinoDoArquivo, fatorDeVelocidade, limitePorVez, tempoEstimado, type Destino } from "@/lib/capacidadeDeVideo";
+import { LADO_DA_ANALISE, tamanhoDaAnalise } from "@/lib/processamentoNoNavegador";
 
 export type InfoDaMaquina = {
   navegador: string;
@@ -207,6 +208,12 @@ export async function medirDecodificacao(arquivo: File, duracao: number, segundo
   }
 }
 
+/** Mesmo tamanho da versão de análise de verdade (`tamanhoDaAnalise`), para a medição valer. */
+async function tamanhoDaTrilha(input: { getPrimaryVideoTrack(): Promise<{ displayWidth: number; displayHeight: number } | null> }) {
+  const trilha = await input.getPrimaryVideoTrack();
+  return trilha ? tamanhoDaAnalise(trilha.displayWidth, trilha.displayHeight) : { height: LADO_DA_ANALISE };
+}
+
 /**
  * Gera a versão de análise (480p, H.264, sem áudio) do trecho e mede o tempo.
  * É a etapa mais pesada do processamento no navegador (D5), por isso é ela
@@ -223,7 +230,7 @@ export async function medirVersaoDeAnalise(arquivo: File, duracao: number, segun
       output,
       tracks: "primary",
       trim: { start: inicio, end: fim },
-      video: { height: 480, fit: "contain", codec: "avc", bitrate: mb.QUALITY_LOW, forceTranscode: true },
+      video: { ...(await tamanhoDaTrilha(input)), fit: "contain", codec: "avc", bitrate: mb.QUALITY_LOW, forceTranscode: true },
       audio: { discard: true },
       showWarnings: false,
     });
