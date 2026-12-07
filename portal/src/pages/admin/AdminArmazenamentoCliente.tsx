@@ -94,7 +94,7 @@ const AdminArmazenamentoCliente = () => {
   const [pasta, setPasta] = useFiltroSalvo(tela, "pasta", TODOS, opcoes);
   const [tipo, setTipo] = useFiltroSalvo<TipoDeMidia | "todos">(tela, "tipo", TODOS, {
     ...opcoes,
-    permitidos: [TODOS, "video", "foto"],
+    permitidos: [TODOS, "video", "foto", "arquivo"],
   });
   const [formato, setFormato] = useFiltroSalvo(tela, "formato", TODOS, opcoes);
   const [status, setStatus] = useFiltroSalvo<StatusDeMidia | "todos">(tela, "status", TODOS, {
@@ -280,6 +280,7 @@ const AdminArmazenamentoCliente = () => {
             <SelectItem value={TODOS}>Todos</SelectItem>
             <SelectItem value="video">Vídeo</SelectItem>
             <SelectItem value="foto">Foto</SelectItem>
+            <SelectItem value="arquivo">Documento</SelectItem>
           </SelectContent>
         </Select>
       </Campo>

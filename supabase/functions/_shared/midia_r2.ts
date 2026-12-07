@@ -56,7 +56,10 @@ export function statusDaMidiaAposEnvio(
   variantesEnviadas: ReadonlySet<string>,
 ): "enviado" | "pronto" | null {
   if (!variantesEnviadas.has("original")) return null;
-  const completa = midia.kind === "foto"
+  // Arquivo do acervo (BP-7.21): não tem versão gerada; o original basta.
+  const completa = midia.kind === "arquivo"
+    ? true
+    : midia.kind === "foto"
     ? variantesEnviadas.has("relatorio")
     : midia.kind === "video" && variantesEnviadas.has("analise") && variantesEnviadas.has("sinais");
   if (completa) {

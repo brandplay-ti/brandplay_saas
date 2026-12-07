@@ -311,16 +311,39 @@ export const EXTENSOES_DE_VIDEO = ["mp4", "mov", "mxf", "mts", "m2ts", "mkv", "a
 /** Extensões de foto reconhecidas quando o navegador não informa o MIME. */
 export const EXTENSOES_DE_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff", "dng", "cr2", "cr3", "nef", "arw"] as const;
 
-/** Valor do `accept` do seletor de arquivos: os mesmos tipos que `tipoDaMidia` aceita. */
-export const ACEITE_DE_ARQUIVOS = ["video/*", "image/*", ...[...EXTENSOES_DE_VIDEO, ...EXTENSOES_DE_FOTO].map((e) => `.${e}`)].join(",");
+/**
+ * Extensões dos arquivos fixos do acervo (BP-7.21): documento, arte-final,
+ * fonte e pacote. Vão como `arquivo`, sem versão gerada. PSD, SVG, AI e EPS
+ * chegam às vezes com MIME `image/*`, mas são arte-final, não foto: a extensão
+ * decide antes do MIME.
+ */
+export const EXTENSOES_DE_ARQUIVO = [
+  "pdf", "psd", "psb", "ai", "eps", "svg", "cdr", "indd",
+  "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "key", "odt", "ods", "odp", "rtf", "txt", "md",
+  "ttf", "otf", "woff", "woff2", "zip", "rar", "7z",
+] as const;
 
-/** Tipo da mídia pelo MIME ou, sem ele, pela extensão. `null` quando não é vídeo nem foto. */
-export function tipoDaMidia(a: { name: string; type: string }): "video" | "foto" | null {
+/** Valor do `accept` do seletor de arquivos: os mesmos tipos que `tipoDaMidia` aceita. */
+export const ACEITE_DE_ARQUIVOS = [
+  "video/*",
+  "image/*",
+  ...[...EXTENSOES_DE_VIDEO, ...EXTENSOES_DE_FOTO, ...EXTENSOES_DE_ARQUIVO].map((e) => `.${e}`),
+].join(",");
+
+export type TipoDaMidia = "video" | "foto" | "arquivo";
+
+/**
+ * Tipo da mídia pela extensão de arquivo fixo, pelo MIME ou, sem ele, pela
+ * extensão de vídeo e foto. `null` quando não é nada que o material aceite.
+ */
+export function tipoDaMidia(a: { name: string; type: string }): TipoDaMidia | null {
+  const ext = a.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
+  if ((EXTENSOES_DE_ARQUIVO as readonly string[]).includes(ext)) return "arquivo";
   if (a.type.startsWith("video/")) return "video";
   if (a.type.startsWith("image/")) return "foto";
-  const ext = a.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
   if ((EXTENSOES_DE_VIDEO as readonly string[]).includes(ext)) return "video";
   if ((EXTENSOES_DE_FOTO as readonly string[]).includes(ext)) return "foto";
+  if (a.type === "application/pdf") return "arquivo";
   return null;
 }
 

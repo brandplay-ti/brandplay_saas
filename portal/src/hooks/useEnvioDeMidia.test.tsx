@@ -122,6 +122,37 @@ beforeEach(() => {
 });
 
 describe("useEnvioDeMidia", () => {
+  it("arquivo do acervo: sobe só o original, sem versão gerada nem preparo (BP-7.21)", async () => {
+    const { result } = montar();
+    const pdf = new File([new Uint8Array(50)], "manual-da-marca.pdf", { type: "application/pdf" });
+    const psd = new File([new Uint8Array(80)], "logo.psd", { type: "image/vnd.adobe.photoshop" });
+    let r!: Awaited<ReturnType<typeof result.current.adicionar>>;
+    await act(async () => {
+      r = await result.current.adicionar([pdf, psd], { propertyId: EDICAO, folderId: null }, new Set([pdf, psd]));
+    });
+    expect(r).toMatchObject({ adicionados: 2, recusados: [] });
+    expect(m.inserts.map((i) => (i as { kind: string }).kind)).toEqual(["arquivo", "arquivo"]);
+    expect(m.gerar).not.toHaveBeenCalled();
+    expect(result.current.preparos).toEqual([]);
+    expect(result.current.envios.map((e) => `${e.nome}:${e.variante}`)).toEqual([
+      "manual-da-marca.pdf:original",
+      "logo.psd:original",
+    ]);
+  });
+
+  it("recusa formato que o material não aceita", async () => {
+    const { result } = montar();
+    let r!: Awaited<ReturnType<typeof result.current.adicionar>>;
+    await act(async () => {
+      r = await result.current.adicionar([new File([new Uint8Array(5)], "setup.exe", { type: "application/x-msdownload" })], {
+        propertyId: EDICAO,
+        folderId: null,
+      });
+    });
+    expect(r.recusados).toEqual([{ nome: "setup.exe", motivo: "Formato que o material não aceita." }]);
+    expect(m.inserts).toHaveLength(0);
+  });
+
   it("foto: a versão de relatório entra na fila e sobe antes do original", async () => {
     m.gerar.mockResolvedValue(relatorioGerado());
     const { result } = montar();

@@ -1834,3 +1834,18 @@ Teste: `supabase/tests/limite_armazenamento.sql`.
 - A Visão geral do `/admin` (só superadmin) mostra os dois cartões.
 
 Teste: `supabase/tests/alertas_armazenamento.sql`.
+
+## Acervo do projeto (0067, BP-7.21)
+
+- `edition_media.kind` aceita `arquivo` (documento, arte-final, fonte,
+  pacote), além de `video` e `foto`. O gatilho da 0049 continua barrando a
+  troca de `kind` depois do insert. A `midia-r2` põe a mídia `arquivo` em
+  `pronto` assim que o original sobe: não há versão gerada.
+- O acervo é a mídia do projeto raiz (decisão 1 da 0049). A edição lê o
+  acervo pela mesma RLS (padrão 7): nada é copiado, nenhuma tabela nem
+  policy nova.
+- `registrar_uso_de_armazenamento` (0057) soma `arquivo` em `documento`, junto
+  dos `stored_files`; a lista de tipos de `storage_usage_daily` não muda.
+- `admin_armazenamento_arquivos` (0055) é redefinida só para o filtro `tipo`
+  aceitar `arquivo`; o resto do corpo é o mesmo. Os totais da 0055 e o uso da
+  0065 já somavam tudo de `edition_media_objects`.

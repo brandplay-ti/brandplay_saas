@@ -71,9 +71,38 @@ medir sem o hash do arquivo.
 modelos, vídeos institucionais de patrocinador, manual de marca), e cada
 edição vê esse acervo sem copiá-lo. O modelo já permite mídia no projeto raiz
 (`0049`, decisão 1), mas a tela abre só a edição e não mostra o acervo do
-projeto. Também ficam de fora da mídia da edição hoje os tipos que o cliente
-mais usa além de foto e vídeo: `psd`, `ai`, `pdf` e documentos. Isso entra
-como item próprio na BP-7 (acervo do projeto), não nesta mudança.
+projeto. Também ficavam de fora da mídia da edição os tipos que o cliente
+mais usa além de foto e vídeo: `psd`, `ai`, `pdf` e documentos.
+
+### Acervo do projeto (BP-7.21, 0067)
+
+- **Onde fica:** no Material do projeto raiz. Quando o projeto tem edições, a
+  aba se chama "Acervo do projeto" e se edita ali, como o material de uma
+  edição (pastas, envio, mover, arquivar).
+- **Como a edição vê:** a aba Material da edição mostra o material dela e,
+  embaixo, o acervo do projeto só para navegar e baixar, com link para o
+  projeto. Nada é copiado: é a mesma linha de `edition_media`, lida pela
+  mesma RLS.
+- **Tipos:** além de vídeo e foto, a mídia ganha o tipo `arquivo` para
+  documento, arte-final, fonte e pacote (`pdf`, `psd`, `psb`, `ai`, `eps`,
+  `svg`, `cdr`, `indd`, Office e OpenDocument, `csv`, `txt`, `md`, `rtf`,
+  fontes, `zip`, `rar`, `7z`). A extensão decide antes do MIME: PSD e SVG
+  chegam como `image/*`, mas são arte, não foto. O arquivo não tem versão
+  gerada e fica **Pronto** assim que o original sobe. O tipo vale também no
+  material da edição (o planejamento da semana é da edição).
+- **Baixar:** todo arquivo com o original no R2 (enviado, processando,
+  pronto) tem o botão Baixar, que pede à `midia-r2` (`ler`, `baixar`) uma URL
+  temporária com o nome do envio.
+- **Armazenamento:** `arquivo` conta no uso e no limite do plano como
+  qualquer mídia; no histórico diário entra como `documento`; no `/admin`,
+  aparece como "Documento".
+
+Fica para depois:
+
+- usar arquivos do acervo no relatório da edição (depende da BP-7.16);
+- avisar, pelo hash, quando o mesmo arquivo já está no acervo ou em outra
+  edição. Hoje o produto evita a cópia pelo caminho (acervo único), não pelo
+  conteúdo.
 
 ## Estrutura que o cliente usa
 
