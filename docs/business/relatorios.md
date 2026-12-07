@@ -148,7 +148,7 @@ cores da organização.
 
 | Rede | O que dá para buscar | O que precisa |
 |---|---|---|
-| YouTube | Views, curtidas e comentários de qualquer vídeo público | Chave da YouTube Data API v3 no ambiente (`YOUTUBE_API_KEY`). Feito |
+| YouTube | Views, curtidas e comentários de qualquer vídeo público; inscritos e vídeos do canal no cadastro | Chave da YouTube Data API v3 no ambiente (`YOUTUBE_API_KEY`). Feito |
 | Instagram | Views, alcance, curtidas, comentários, salvamentos e compartilhamentos **da conta conectada** | Conta profissional do cliente ligada a uma Página do Facebook; app na Meta com `instagram_basic` e `instagram_manage_insights`; **App Review** da Meta; tela de conexão (OAuth) por organização; token cifrado no banco |
 | Facebook | Métricas de posts e vídeos **da Página conectada** | App na Meta com `pages_read_engagement` e `read_insights`; App Review; OAuth da Página |
 | TikTok | Views, curtidas, comentários e compartilhamentos dos vídeos **do criador conectado** | App no TikTok for Developers com Display API (`video.list`); revisão do app; OAuth do criador; renovação do token (24 h) |
