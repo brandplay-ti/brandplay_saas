@@ -6,6 +6,7 @@ import {
   filtrosParaRpc,
   type EvolucaoDoArmazenamento,
   type ClienteDoArmazenamento,
+  type NomesDoArmazenamento,
   type FiltrosDosArquivos,
   type OrdemDosArquivos,
   type PaginaDeArquivos,
@@ -24,6 +25,7 @@ export const armazenamentoAdminKeys = {
   arquivos: (orgId: string, filtros: FiltrosDosArquivos, ordem: OrdemDosArquivos, pagina: number, porPagina: number) =>
     ["admin", "armazenamento", "arquivos", orgId, filtros, ordem, pagina, porPagina] as const,
   evolucao: (orgId: string | null, meses: number) => ["admin", "armazenamento", "evolucao", orgId, meses] as const,
+  nomes: (orgId: string, mediaIds: string[]) => ["admin", "armazenamento", "nomes", orgId, mediaIds] as const,
 };
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -132,5 +134,52 @@ export function useDefinirPrecoArmazenamento() {
       if (error) throw new AdminActionError(error.message, error.code);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "armazenamento", "evolucao"] }),
+  });
+}
+
+/** Motivo gravado na sessão aberta pela tela de armazenamento. */
+export const MOTIVO_DOS_NOMES = "Ver nomes no armazenamento do /admin";
+export const HORAS_DOS_NOMES = 2;
+
+/**
+ * Nomes de projeto, edição, pasta e arquivo e envios por usuário (0063, D-B).
+ * Só com sessão de suporte vigente nesse cliente: `ativo` vem da sessão. O
+ * banco confere de novo, recusa sem sessão e grava cada leitura na auditoria;
+ * por isso o cache é longo e a consulta não repete ao focar a janela.
+ */
+export function useArmazenamentoNomes(orgId: string, mediaIds: string[], ativo: boolean) {
+  const ids = [...new Set(mediaIds)].sort();
+  return useQuery({
+    queryKey: armazenamentoAdminKeys.nomes(orgId, ids),
+    enabled: !!orgId && ativo,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async (): Promise<NomesDoArmazenamento> => {
+      const { data, error } = await supabase.rpc("admin_armazenamento_nomes", { _org_id: orgId, _media_ids: ids });
+      if (error) throw new AdminActionError(error.message, error.code);
+      // jsonb montado pela 0063; o formato está em SCHEMA_NOTES.md.
+      return data as unknown as NomesDoArmazenamento;
+    },
+  });
+}
+
+/** Abre uma sessão de suporte de 2 horas no cliente para ver os nomes (substitui a aberta, 0035). */
+export function useAbrirSessaoParaNomes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orgId: string) => {
+      const { error } = await supabase.rpc("admin_abrir_sessao_suporte", {
+        _org_id: orgId,
+        _horas: HORAS_DOS_NOMES,
+        _comentario: MOTIVO_DOS_NOMES,
+      });
+      if (error) throw new AdminActionError(error.message, error.code);
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "support-session"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "armazenamento", "nomes"] });
+    },
   });
 }

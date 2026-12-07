@@ -95,7 +95,11 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   (0045, tela `/admin/logs-falhas`): trazem mensagens internas do banco e o SQL
   das policies, e não aparecem para cliente nenhum. Toda ação administrativa vai para
   `platform_admin_audit_log`, imutável pela API. Ao estender essa área, mantenha
-  as duas coisas: leitura mínima e registro de quem fez.
+  as duas coisas: leitura mínima e registro de quem fez. O armazenamento do
+  `/admin` mostra só métricas e ids; nomes de projeto, edição, pasta e arquivo e
+  os envios por usuário saem só com sessão de suporte vigente naquela
+  organização, e cada leitura vai para a auditoria
+  (`admin_armazenamento_nomes`, 0063, ADR-0020).
 - **IA por organização** (ADR-0010, `/admin/ia`, `admin-ai`). Tabelas
   `ai_credentials`, `ai_org_settings`, `ai_usage_events`, `ai_model_prices`:
   `authenticated` não lê cifra nem escreve credenciais; owner/admin lê só

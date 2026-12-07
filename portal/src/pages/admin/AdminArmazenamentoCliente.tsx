@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, Archive, ChevronLeft, ChevronRight, FileWarning, Files, HardDrive, Scale } from "lucide-react";
+import { AlertTriangle, Archive, ChevronLeft, ChevronRight, FileWarning, Files, HardDrive, Scale, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,13 +11,15 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EvolucaoDoArmazenamento } from "@/components/admin/EvolucaoDoArmazenamento";
+import { SessaoParaNomes } from "@/components/admin/SessaoParaNomes";
 import { StatTile } from "@/components/admin/StatTile";
 import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { FiltrosMobile } from "@/components/common/FiltrosMobile";
 import { ListaResponsiva, type ColunaDaLista } from "@/components/common/ListaResponsiva";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { DateInput } from "@/components/DateInput";
-import { useArmazenamentoArquivos, useArmazenamentoCliente } from "@/hooks/useArmazenamentoAdmin";
+import { useArmazenamentoArquivos, useArmazenamentoCliente, useArmazenamentoNomes } from "@/hooks/useArmazenamentoAdmin";
+import { useActiveSupportSession, usePlatformRole } from "@/hooks/usePlatformAdmin";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { fatiaDoTotal, formatarTamanho } from "@/lib/armazenamento";
@@ -26,13 +28,16 @@ import {
   FAIXAS_DE_ARQUIVO,
   idCurto,
   limitesDaFaixaDeArquivo,
+  nomeDoUsuario,
+  pastasDaEdicao,
   ORDENS_DOS_ARQUIVOS,
   ROTULO_DA_FAIXA,
   ROTULO_DA_ORDEM,
   ROTULO_DO_STATUS,
   ROTULO_DO_TIPO,
   rotuloDoFormato,
-  rotuloDoProjeto,
+  rotuloDaEdicao,
+  rotuloDoProjetoComNome,
   STATUS_DE_MIDIA,
   type ArquivoDoArmazenamento,
   type FaixaDeArquivo,
@@ -67,8 +72,10 @@ const simNaoParaBool = (v: SimNao) => (v === "sim" ? true : v === "nao" ? false 
 /**
  * Armazenamento de um cliente no R2 (BP-54.05): resumo, árvore projeto →
  * edição, histograma, envios por mês e a lista de arquivos paginada no
- * servidor. Só métricas e ids (D7): projeto e edição por número, arquivo pelo
- * id curto. Sem nome, miniatura nem link para o arquivo (D6).
+ * servidor. Sem sessão de suporte, só métricas e ids (D7): projeto e edição
+ * por número, arquivo pelo id curto. Com sessão de suporte no cliente (D-B,
+ * BP-54.17), também os nomes e os envios por usuário. Nunca miniatura nem link
+ * para o arquivo (D6).
  */
 const AdminArmazenamentoCliente = () => {
   const { orgId = "" } = useParams<{ orgId: string }>();
@@ -84,6 +91,7 @@ const AdminArmazenamentoCliente = () => {
   });
   const [projeto, setProjeto] = useFiltroSalvo(tela, "projeto", TODOS, opcoes);
   const [edicao, setEdicao] = useFiltroSalvo(tela, "edicao", TODOS, opcoes);
+  const [pasta, setPasta] = useFiltroSalvo(tela, "pasta", TODOS, opcoes);
   const [tipo, setTipo] = useFiltroSalvo<TipoDeMidia | "todos">(tela, "tipo", TODOS, {
     ...opcoes,
     permitidos: [TODOS, "video", "foto"],
@@ -105,6 +113,7 @@ const AdminArmazenamentoCliente = () => {
     () => ({
       projeto_id: projeto !== TODOS ? projeto : undefined,
       edicao_id: edicao !== TODOS ? edicao : undefined,
+      pasta_id: pasta !== TODOS ? pasta : undefined,
       tipo: tipo !== TODOS ? tipo : undefined,
       formato: formato !== TODOS ? formato : undefined,
       status: status !== TODOS ? status : undefined,
@@ -115,7 +124,7 @@ const AdminArmazenamentoCliente = () => {
       arquivados: simNaoParaBool(arquivados),
       no_relatorio: simNaoParaBool(noRelatorio),
     }),
-    [projeto, edicao, tipo, formato, status, variante, de, ate, faixa, arquivados, noRelatorio],
+    [projeto, edicao, pasta, tipo, formato, status, variante, de, ate, faixa, arquivados, noRelatorio],
   );
 
   // Mudou filtro ou ordem, volta à primeira página (ajuste durante o render,
@@ -132,14 +141,29 @@ const AdminArmazenamentoCliente = () => {
   const arvore = useMemo(() => arvoreDeProjetos(r?.por_projeto ?? []), [r]);
   const edicoesDoProjeto = arvore.find((p) => p.raiz_id === projeto)?.edicoes ?? [];
 
+  // Nomes (D-B): só com sessão de suporte vigente neste cliente. O banco
+  // confere de novo e audita cada leitura.
+  const { isPlatformStaff } = usePlatformRole();
+  const sessao = useActiveSupportSession(isPlatformStaff);
+  const sessaoAqui = sessao.data?.organization_id === orgId;
+  const idsDaPagina = arquivos.data?.itens.map((a) => a.media_id) ?? [];
+  const nomesQ = useArmazenamentoNomes(orgId, idsDaPagina, sessaoAqui);
+  const nomes = sessaoAqui ? nomesQ.data ?? null : null;
+  const raizDe = useMemo(() => new Map((r?.por_projeto ?? []).map((p) => [p.property_id, p.raiz_id])), [r]);
+  const edicoesDoFiltro = edicao !== TODOS ? [edicao] : projeto !== TODOS ? edicoesDoProjeto.map((e) => e.property_id) : null;
+  const pastasDoFiltro = pastasDaEdicao(nomes, null).filter((p) => !edicoesDoFiltro || edicoesDoFiltro.includes(p.property_id));
+  const nomeDaPasta = new Map((nomes?.pastas ?? []).map((p) => [p.id, p.nome]));
+
   const escolherProjeto = (raizId: string | null, propertyId?: string) => {
     setProjeto(raizId ?? TODOS);
     setEdicao(propertyId ?? TODOS);
+    setPasta(TODOS);
   };
 
   const avancadosAtivos = [
     projeto !== TODOS,
     edicao !== TODOS,
+    pasta !== TODOS,
     formato !== TODOS,
     status !== TODOS,
     variante !== TODOS,
@@ -152,6 +176,7 @@ const AdminArmazenamentoCliente = () => {
   const limparFiltros = () => {
     setProjeto(TODOS);
     setEdicao(TODOS);
+    setPasta(TODOS);
     setTipo(TODOS);
     setFormato(TODOS);
     setStatus(TODOS);
@@ -200,14 +225,21 @@ const AdminArmazenamentoCliente = () => {
               .filter((p) => p.raiz_id)
               .map((p) => (
                 <SelectItem key={p.chave} value={p.raiz_id!}>
-                  {rotuloDoProjeto(p.projeto_numero)}
+                  {rotuloDoProjetoComNome(p.projeto_numero, null, { raiz_id: p.raiz_id }, nomes)}
                 </SelectItem>
               ))}
           </SelectContent>
         </Select>
       </Campo>
       <Campo id="arq-edicao" rotulo="Edição">
-        <Select value={edicao} onValueChange={setEdicao} disabled={projeto === TODOS}>
+        <Select
+          value={edicao}
+          onValueChange={(v) => {
+            setEdicao(v);
+            setPasta(TODOS);
+          }}
+          disabled={projeto === TODOS}
+        >
           <SelectTrigger id="arq-edicao">
             <SelectValue />
           </SelectTrigger>
@@ -215,12 +247,30 @@ const AdminArmazenamentoCliente = () => {
             <SelectItem value={TODOS}>Todas</SelectItem>
             {edicoesDoProjeto.map((e) => (
               <SelectItem key={e.property_id} value={e.property_id}>
-                {e.edicao_numero ? `Edição ${arvore.find((p) => p.raiz_id === projeto)?.projeto_numero}.${e.edicao_numero}` : "Direto no projeto"}
+                {rotuloDaEdicao(arvore.find((p) => p.raiz_id === projeto)?.projeto_numero, e.edicao_numero, e.property_id, nomes)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </Campo>
+      {(nomes || pasta !== TODOS) && (
+        <Campo id="arq-pasta" rotulo="Pasta">
+          <Select value={pasta} onValueChange={setPasta}>
+            <SelectTrigger id="arq-pasta">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS}>Todas</SelectItem>
+              {pasta !== TODOS && !nomeDaPasta.has(pasta) && <SelectItem value={pasta}>Pasta escolhida</SelectItem>}
+              {pastasDoFiltro.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.arquivada ? `${p.nome} (arquivada)` : p.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo>
+      )}
       <Campo id="arq-tipo" rotulo="Tipo">
         <Select value={tipo} onValueChange={(v) => setTipo(v as TipoDeMidia | "todos")}>
           <SelectTrigger id="arq-tipo">
@@ -333,14 +383,27 @@ const AdminArmazenamentoCliente = () => {
       id: "id",
       cabecalho: "Arquivo",
       papel: "titulo",
-      celula: (a) => (
-        <div className="min-w-0">
-          <code className="text-xs" title={a.media_id}>
-            {idCurto(a.media_id)}
-          </code>
-          <p className="text-xs text-muted-foreground">{rotuloDoProjeto(a.projeto_numero, a.edicao_numero)}</p>
-        </div>
-      ),
+      celula: (a) => {
+        const nome = nomes?.arquivos[a.media_id];
+        const daPasta = a.pasta_id ? nomeDaPasta.get(a.pasta_id) : undefined;
+        return (
+          <div className="min-w-0">
+            {nome ? (
+              <p className="truncate text-sm font-medium" title={`${nome} · ${a.media_id}`}>
+                {nome}
+              </p>
+            ) : (
+              <code className="text-xs" title={a.media_id}>
+                {idCurto(a.media_id)}
+              </code>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {rotuloDoProjetoComNome(a.projeto_numero, a.edicao_numero, a, nomes)}
+              {daPasta ? ` › ${daPasta}` : ""}
+            </p>
+          </div>
+        );
+      },
     },
     {
       id: "tamanho",
@@ -375,7 +438,7 @@ const AdminArmazenamentoCliente = () => {
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight">{r.organizacao.nome}</h1>
             <p className="text-sm text-muted-foreground">
-              {tipoDoCliente} · arquivos no R2, por número de projeto e edição.
+              {tipoDoCliente} · arquivos no R2{nomes ? "." : ", por número de projeto e edição."}
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
@@ -398,12 +461,24 @@ const AdminArmazenamentoCliente = () => {
           value={r.maior_arquivo ? formatarTamanho(r.maior_arquivo.bytes) : "—"}
           hint={
             r.maior_arquivo
-              ? `${ROTULO_DO_TIPO[r.maior_arquivo.tipo]} · ${rotuloDoProjeto(r.maior_arquivo.projeto_numero, r.maior_arquivo.edicao_numero)}`
+              ? `${ROTULO_DO_TIPO[r.maior_arquivo.tipo]} · ${rotuloDoProjetoComNome(
+                  r.maior_arquivo.projeto_numero,
+                  r.maior_arquivo.edicao_numero,
+                  { raiz_id: raizDe.get(r.maior_arquivo.property_id) ?? null, property_id: r.maior_arquivo.property_id },
+                  nomes,
+                )}`
               : undefined
           }
           icon={FileWarning}
         />
       </div>
+
+      <SessaoParaNomes
+        orgId={orgId}
+        orgNome={r.organizacao.nome}
+        sessao={sessao.data ?? null}
+        erroDosNomes={sessaoAqui && nomesQ.isError}
+      />
 
       <EvolucaoDoArmazenamento orgId={orgId} />
 
@@ -476,7 +551,7 @@ const AdminArmazenamentoCliente = () => {
               {arvore.map((p) => (
                 <li key={p.chave} className="space-y-2">
                   <BotaoDaArvore
-                    rotulo={rotuloDoProjeto(p.projeto_numero)}
+                    rotulo={rotuloDoProjetoComNome(p.projeto_numero, null, { raiz_id: p.raiz_id, property_id: p.edicoes[0]?.property_id }, nomes)}
                     bytes={p.bytes}
                     arquivos={p.arquivos}
                     pct={fatiaDoTotal(p.bytes, r.total_bytes)}
@@ -489,7 +564,7 @@ const AdminArmazenamentoCliente = () => {
                       {p.edicoes.map((e) => (
                         <li key={e.property_id}>
                           <BotaoDaArvore
-                            rotulo={e.edicao_numero ? `Edição ${p.projeto_numero}.${e.edicao_numero}` : "Direto no projeto"}
+                            rotulo={rotuloDaEdicao(p.projeto_numero, e.edicao_numero, e.property_id, nomes)}
                             bytes={e.bytes}
                             arquivos={e.arquivos}
                             pct={fatiaDoTotal(e.bytes, r.total_bytes)}
@@ -553,6 +628,32 @@ const AdminArmazenamentoCliente = () => {
           </CardContent>
         </Card>
       </div>
+
+      {nomes && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4" aria-hidden="true" /> Envios por usuário
+            </CardTitle>
+            <CardDescription>Quem enviou os arquivos, pelo nome do perfil. Até 50 pessoas.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {nomes.envios_por_usuario.length === 0 ? (
+              <Vazio texto="Nenhum arquivo enviado." />
+            ) : (
+              <dl className="space-y-2">
+                {nomes.envios_por_usuario.map((u) => (
+                  <Linha
+                    key={u.user_id ?? "sem-autor"}
+                    rotulo={nomeDoUsuario(u)}
+                    valor={`${formatarTamanho(u.bytes)} · ${formatarNumero(u.arquivos)} ${u.arquivos === 1 ? "arquivo" : "arquivos"}`}
+                  />
+                ))}
+              </dl>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <section className="space-y-3" aria-labelledby="titulo-arquivos">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
