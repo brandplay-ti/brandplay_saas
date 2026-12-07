@@ -255,6 +255,9 @@ do Dockploy, não do repositório:
 | `BACKUP_REPOSITORY`                              | não declarar                      | `rest:https://<vps-de-backup>/brandplay/producao` |
 | `BACKUP_RESTIC_PASSWORD`, `BACKUP_REST_*`        | não declarar                      | só no Dockploy e no cofre                         |
 | `BACKUP_PING_URL`                                | não declarar                      | URL do Healthchecks/Uptime Kuma                   |
+| `BACKUP_R2_REPOSITORY`                           | não declarar                      | `s3:https://<conta>.r2.cloudflarestorage.com/brandplay-backup-prd/producao` (ADR-0021) |
+| `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`, `BACKUP_R2_RESTIC_PASSWORD` | não declarar | só no Dockploy e no cofre (chave `brandplay-backup-prd-escrita`) |
+| `BACKUP_R2_PING_URL`                             | não declarar                      | URL do Healthchecks/Uptime Kuma                   |
 
 A VPS de backup é outro Dockploy, com `docker/backup-servidor/docker-compose.yml`
 (`docs/runbooks/vps-de-backup.md`). Ativação, rotina e falhas:

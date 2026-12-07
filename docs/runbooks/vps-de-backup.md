@@ -6,6 +6,8 @@ Segunda VPS, só para guardar backups (ADR-0009). Ela roda
 - **`rest-server`:** recebe os snapshots em modo append-only;
 - **`manutencao`:** aplica a retenção e confere os backups todo dia, e
   espelha o bucket do R2 de produção (ADR-0019, `docs/runbooks/backup-r2.md`).
+  Também cuida da segunda cópia do backup no R2 (ADR-0021): retenção e
+  verificação do repositório `brandplay-backup-prd`.
 
 ## Requisitos
 
@@ -62,6 +64,9 @@ precisam ler os snapshots. Trate-a com o mesmo cuidado da produção.
    ```
 
 9. **Ligue o espelho do R2** (`docs/runbooks/backup-r2.md`, "Ativar").
+10. **Ligue a segunda cópia no R2** (`docs/runbooks/backup.md`, "Ativar a
+    segunda cópia no R2"): `BACKUP_R2_*` com a chave de manutenção e
+    `VERIFICACAO_R2_PING_URL`.
 
 ## Rotina e diagnóstico
 
@@ -70,6 +75,8 @@ precisam ler os snapshots. Trate-a com o mesmo cuidado da produção.
 | retenção    | 05:00         | `restic forget --prune` dos `diario`: 7 diários, 4 semanais, 6 mensais     |
 | verificação | 06:00, diária | `restic check` com amostra de 5%, idade do último backup ≤ 26 h, leitura completa do dump |
 | espelho R2  | 03:00, diário | `rclone sync` do bucket de produção com trava de exclusão em massa, conferência e 90 dias de versões (`docs/runbooks/backup-r2.md`) |
+| retenção R2 | 05:30         | a mesma política no repositório do R2, mais tudo dos últimos 31 dias (trava de 30 dias do bucket, ADR-0021) |
+| verificação R2 | 06:30, diária | o mesmo da verificação, no repositório do R2 (`verificar.sh r2`) |
 
 A verificação falha quando o backup da produção deixa de chegar. É o alerta
 que funciona mesmo com a VPS de produção fora do ar, **desde que**
@@ -96,11 +103,12 @@ docker exec brandplay-backup-manutencao-1 restic forget --tag pre-restauracao --
 
 ## Se a VPS de backup for perdida
 
-Os backups antigos se perdem, mas a produção continua intacta:
+A produção continua intacta e, com a segunda cópia ligada, o histórico está
+no R2 (ADR-0021; restaurar de lá: `docs/runbooks/restore.md`, cenário 2b):
 
 1. provisione outra VPS de backup;
 2. aponte `BACKUP_REPOSITORY` para ela;
-3. o próximo backup cria o repositório do zero.
+3. o próximo backup cria o repositório principal do zero; o do R2 segue como
+   estava.
 
-Se o histórico importar, mantenha uma segunda cópia: `restic copy` para um
-storage de objetos, como evolução futura.
+Sem a segunda cópia ligada, os backups antigos se perdem.

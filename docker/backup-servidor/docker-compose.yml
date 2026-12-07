@@ -16,6 +16,9 @@
 #                rest-server — e por isso precisa da senha de cifra. Tambem
 #                espelha o bucket de producao do Cloudflare R2 (ADR-0019),
 #                puxando com chave so leitura para o volume `espelho-r2`.
+#                E aplica retencao e verificacao tambem a segunda copia do
+#                backup do banco, no R2 (ADR-0021), com a chave de manutencao
+#                daquele bucket.
 
 name: ${COMPOSE_PROJECT_NAME:-brandplay-backup}
 
@@ -71,6 +74,17 @@ services:
       ESPELHO_RETENCAO_DIAS: ${ESPELHO_RETENCAO_DIAS:-90}
       ESPELHO_MAX_APAGAR: ${ESPELHO_MAX_APAGAR:-1000}
       ESPELHO_PING_URL: ${ESPELHO_PING_URL:-}
+      # Segunda copia do backup do banco no R2 (ADR-0021). Sem
+      # BACKUP_R2_REPOSITORY, nada e agendado. Horarios depois dos do
+      # repositorio local: o prune pega lock exclusivo, e um de cada vez.
+      BACKUP_R2_REPOSITORY: ${BACKUP_R2_REPOSITORY:-}
+      BACKUP_R2_ACCESS_KEY_ID: ${BACKUP_R2_ACCESS_KEY_ID:-}
+      BACKUP_R2_SECRET_ACCESS_KEY: ${BACKUP_R2_SECRET_ACCESS_KEY:-}
+      BACKUP_R2_RESTIC_PASSWORD: ${BACKUP_R2_RESTIC_PASSWORD:-}
+      RETENCAO_R2_CRON: ${RETENCAO_R2_CRON:-30 5 * * *}
+      RETENCAO_R2_DENTRO: ${RETENCAO_R2_DENTRO:-31d}
+      VERIFICACAO_R2_CRON: ${VERIFICACAO_R2_CRON:-30 6 * * *}
+      VERIFICACAO_R2_PING_URL: ${VERIFICACAO_R2_PING_URL:-}
 
 volumes:
   repositorios: # os snapshots — e o que esta VPS existe para guardar

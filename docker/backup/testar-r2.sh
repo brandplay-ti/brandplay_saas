@@ -4,9 +4,7 @@
 # container, rede e volumes proprios. Nao toca no stack local nem no bucket de
 # dev.
 #
-# Garage, e nao o MinIO do profile `midia`: as imagens do MinIO sairam dos
-# registros publicos (Docker Hub e quay.io), e o Garage tem o que o teste
-# precisa provar, permissao por chave e por bucket (leitura ou escrita).
+# O Garage sobe por teste-garage.sh (o mesmo do testar.sh).
 #
 #   1. cria os buckets, uma chave SO LEITURA de um deles (a do espelho) e uma
 #      de escrita (a da restauracao), e prova que a de leitura nao escreve nem
@@ -31,6 +29,7 @@ set -eu
 export MSYS_NO_PATHCONV=1
 
 RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && { pwd -W 2>/dev/null || pwd; })"
+. "$(dirname -- "$0")/teste-garage.sh"
 P="brandplay-teste-r2-$$"
 REDE="$P-rede"
 S3="$P-garage"
@@ -38,17 +37,14 @@ S3_CONF_VOL="$P-garage-conf"
 ESPELHO_VOL="$P-espelho"
 ESTADO_VOL="$P-estado"
 IMAGEM="brandplay-backup:teste-r2"
-GARAGE_IMAGEM="dxflrs/garage:v2.1.0"
 ENDPOINT="http://s3:3900"
 
 BUCKET=brandplay-midia-teste
 ENSAIO=brandplay-midia-ensaio
-# Formato de chave do Garage: GK + 24 hex, segredo de 64 hex. Valores so deste
-# teste.
-LEITOR="GK$(printf '%024x' 1)"
-LEITOR_SENHA="$(printf '%064x' 2)"
-ESCRITOR="GK$(printf '%024x' 3)"
-ESCRITOR_SENHA="$(printf '%064x' 4)"
+LEITOR="$(garage_chave 1)"
+LEITOR_SENHA="$(garage_segredo 2)"
+ESCRITOR="$(garage_chave 3)"
+ESCRITOR_SENHA="$(garage_segredo 4)"
 
 passo() { echo; echo "==> $*"; }
 falha() { echo "FALHA: $*" >&2; exit 1; }
@@ -62,9 +58,6 @@ limpar() {
   exit "$codigo"
 }
 trap limpar EXIT
-
-# Administracao do Garage (buckets, chaves, permissoes).
-garage() { docker exec "$S3" /garage "$@" 2>/dev/null; }
 
 # Um container da imagem de backup com o espelho montado e o Garage no papel
 # do R2. O remoto `t:` usa a chave de escrita, para o teste preparar e
@@ -117,32 +110,7 @@ docker build -q -t "$IMAGEM" "$RAIZ/docker/backup" >/dev/null
 docker network create "$REDE" >/dev/null
 docker volume create "$ESPELHO_VOL" >/dev/null
 docker volume create "$ESTADO_VOL" >/dev/null
-docker volume create "$S3_CONF_VOL" >/dev/null
-# A imagem do Garage nao tem shell: a configuracao e escrita pela de backup.
-docker run --rm -v "$S3_CONF_VOL:/c" --entrypoint sh "$IMAGEM" -c 'cat > /c/garage.toml <<TOML
-metadata_dir = "/var/lib/garage/meta"
-data_dir = "/var/lib/garage/data"
-db_engine = "sqlite"
-replication_factor = 1
-rpc_bind_addr = "[::]:3901"
-rpc_public_addr = "127.0.0.1:3901"
-rpc_secret = "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")"
-[s3_api]
-s3_region = "us-east-1"
-api_bind_addr = "[::]:3900"
-TOML'
-docker run -d --name "$S3" --network "$REDE" --network-alias s3 \
-  -v "$S3_CONF_VOL:/etc/garage" -e GARAGE_CONFIG_FILE=/etc/garage/garage.toml \
-  "$GARAGE_IMAGEM" /garage server >/dev/null
-NO=""
-for _ in $(seq 1 30); do
-  NO="$(garage status | awk '/^[0-9a-f]{16}/ { print $1; exit }')" || true
-  [ -n "$NO" ] && break
-  sleep 1
-done
-[ -n "$NO" ] || falha "o Garage nao subiu"
-garage layout assign -z teste -c 1G "$NO" >/dev/null
-garage layout apply --version 1 >/dev/null || falha "o Garage nao aceitou o layout"
+garage_subir "$S3" "$REDE" "$S3_CONF_VOL" "$IMAGEM" us-east-1 s3
 
 passo "buckets e chaves: leitura so no bucket (espelho), escrita nos dois (restauracao)"
 for b in "$BUCKET" "$ENSAIO"; do garage bucket create "$b" >/dev/null; done

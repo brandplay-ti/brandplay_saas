@@ -1,6 +1,7 @@
 # Runbook — Restore
 
-Restauração a partir do backup externo (ADR-0009, `docs/runbooks/backup.md`).
+Restauração a partir do backup externo (ADR-0009, `docs/runbooks/backup.md`)
+ou da segunda cópia no R2 (ADR-0021, `--repositorio r2`).
 O script é `restaurar.sh`, na mesma imagem do serviço `backup`. O serviço só
 existe com `COMPOSE_PROFILES=backup` no ambiente; os nomes de container
 seguem `docs/runbooks/backup.md`.
@@ -18,7 +19,8 @@ seguem `docs/runbooks/backup.md`.
 - **Sem `--confirmo`, só simula.** Baixa o snapshot, confere a
   compatibilidade e mostra o plano.
 - **Com `--confirmo`:**
-  1. salva o estado atual (snapshot `pre-restauracao`);
+  1. salva o estado atual (snapshot `pre-restauracao`), só no repositório de
+     onde está restaurando;
   2. troca os dados numa **transação única** (se falhar, nada muda);
   3. restaura os arquivos do Storage, removendo os que não existiam no backup;
   4. confere as contagens tabela por tabela contra o backup.
@@ -35,6 +37,7 @@ Opções:
 | --------------------- | ---------------------------------------------------------------------------- |
 | `--snapshot ID`       | ponto de recuperação; padrão: último `diario`                                |
 | `--origem NOME`       | ambiente que gerou o backup; padrão: o próprio (`BACKUP_ORIGEM`)             |
+| `--repositorio r2`    | lê da segunda cópia no R2 (exige as `BACKUP_R2_*`); padrão: `principal`       |
 | `--sem-storage`       | só o banco                                                                   |
 | `--sem-backup-previo` | não salva o estado atual (stack recém-criado ou ensaio)                      |
 | `--confirmo`          | executa de verdade                                                           |
@@ -109,6 +112,29 @@ restic snapshots --tag pre-restauracao
 6. Aponte o DNS para a VPS nova, republique o portal e faça a verificação
    final.
 
+## Cenário 2b — Perda da VPS de backup (ou do repositório dela)
+
+Os snapshots da segunda cópia no R2 (ADR-0021) servem em qualquer cenário
+acima: acrescente `--repositorio r2` aos comandos do `restaurar.sh`. O
+container de produção já tem as `BACKUP_R2_*`.
+
+```bash
+docker exec brandplay-producao-backup-1 sh -c '. /opt/backup/comum.sh; usar_destino r2; restic snapshots --host brandplay-producao'
+docker exec brandplay-producao-backup-1 restaurar.sh --repositorio r2 --snapshot <ID>
+docker exec brandplay-producao-backup-1 restaurar.sh --repositorio r2 --snapshot <ID> --confirmo
+```
+
+Se o `restic` reclamar de índice ausente ou incompleto (o `index/` fica fora
+da trava do bucket), refaça o índice antes, da VPS de backup ou do próprio
+container (`docs/runbooks/backup.md`, "Índice do R2 apagado"). Depois,
+provisione outra VPS de backup (`docs/runbooks/vps-de-backup.md`): o backup
+principal recomeça do zero, e o histórico fica no R2.
+
+Para a chave do Vault (cenário 2, passo 5) a partir do R2, troque as
+variáveis do `docker run` por `RESTIC_REPOSITORY="$BACKUP_R2_REPOSITORY"`,
+`RESTIC_PASSWORD="$BACKUP_R2_RESTIC_PASSWORD"`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY` e `AWS_DEFAULT_REGION=auto`.
+
 ## Cenário 3 — Ensaio em homologação
 
 Faça ao ativar o backup, depois de toda atualização de imagem do Supabase e
@@ -133,6 +159,11 @@ Homologação passa a ter **dados reais de clientes**:
 
 Se a simulação recusar por migrations diferentes, alinhe homologação com
 produção antes.
+
+Para ensaiar a segunda cópia, passe as `BACKUP_R2_*` de produção da mesma
+forma e acrescente `--repositorio r2`. Use a chave
+`brandplay-backup-prd-manutencao`, nunca uma credencial nova de escrita só
+para o ensaio.
 
 ## Verificação final
 
