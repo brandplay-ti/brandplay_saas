@@ -118,6 +118,7 @@ export const ROTULO_DA_ORDEM: Record<OrdemDosArquivos, string> = {
 export type FiltrosDosArquivos = {
   projeto_id?: string;
   edicao_id?: string;
+  pasta_id?: string;
   tipo?: TipoDeMidia;
   formato?: string;
   status?: StatusDeMidia;
@@ -159,9 +160,75 @@ export function rotuloDoProjeto(projeto: number | null | undefined, edicao?: num
   return edicao ? `Projeto ${projeto} › Edição ${projeto}.${edicao}` : `Projeto ${projeto}`;
 }
 
-/** Identificador curto da mídia (os 8 primeiros caracteres do id), já que o nome só vem com a D-B. */
+/** Identificador curto da mídia (os 8 primeiros caracteres do id): sem sessão de suporte, o nome não vem (D-B). */
 export function idCurto(id: string): string {
   return id.slice(0, 8);
+}
+
+// ─── Nomes com sessão de suporte (BP-54.17, 0063, D-B) ─────────────────
+
+export type PastaComNome = { id: string; property_id: string; nome: string; arquivada: boolean };
+
+export type EnvioPorUsuario = {
+  user_id: string | null;
+  nome: string | null;
+  arquivos: number;
+  bytes: number;
+  ultimo_envio_em: string | null;
+};
+
+/** O que a `admin_armazenamento_nomes` devolve: só com sessão de suporte vigente no cliente. */
+export type NomesDoArmazenamento = {
+  /** id do projeto ou da edição (`sports_properties`) → nome. */
+  projetos: Record<string, string>;
+  pastas: PastaComNome[];
+  /** id da mídia → nome do arquivo, só dos ids pedidos (a página da lista). */
+  arquivos: Record<string, string>;
+  envios_por_usuario: EnvioPorUsuario[];
+};
+
+/**
+ * Projeto e edição pelo nome quando a sessão de suporte os trouxe, pelo
+ * número quando não ("Copa Sul › 2025" ou "Projeto 3 › Edição 3.2").
+ */
+export function rotuloDoProjetoComNome(
+  projeto: number | null | undefined,
+  edicao: number | null | undefined,
+  ids: { raiz_id: string | null; property_id?: string | null },
+  nomes?: NomesDoArmazenamento | null,
+): string {
+  const porNumero = rotuloDoProjeto(projeto, edicao);
+  if (!nomes) return porNumero;
+  const raiz = ids.raiz_id ? nomes.projetos[ids.raiz_id] : ids.property_id ? nomes.projetos[ids.property_id] : undefined;
+  if (!raiz) return porNumero;
+  const daEdicao = edicao && ids.property_id ? nomes.projetos[ids.property_id] : undefined;
+  if (edicao && !daEdicao) return `${raiz} › Edição ${projeto}.${edicao}`;
+  return daEdicao ? `${raiz} › ${daEdicao}` : raiz;
+}
+
+/** Rótulo de uma edição na árvore e no filtro: nome, número ou "Direto no projeto". */
+export function rotuloDaEdicao(
+  projeto: number | null | undefined,
+  edicao: number | null | undefined,
+  propertyId: string,
+  nomes?: NomesDoArmazenamento | null,
+): string {
+  if (!edicao) return "Direto no projeto";
+  return nomes?.projetos[propertyId] ?? `Edição ${projeto}.${edicao}`;
+}
+
+/** Pastas de uma edição (ou de todas, sem edição), ativas primeiro e por nome. */
+export function pastasDaEdicao(nomes: NomesDoArmazenamento | null | undefined, propertyId: string | null): PastaComNome[] {
+  if (!nomes) return [];
+  return nomes.pastas
+    .filter((p) => !propertyId || p.property_id === propertyId)
+    .sort((a, b) => Number(a.arquivada) - Number(b.arquivada) || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** Quem enviou: nome do perfil, nunca o e-mail. */
+export function nomeDoUsuario(u: Pick<EnvioPorUsuario, "user_id" | "nome">): string {
+  if (!u.user_id) return "Sem autor registrado";
+  return u.nome?.trim() || "Sem nome no perfil";
 }
 
 // ─── Lista de clientes (/admin/armazenamento) ──────────────────────────
