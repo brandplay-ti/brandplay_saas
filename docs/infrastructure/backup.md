@@ -12,6 +12,11 @@ Produção tem backup externo diário (ADR-0009):
 - o alerta é um ping de "estou vivo" de cada lado. Nenhum Prometheus coleta o
   backup (`docs/infrastructure/monitoring.md`, seção Backup).
 
+Com as `BACKUP_R2_*`, o mesmo snapshot vai também para um repositório restic
+no bucket `brandplay-backup-prd` do Cloudflare R2, com senha de cifra própria
+e trava de 30 dias nos dados (ADR-0021). É a cópia que sobra se a segunda VPS
+se perder.
+
 Os arquivos no Cloudflare R2 (ADR-0017) têm backup próprio (ADR-0019): às
 03:00, a segunda VPS espelha o bucket de produção com uma chave só leitura e
 guarda por 90 dias o que foi apagado ou substituído no R2.

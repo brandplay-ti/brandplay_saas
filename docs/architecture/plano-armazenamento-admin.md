@@ -208,6 +208,7 @@ Definition of Done comum: CLAUDE.md §11.
 | BP-54.16 | Backup do R2 (o restic da ADR-0009 cobre só a VPS) | M | — |
 | BP-54.17 | Nomes no `/admin` com sessão de suporte ativa e auditoria (D-B), com ADR que revisa a 0008 | M | 54.05, D-B |
 | BP-54.18 | Descontinuar os buckets do Supabase Storage depois da convivência | P | 54.15 |
+| BP-54.21 | Segunda cópia do backup do banco (restic, ADR-0009) num bucket do R2 com trava de 30 dias. **Feita:** ADR-0021, `backup.sh` com dois destinos, retenção e verificação do R2 na VPS de backup | M | — |
 
 BP-54.15 entregue na 0064 (Edge Function `migrar-storage-r2`, runbook
 `docs/runbooks/migracao-storage-r2.md`). Ficam para a BP-54.18: os objetos

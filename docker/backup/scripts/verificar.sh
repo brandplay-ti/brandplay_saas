@@ -12,11 +12,17 @@
 #
 # A prova de que a restauracao funciona e outra: o teste de backup do CI
 # (docker/backup/testar.sh) e o ensaio periodico em homologacao.
+#
+# Uso: verificar.sh [principal|r2]   padrao `principal`; `r2` confere a
+# segunda copia (ADR-0021), com tarefa e ping proprios.
 
 TAREFA=verificacao
 . /opt/backup/comum.sh
 
-exigir RESTIC_REPOSITORY RESTIC_PASSWORD VERIFICACAO_ORIGEM
+DESTINO="${1:-principal}"
+TAREFA="verificacao$(sufixo_destino "$DESTINO")"
+usar_destino "$DESTINO"
+exigir VERIFICACAO_ORIGEM
 IDADE_MAXIMA_HORAS="${VERIFICACAO_IDADE_MAXIMA_HORAS:-26}"
 
 INICIO="$(date +%s)"
@@ -50,7 +56,7 @@ CRIADO="$(jq -r '
           * ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60)
      end)' "$TMP/snapshots.json")"
 IDADE=$(($(date +%s) - CRIADO))
-echo "brandplay_backup_idade_ultimo_snapshot_seconds{origem=\"$VERIFICACAO_ORIGEM\"} $IDADE" > "$TMP.extras"
+echo "brandplay_backup_idade_ultimo_snapshot_seconds{origem=\"$VERIFICACAO_ORIGEM\",tarefa=\"$TAREFA\"} $IDADE" > "$TMP.extras"
 [ "$IDADE" -le $((IDADE_MAXIMA_HORAS * 3600)) ] \
   || falhar "ultimo backup de $VERIFICACAO_ORIGEM tem $((IDADE / 3600))h (limite ${IDADE_MAXIMA_HORAS}h): o backup da producao parou?"
 
@@ -60,8 +66,8 @@ pg_restore -l "$TMP/banco/postgres.dump" > /dev/null
 pg_restore -f /dev/null "$TMP/banco/postgres.dump"
 
 LINHAS="$(awk '{ total += $2 } END { print total + 0 }' "$TMP/banco/contagens.txt")"
-echo "brandplay_backup_linhas_ultimo_snapshot{origem=\"$VERIFICACAO_ORIGEM\"} $LINHAS" >> "$TMP.extras"
+echo "brandplay_backup_linhas_ultimo_snapshot{origem=\"$VERIFICACAO_ORIGEM\",tarefa=\"$TAREFA\"} $LINHAS" >> "$TMP.extras"
 registrar_resultado 1 "$INICIO" "$TMP.extras"
 
 log "ok: snapshot $SNAPSHOT com $((IDADE / 3600))h, $LINHAS linhas, dump legivel ate o fim"
-pingar "${VERIFICACAO_PING_URL:-}"
+if [ "$DESTINO" = r2 ]; then pingar "${VERIFICACAO_R2_PING_URL:-}"; else pingar "${VERIFICACAO_PING_URL:-}"; fi

@@ -8,6 +8,14 @@
 #   POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_PASSWORD
 #   BACKUP_ORIGEM                                identidade deste ambiente no
 #                                                repositorio (host do restic)
+#
+# Segunda copia no Cloudflare R2 (ADR-0021), um repositorio restic a parte,
+# com chave de cifra propria. Vazias, nada muda:
+#   BACKUP_R2_REPOSITORY        s3:https://<conta>.r2.cloudflarestorage.com/<bucket>/<prefixo>
+#   BACKUP_R2_ACCESS_KEY_ID     chave R2 so deste bucket (escrita na producao,
+#   BACKUP_R2_SECRET_ACCESS_KEY  manutencao na VPS de backup)
+#   BACKUP_R2_RESTIC_PASSWORD   senha de cifra do repositorio do R2
+#   BACKUP_R2_REGIAO            regiao S3 (padrao `auto`, a do R2)
 
 set -eu
 # busybox ash suporta; sem isto um `pg_restore | psql` falharia calado.
@@ -131,6 +139,48 @@ pingar() {
   url="${1:-}"
   [ -n "$url" ] || return 0
   wget -q -T 15 -O /dev/null "$url" || log "aviso: ping falhou ($url)"
+}
+
+# ─── Destinos ─────────────────────────────────────────────────────────
+#
+# `principal` e o rest-server da VPS de backup (ADR-0009); `r2` e a segunda
+# copia (ADR-0021). Cada destino tem a propria tarefa no status, para que a
+# falha de um apareca sem esconder o outro.
+
+# Destinos configurados neste container, separados por espaco.
+destinos_configurados() {
+  lista=""
+  [ -n "${RESTIC_REPOSITORY:-}" ] && lista="principal"
+  [ -n "${BACKUP_R2_REPOSITORY:-}" ] && lista="${lista:+$lista }r2"
+  echo "$lista"
+}
+
+# Sufixo da tarefa no status: `backup` e `backup-r2`, `retencao` e
+# `retencao-r2`. O principal fica sem sufixo, como antes da segunda copia.
+sufixo_destino() {
+  [ "$1" = r2 ] && echo "-r2" || true
+}
+
+# usar_destino <principal|r2>
+# Aponta o restic para o destino. Chamar dentro de um subshell: as variaveis
+# do restic sao trocadas no processo.
+usar_destino() {
+  case "$1" in
+    principal)
+      exigir RESTIC_REPOSITORY RESTIC_PASSWORD
+      ;;
+    r2)
+      exigir BACKUP_R2_REPOSITORY BACKUP_R2_RESTIC_PASSWORD BACKUP_R2_ACCESS_KEY_ID BACKUP_R2_SECRET_ACCESS_KEY
+      export RESTIC_REPOSITORY="$BACKUP_R2_REPOSITORY"
+      export RESTIC_PASSWORD="$BACKUP_R2_RESTIC_PASSWORD"
+      export AWS_ACCESS_KEY_ID="$BACKUP_R2_ACCESS_KEY_ID"
+      export AWS_SECRET_ACCESS_KEY="$BACKUP_R2_SECRET_ACCESS_KEY"
+      export AWS_DEFAULT_REGION="${BACKUP_R2_REGIAO:-auto}"
+      # O usuario do rest-server nao vale no R2.
+      unset RESTIC_REST_USERNAME RESTIC_REST_PASSWORD
+      ;;
+    *) falhar "destino desconhecido: $1 (use principal ou r2)" ;;
+  esac
 }
 
 # Cria o repositorio na primeira execucao. Qualquer erro que nao seja

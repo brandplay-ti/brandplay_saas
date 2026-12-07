@@ -6,6 +6,10 @@ Escrita em 2026-10-25 e levada para `dev` em 2026-11-07. Na primeira versão,
 o alerta vinha de um Prometheus dentro do stack. Esse Prometheus não entrou
 em `dev`; o item 6 diz como fica o alerta sem ele.
 
+Complementada pela [ADR-0021](0021-segunda-copia-do-backup-no-r2.md): o mesmo
+snapshot vai também para um bucket do Cloudflare R2, como segunda cópia fora
+da VPS de backup.
+
 ## Contexto
 
 Homologação e produção rodam numa VPS só (ADR-0006). O dado de produção vive

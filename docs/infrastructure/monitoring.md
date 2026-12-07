@@ -126,13 +126,16 @@ publicada nem rota no Kong:
 
 O alerta, por enquanto, é o ping de "estou vivo" de cada lado:
 
-- produção: `BACKUP_PING_URL`, chamado a cada backup bem-sucedido;
+- produção: `BACKUP_PING_URL`, chamado a cada backup bem-sucedido, e
+  `BACKUP_R2_PING_URL`, a cada envio bem-sucedido da segunda cópia no R2
+  (ADR-0021);
 - VPS de backup, espelho do R2: `ESPELHO_PING_URL`, chamado a cada espelho
   bem-sucedido (ADR-0019);
 - VPS de backup: `VERIFICACAO_PING_URL`, chamado a cada verificação
   bem-sucedida. A verificação falha quando o último backup tem mais de 26 h.
   Por isso este ping também cobre a produção fora do ar e o profile `backup`
-  esquecido.
+  esquecido;
+- VPS de backup: `VERIFICACAO_R2_PING_URL`, o mesmo para o repositório do R2.
 
 Funciona com Healthchecks.io ou com o push do Uptime Kuma, configurado para
 esperar um ping a cada 24 h com tolerância de 2 h. O ping só sai no sucesso:
@@ -151,11 +154,13 @@ a ponta e a quem opera
 | `brandplay_backup_ultimo_status{tarefa}`                    | ambos         | 1 sucesso, 0 falha na última execução                   |
 | `brandplay_backup_duracao_seconds{tarefa}`                  | ambos         | duração da última execução                              |
 | `brandplay_backup_banco_bytes` / `_storage_bytes`           | produção      | tamanho do dump e do Storage                            |
-| `brandplay_backup_enviado_bytes`                            | produção      | bytes novos enviados no último backup                   |
-| `brandplay_backup_idade_ultimo_snapshot_seconds{origem}`    | VPS de backup | idade do último backup recebido                         |
-| `brandplay_backup_linhas_ultimo_snapshot{origem}`           | VPS de backup | total de linhas do último dump                          |
+| `brandplay_backup_enviado_bytes{tarefa}`                    | produção      | bytes novos enviados no último backup, por destino      |
+| `brandplay_backup_idade_ultimo_snapshot_seconds{origem,tarefa}` | VPS de backup | idade do último backup recebido                      |
+| `brandplay_backup_linhas_ultimo_snapshot{origem,tarefa}`    | VPS de backup | total de linhas do último dump                          |
 
-O rótulo `tarefa` vale `backup`, `retencao` ou `verificacao`.
+O rótulo `tarefa` vale `backup`, `retencao`, `verificacao` ou `espelho-r2`, e
+`backup-r2`, `retencao-r2` e `verificacao-r2` para a segunda cópia no R2
+(ADR-0021).
 
 **Lacuna:** para levar essas séries ao Grafana, o central teria de alcançá-las.
 Há dois caminhos, e nenhum foi adotado:
