@@ -6604,6 +6604,19 @@ export type Database = {
           video_bytes: number
         }[]
       }
+      admin_armazenamento_alertas: {
+        Args: { _percentual?: number }
+        Returns: {
+          arquivos_com_erro: number
+          envios_parados: number
+          limite_bytes: number
+          name: string
+          organization_id: string
+          percentual: number
+          plan_name: string
+          uso_bytes: number
+        }[]
+      }
       admin_armazenamento_definir_preco: {
         Args: { _centavos: number; _comentario?: string }
         Returns: Json

@@ -64,6 +64,10 @@ Decisão do produto (2026-12-06, BP-54.19, migration 0065): **todo plano tem
 - **Onde aparece:** no cartão do plano, em Plano e cobrança (`X de 100,0 GB`),
   no catálogo de planos e na lista de planos do `/admin`. O superadmin muda o
   teto de um plano em `/admin/planos` (em GB; vazio = sem limite).
+- **Alerta para a plataforma** (BP-54.20): a Visão geral do `/admin` lista os
+  clientes a partir de **80%** do limite e os que têm envio com erro ou parado
+  há mais de 24 horas, com atalho para o armazenamento do cliente. Só números
+  e o nome da organização, sem nome de arquivo ou projeto.
 - **Troca de plano** é recusada se o armazenamento atual não couber no plano
   novo, como projetos e usuários. Hoje todos os planos têm o mesmo teto.
 

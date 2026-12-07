@@ -22,6 +22,10 @@ import {
   type NomesDoArmazenamento,
   type ClienteDoArmazenamento,
   type FiltrosDosClientes,
+  rotuloDoUso,
+  rotuloDosProblemas,
+  separarAlertas,
+  type AlertaDeArmazenamento,
 } from "./armazenamentoAdmin";
 
 const GB = 1_000_000_000;
@@ -240,6 +244,36 @@ describe("evolução do armazenamento (BP-54.08)", () => {
     expect(centavosDoPreco("1.5")).toBe(150);
     expect(centavosDoPreco("")).toBeNull();
     expect(centavosDoPreco("-1")).toBeNull();
+  });
+});
+
+describe("alertas de armazenamento (BP-54.20)", () => {
+  const alerta = (parcial: Partial<AlertaDeArmazenamento>): AlertaDeArmazenamento => ({
+    organization_id: "org",
+    name: "Org",
+    plan_name: "Pro",
+    uso_bytes: 0,
+    limite_bytes: 100 * GB,
+    percentual: 0,
+    arquivos_com_erro: 0,
+    envios_parados: 0,
+    ...parcial,
+  });
+
+  it("separa perto do limite e envios com problema, e o mesmo cliente pode estar nos dois", () => {
+    const cheio = alerta({ organization_id: "a", uso_bytes: 85 * GB, percentual: 85, arquivos_com_erro: 1 });
+    const erro = alerta({ organization_id: "b", percentual: 10, envios_parados: 2 });
+    const semTeto = alerta({ organization_id: "c", limite_bytes: null, percentual: null, arquivos_com_erro: 3 });
+    const { pertoDoLimite, comProblema } = separarAlertas([cheio, erro, semTeto]);
+    expect(pertoDoLimite.map((a) => a.organization_id)).toEqual(["a"]);
+    expect(comProblema.map((a) => a.organization_id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("rótulos de uso e de problemas", () => {
+    expect(rotuloDoUso(alerta({ uso_bytes: 85 * GB, percentual: 85 }))).toBe("85,0 GB de 100,0 GB (85%)");
+    expect(rotuloDoUso(alerta({ uso_bytes: 2 * GB, limite_bytes: null, percentual: null }))).toBe("2,0 GB");
+    expect(rotuloDosProblemas(alerta({ arquivos_com_erro: 2, envios_parados: 1 }))).toBe("2 com erro · 1 parado");
+    expect(rotuloDosProblemas(alerta({ envios_parados: 3 }))).toBe("3 parados");
   });
 });
 

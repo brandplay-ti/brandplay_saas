@@ -5,6 +5,8 @@ import { AdminActionError } from "@/hooks/usePlatformAdmin";
 import {
   filtrosParaRpc,
   type EvolucaoDoArmazenamento,
+  PERCENTUAL_DE_ALERTA,
+  type AlertaDeArmazenamento,
   type ClienteDoArmazenamento,
   type NomesDoArmazenamento,
   type FiltrosDosArquivos,
@@ -24,6 +26,7 @@ export const armazenamentoAdminKeys = {
   cliente: (orgId: string) => ["admin", "armazenamento", "cliente", orgId] as const,
   arquivos: (orgId: string, filtros: FiltrosDosArquivos, ordem: OrdemDosArquivos, pagina: number, porPagina: number) =>
     ["admin", "armazenamento", "arquivos", orgId, filtros, ordem, pagina, porPagina] as const,
+  alertas: (percentual: number) => ["admin", "armazenamento", "alertas", percentual] as const,
   evolucao: (orgId: string | null, meses: number) => ["admin", "armazenamento", "evolucao", orgId, meses] as const,
   nomes: (orgId: string, mediaIds: string[]) => ["admin", "armazenamento", "nomes", orgId, mediaIds] as const,
 };
@@ -54,6 +57,28 @@ export function useArmazenamentoClientes() {
         ultimo_envio_em: c.ultimo_envio_em ?? null,
         arquivos_com_erro: num(c.arquivos_com_erro),
         envios_parados: num(c.envios_parados),
+      }));
+    },
+  });
+}
+
+/** Clientes perto do limite do plano ou com envio com erro ou parado (0066). */
+export function useAlertasDeArmazenamento(percentual = PERCENTUAL_DE_ALERTA) {
+  return useQuery({
+    queryKey: armazenamentoAdminKeys.alertas(percentual),
+    staleTime: 60_000,
+    queryFn: async (): Promise<AlertaDeArmazenamento[]> => {
+      const { data, error } = await supabase.rpc("admin_armazenamento_alertas", { _percentual: percentual });
+      if (error) throw error;
+      return (data ?? []).map((a) => ({
+        organization_id: a.organization_id,
+        name: a.name,
+        plan_name: a.plan_name ?? null,
+        uso_bytes: num(a.uso_bytes),
+        limite_bytes: a.limite_bytes == null ? null : num(a.limite_bytes),
+        percentual: a.percentual == null ? null : num(a.percentual),
+        arquivos_com_erro: num(a.arquivos_com_erro),
+        envios_parados: num(a.envios_parados),
       }));
     },
   });

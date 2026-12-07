@@ -478,3 +478,43 @@ export function centavosDoPreco(valor: string): number | null {
   const n = Number(valor);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 }
+
+// ─── Alertas da Visão geral (0066, BP-54.20) ─────────────────────────
+
+/** A partir de quanto do teto do plano o cliente aparece como "perto do limite". */
+export const PERCENTUAL_DE_ALERTA = 80;
+
+export type AlertaDeArmazenamento = {
+  organization_id: string;
+  name: string;
+  plan_name: string | null;
+  uso_bytes: number;
+  /** Teto do plano com acesso; nulo quando não há plano ou teto. */
+  limite_bytes: number | null;
+  percentual: number | null;
+  arquivos_com_erro: number;
+  envios_parados: number;
+};
+
+/** Separa os alertas em "perto do limite" e "envios com problema". Um cliente pode estar nos dois. */
+export function separarAlertas(alertas: AlertaDeArmazenamento[], percentual = PERCENTUAL_DE_ALERTA) {
+  return {
+    pertoDoLimite: alertas.filter((a) => a.percentual !== null && a.percentual >= percentual),
+    comProblema: alertas.filter((a) => a.arquivos_com_erro + a.envios_parados > 0),
+  };
+}
+
+/** `85,0 GB de 100,0 GB (85%)`. */
+export function rotuloDoUso(a: AlertaDeArmazenamento): string {
+  if (a.limite_bytes === null || a.percentual === null) return formatarTamanho(a.uso_bytes);
+  const pct = a.percentual.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return `${formatarTamanho(a.uso_bytes)} de ${formatarTamanho(a.limite_bytes)} (${pct}%)`;
+}
+
+/** `2 com erro · 1 parado`. */
+export function rotuloDosProblemas(a: AlertaDeArmazenamento): string {
+  const partes: string[] = [];
+  if (a.arquivos_com_erro > 0) partes.push(`${a.arquivos_com_erro} com erro`);
+  if (a.envios_parados > 0) partes.push(`${a.envios_parados} ${a.envios_parados === 1 ? "parado" : "parados"}`);
+  return partes.join(" · ");
+}
