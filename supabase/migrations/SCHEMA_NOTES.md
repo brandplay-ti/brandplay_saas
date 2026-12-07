@@ -1303,3 +1303,528 @@ Suposições:
   limpeza não varre o bucket. Órfão antigo se apaga pelo painel da Cloudflare.
 - Restaurar um backup com mais de 30 dias traz de volta linhas cujo arquivo já
   saiu do R2: a mídia aparece e não abre. Aceito na decisão da carência.
+
+## Segmentos do corte inteligente (0054, BP-7.12, D6)
+
+Modelo dos trechos que a análise sugere em cada vídeo da edição e que a
+organização revisa (BP-7.13). Feito antes do spike de corte (BP-7.11): a
+classificação pela IA e a tela vêm depois.
+
+- `edition_segments`: um trecho de um vídeo (`edition_media.kind = 'video'`).
+  - `start_ms`/`end_ms` (fim depois do início), `categories` (uma ou mais da
+    lista base fixa da D6, validada por `check`), `status` (`sugerido`,
+    `aprovado`, `descartado`), `score` e `technical_quality` (0–100),
+    `brands` (até 20 nomes), `reason` (até 500), `origin` (`ia`/`manual`),
+    `contains_minors` (manual), `reviewed_by`/`reviewed_at`.
+  - Organização e projeto vêm do vídeo, por gatilho; FK composta com
+    `sports_properties (organization_id, id)`.
+  - Criado só pelo servidor (sem `auth.uid()`); a tela não cria trecho. O
+    cliente altera tempos, categorias, situação e menores; nota, marcas,
+    motivo, qualidade e origem são da análise e o gatilho recusa a troca.
+  - "Descartável" não se combina com outra categoria: o gatilho tira o
+    `descartavel` da lista quando há outra (D6). Categorias repetidas viram
+    uma; marcas são aparadas e unificadas sem diferença de maiúsculas.
+  - Descartar não apaga (D3). Sem DELETE.
+- `organization_tags`: etiquetas livres da organização. Nome aparado, de 1 a
+  40 caracteres, único entre as ativas da organização (sem diferença de
+  maiúsculas). Arquiva por `archived_at` (data do banco), sem DELETE.
+- `edition_segment_tags`: etiquetas de cada trecho. A organização vem do
+  trecho; a FK composta `(organization_id, tag_id)` exige etiqueta da mesma
+  organização; etiqueta arquivada é recusada. Tirar a etiqueta apaga só a
+  ligação.
+- RLS no padrão 7 (`crm` ou `operacional`), leitura por membro, com
+  `billing_access_restrictive` nas três. Sem acesso pelo portal do
+  patrocinador (D11).
+
+Testes em `supabase/tests/segmentos.sql`.
+
+Suposições (a revisar depois do spike da BP-7.11):
+
+- Tempos em milissegundos, relativos ao vídeo original.
+- Marcas vistas como texto, do jeito que a IA as nomeia, e não como
+  `sponsor_id`. Ligar ao cadastro de patrocinadores fica para o BrandTrack
+  (BP-7.15).
+- Qualidade técnica como um número de 0 a 100, não como foco e luz
+  separados.
+- Revisão não cria trecho manual. Se a BP-7.13 precisar, uma migration abre
+  o INSERT com `origin = 'manual'` e os campos da IA vazios.
+
+## Armazenamento no /admin (0055, BP-54.02, ADR-0017)
+
+Funções que dão à equipe da plataforma (superadmin e suporte, decisão D7 de
+`docs/architecture/plano-armazenamento-admin.md`) a visão do armazenamento de
+cada cliente no R2. Base das telas BP-54.03–05. Regras em
+`docs/business/armazenamento.md`.
+
+- `admin_armazenamento_clientes(_filtros jsonb)`: uma linha por organização,
+  com nome, tipo de cliente, plano, status da assinatura, `total_bytes`,
+  `video_bytes`, `foto_bytes`, `arquivos`, `objetos`,
+  `projetos_com_arquivos`, `ultimo_envio_em`, `arquivos_com_erro` e
+  `envios_parados` (objeto `enviando` há mais de 24 horas). Filtros:
+  `busca`, `plano`, `status_cobranca` (`sem_assinatura` para nenhuma),
+  `tipo_cliente`, `min_bytes`, `max_bytes`, `com_erro`, `sem_envio_dias`.
+- `admin_armazenamento_cliente(_org_id)` (`jsonb`, nulo se a organização não
+  existe): totais, tamanho médio e mediano, maior arquivo, por tipo, formato e
+  variante, árvore projeto → edição, pendências, arquivados, divergência entre
+  o declarado e o original lido no R2, histograma (`ate_10mb`, `10mb_100mb`,
+  `100mb_1gb`, `1gb_10gb`, `acima_10gb`) e envios dos últimos 12 meses.
+- `admin_armazenamento_arquivos(_org_id, _filtros, _ordem, _pagina,
+  _por_pagina)` (`jsonb` com `total` e `itens`): uma mídia por item, paginada
+  no servidor (1 a 200 por página). Ordem `mais_pesados` (padrão),
+  `mais_leves` ou `recentes`. Filtros: `projeto_id`, `edicao_id`, `pasta_id`,
+  `tipo`, `formato`, `status`, `variante`, `enviado_de`, `enviado_ate`,
+  `min_bytes`, `max_bytes`, `arquivados`, `no_relatorio`.
+- Todas começam por `platform_staff_require()`; `revoke all` de `public`,
+  `anon` e `authenticated` e `execute` só para `authenticated`. Filtro com
+  chave desconhecida ou valor fora do domínio dá erro `22023`; valor nulo ou
+  texto vazio vale como ausente.
+- Auxiliares sem `execute` para nenhum papel do cliente:
+  `armazenamento_checar_filtros`, `armazenamento_numeracao` e
+  `armazenamento_arquivos_base`.
+- Índices `edition_media_objects (organization_id, status)` e
+  `edition_media (organization_id, created_at desc)`. Os índices só por
+  `organization_id` da 0049 ficaram: tirá-los é operação destrutiva e fica
+  para depois de conferir o plano de execução com o volume do teste de carga.
+
+Testes em `supabase/tests/armazenamento_admin.sql`.
+
+Suposições:
+
+- Só métricas e ids (D7, ADR-0008): nenhum nome de projeto, edição, pasta ou
+  arquivo, legenda, etiqueta, mensagem de erro, caminho, chave do objeto nem
+  URL. O nome da organização sai, como em `admin_clientes`. Nomes só com
+  sessão de suporte, pela `admin_armazenamento_nomes` (0063, BP-54.17).
+- Tamanho é a soma de `size_bytes` dos objetos `enviado` (D5), original e
+  versões. Arquivados contam no total, porque ocupam o R2, e aparecem também à
+  parte. A lista traz também mídia sem objeto enviado (0 bytes), para o
+  filtro de status achar envio parado ou com erro.
+- Número do projeto = ordem de criação entre os projetos raiz da organização;
+  número da edição = ordem de criação entre os descendentes do projeto. Vem da
+  árvore atual de `parent_property_id`, calculado a cada chamada: excluir um
+  projeto mais antigo renumera os seguintes. `projetos_com_arquivos` conta o
+  projeto raiz gravado no caminho da mídia na criação (0049).
+- Data de envio do arquivo = o primeiro objeto concluído; filtros por data e
+  envios por mês no fuso de Brasília.
+- "Com erro" = mídia com status `erro` ou com objeto em `erro`, ou envio
+  parado.
+
+## Arquivos no R2 fora da mídia da edição (0056, BP-54.10, ADR-0017)
+
+Base para tirar do Supabase Storage os buckets de contrato, proposta,
+patrocinador, oportunidade, entrega, checklist, BrandTrack e marca. A 0056 só
+cria o registro e a Edge Function `arquivos-r2`; cada tela troca de bucket
+nas BP-54.11 a 54.14, e as colunas de caminho das tabelas donas continuam
+como estão até lá.
+
+- `stored_files`: um arquivo no R2 (um objeto, sem variantes). `area` +
+  `resource_id` apontam a linha dona; sem FK, porque a dona varia:
+
+  | `area` | Tabela dona | Bucket de hoje |
+  |---|---|---|
+  | `contratos` | `contracts` | `contracts` |
+  | `propostas` | `proposals` | `proposals` |
+  | `patrocinadores` | `sponsors` | `sponsor-documents`, `sponsor-interactions`, logo do patrocinador |
+  | `oportunidades` | `opportunities` | `opportunity-comments` |
+  | `entregas` | `deliveries` | `delivery-evidence` (anexos da entrega) |
+  | `checklist` | `property_checklist_items` | `delivery-evidence` (evidência do item) |
+  | `brandtrack` | `brandtrack_events` | `brandtrack-media` |
+  | `marca` | `organizations` | `org-logos` |
+
+  - Caminho no R2 montado pelo gatilho `tg_arquivos_vinculos`:
+    `<org>/<area>/<resource_id>/<id>`; na marca, `<org>/marca/<id>`. A
+    organização também vem da dona; dono, área e caminho não mudam.
+  - Status `enviando` → `enviado` (com `size_bytes` lido no R2 e
+    `completed_at`) ou `erro`. `declared_size_bytes` é só para a tela.
+  - Só o servidor grava (nenhuma policy nem grant de escrita para
+    `authenticated`). Leitura: `stored_files_dono_read` = membro ativo E
+    `arquivo_dono_visivel(area, resource_id)`. Mais `billing_access_restrictive`.
+- `arquivo_dono_visivel(area, id)` (SECURITY INVOKER, estável): a linha dona
+  existe para a RLS de quem chama.
+- `arquivo_pode_escrever(area, id)` (SECURITY INVOKER, volátil, só
+  `authenticated`): `SELECT ... FOR UPDATE` na linha dona. O Postgres aplica
+  a USING das policies de UPDATE nesse SELECT, então a regra de escrita é a
+  da tabela dona (módulo, papel, cobrança), sem cópia aqui.
+- Gatilhos de exclusão (`trg_<dona>_zz_arquivos`, AFTER DELETE) apagam os
+  arquivos da linha dona; a organização apagada leva tudo pela FK. Apagar a
+  linha de `stored_files` põe a chave em `r2_orphan_objects` (mesmo gatilho da
+  0053), e a `limpar-r2-orfaos` passou a aceitar o formato de chave da 0056 e a
+  cancelar se a chave voltar a existir em `stored_files`.
+
+Limites por área ficam na Edge Function (`REGRAS_DA_AREA` em
+`supabase/functions/_shared/arquivos_r2.ts`), conferidos pelo tamanho real
+depois do envio. Testes em `supabase/tests/arquivos_r2.sql`,
+`supabase/functions/_shared/arquivos_r2_test.ts` e o roteiro
+`supabase/tools/testar-arquivos-r2.mjs`.
+
+Suposições:
+
+- O portal do patrocinador não lê `stored_files`, mesmo vendo o contrato:
+  hoje ele não lê os buckets privados. Abrir isso é decisão de produto.
+- Enviar ou apagar arquivo pede alterar a linha dona, não excluí-la (excluir
+  um anexo é editar o contrato).
+- Logos de marca do BrandTrack (`brandtrack_brands`, bucket `sponsor-logos`)
+  não têm área: ficam para a BP-54.13/54.14 decidir.
+
+## Referências a arquivos no R2 (0059, BP-54.11)
+
+As telas de contrato, documento e interação do patrocinador, anexo de
+comentário da oportunidade, anexo da entrega e evidência do checklist enviam
+para o R2 pela `arquivos-r2`. Arquivo novo não vai mais para o Storage; o
+antigo continua lido de lá até a migração (BP-54.15).
+
+- A coluna de caminho que já existia guarda `r2:<stored_files.id>` (sem
+  coluna nova; parte delas é NOT NULL, e a tela lê os dois formatos por
+  `portal/src/lib/arquivosR2.ts`):
+
+  | Tabela | Coluna | Área | Dono (`resource_id`) |
+  |---|---|---|---|
+  | `contracts` | `file_path` | `contratos` | `id` |
+  | `sponsor_documents` | `file_path` | `patrocinadores` | `sponsor_id` |
+  | `sponsor_interactions` | `attachment_url` | `patrocinadores` | `sponsor_id` |
+  | `opportunity_comment_attachments` | `storage_path` | `oportunidades` | `opportunity_id` |
+  | `delivery_attachments` | `storage_path` | `entregas` | `delivery_id` |
+  | `property_checklist_items` | `evidence_path` | `checklist` | `id` |
+
+- `tg_referencia_de_arquivo_r2` (SECURITY DEFINER, só `service_role`),
+  BEFORE (`trg_<t>_05_arquivo_r2`): `r2:` com uuid inválido → 22P02; arquivo
+  de outra área ou de outro dono (inclusive de outra organização) → 23503.
+  Confere também quando o dono da linha muda. Caminho antigo passa sem
+  checagem.
+- AFTER (`trg_<t>_zz_arquivo_r2_apagado`): referência trocada, limpa ou linha
+  apagada apagam o arquivo antigo de `stored_files` (a chave vai para a fila
+  de órfãos da 0053). A tela não apaga arquivo do R2 que já está numa linha;
+  só descarta o que subiu e não chegou a ser gravado.
+- A `report-view` assina evidência do R2 só se o arquivo é da área `entregas`,
+  da organização do relatório e da própria contrapartida (entrega).
+- `arquivos-r2` ganhou `ler_varios` (até 100 ids; devolve só os que a RLS
+  mostra), usado nas listas de anexos.
+
+Teste em `supabase/tests/referencias_arquivos_r2.sql`.
+
+Suposição: proposta (`proposals.pdf_path`) é gerada pela Edge Function e fica
+para a BP-54.12; a importação de evidência para o BrandTrack lê do R2 e grava
+no `brandtrack-media` até a BP-54.14.
+
+## PDFs gerados no R2 (0060, BP-54.12)
+
+`generate-contract-pdf` e `generate-proposal-pdf` gravam o PDF no R2, como
+arquivo de `stored_files` da área `contratos` ou `propostas` (dono = o próprio
+contrato ou proposta), e não mais nos buckets `contracts`/`proposals`.
+
+- `proposals.pdf_path` passa a ter `r2:<id>`. `contracts.pdf_path` é coluna
+  nova (antes cada geração deixava um PDF solto no bucket, sem referência).
+- As duas colunas usam o gatilho da 0059 (`trg_contracts_06_pdf_r2`,
+  `trg_proposals_05_pdf_r2` e os `*_zz_pdf_r2_apagado`): gerar de novo apaga
+  o PDF anterior. Fica só o último PDF de cada contrato ou proposta.
+- Gerar continua sendo leitura, como no Storage (a policy do bucket aceitava
+  qualquer membro): a função lê a linha com o token do usuário e grava
+  arquivo e coluna com a service role (`_shared/pdf_no_r2.ts`, PUT único e
+  tamanho pelo HEAD). O `total_value` da proposta continua gravado com o
+  token do usuário.
+- PDF antigo da proposta (caminho do Storage) sai do bucket quando a proposta
+  ganha um PDF novo. Os PDFs antigos de contrato, sem referência, ficam para
+  a migração (BP-54.15).
+
+Teste (g) em `supabase/tests/referencias_arquivos_r2.sql`; gravação em
+`supabase/functions/_shared/pdf_no_r2_test.ts`.
+
+## BrandTrack no R2 (0061, BP-54.14)
+
+A mídia de BrandTrack → Uploads (e a importada do app de campo) e o quadro de
+vídeo que a `brandtrack-detect-image` guarda como evidência vão para o R2,
+como arquivos de `stored_files` da área `brandtrack`, dono = o projeto do
+BrandTrack (`brandtrack_events`). Sai o caminho `<user_id>/...` do bucket
+`brandtrack-media`, que não tinha id de recurso.
+
+- `brandtrack_media.storage_path` = `r2:<id>`, com o gatilho da 0059. O
+  BEFORE confere só quando `storage_path` muda, não `event_id`: a FK
+  `event_id` é `on delete set null`, e conferir ali faria a exclusão do
+  projeto (e a da organização, em cascata) falhar.
+- `brandtrack_detections.evidence_path`: gatilho próprio
+  (`tg_evidencia_brandtrack_r2`). Na imagem a evidência é o arquivo da mídia,
+  e no vídeo várias detecções do mesmo quadro apontam para o mesmo arquivo:
+  só aceita arquivo `brandtrack` do projeto da mídia e só apaga quando
+  nenhuma detecção nem a mídia o referenciam. Índice parcial
+  `brandtrack_detections_evidencia_r2_idx`.
+- A função só grava o quadro quando há detecção (antes gravava todo quadro
+  analisado), com o mesmo PUT único da 0060 e depois de
+  `arquivo_pode_escrever` no projeto com o token do usuário. Sem projeto,
+  sem permissão ou sem armazenamento, a detecção fica sem evidência.
+
+Suposições:
+
+- Projeto do BrandTrack apagado leva os arquivos das mídias dele (0056); a
+  mídia fica, sem projeto e sem arquivo. A tela não apaga projeto nem muda
+  mídia de projeto.
+- Logo de marca do BrandTrack (`brandtrack_brands.logo_path`, bucket
+  `sponsor-logos`) fica para a BP-54.13.
+
+Teste (h) em `supabase/tests/referencias_arquivos_r2.sql`.
+
+## Arquivos públicos no R2 (0062, BP-54.13, ADR-0018)
+
+Os buckets públicos do Storage (`property-media`, `asset-photos`,
+`sponsor-logos`, `org-logos`) deixam de receber arquivo: foto e vídeo do
+projeto, foto de ativo, logos e peças do kit de marca vão para o R2 como
+arquivos de `stored_files`. O bucket continua privado; a página pública
+recebe URL assinada.
+
+- Áreas novas: `projetos` (dono = `sports_properties`, galeria e capa),
+  `ativos` (dono = `assets`) e `brandtrack_marcas` (dono =
+  `brandtrack_brands`). `arquivo_dono_visivel`, `arquivo_pode_escrever` e
+  `tg_arquivos_vinculos` cobrem as três. Logo de patrocinador usa
+  `patrocinadores`; logo da organização e peças do kit, `marca`.
+- **Versões**: `stored_files.original_id` (FK para o original, `on delete
+  cascade`) e `versao` (`original`, `miniatura`, `exibicao`). Check:
+  `versao = 'original'` se e só se `original_id` é nulo; índice único
+  `(original_id, versao)`. A versão herda área, dono e organização do
+  original no gatilho (o valor enviado é descartado), só existe em
+  `projetos` e `ativos`, não tem versão de versão, e nem `original_id` nem
+  `versao` mudam depois. Cada versão tem chave própria
+  (`<org>/<área>/<dono>/<id>`): o MinIO não aceita objeto e "pasta" com o
+  mesmo nome. Apagar o original apaga as versões e manda as chaves para a
+  fila de órfãos (0053).
+- Gatilho da 0059 em `property_media.storage_path` (`projetos`,
+  `property_id`), `sports_properties.public_cover_path` (`projetos`, `id`),
+  `asset_photos.storage_path` (`ativos`, `asset_id`), `sponsors.logo_path`
+  (`patrocinadores`, `id`), `organizations.logo_path` (`marca`, `id`),
+  `organization_brand_assets.storage_path` (`marca`, `organization_id`) e
+  `brandtrack_brands.logo_path` (`brandtrack_marcas`, `id`). Dono apagado
+  (projeto, ativo, marca do BrandTrack) leva os arquivos.
+- `media_kit_arquivos(_slug)`: `SECURITY DEFINER`, só `service_role`.
+  Devolve o conjunto da página do projeto publicado e só ele: capa, galeria
+  (foto, vídeo; sem `contains_minors`; até 100), capa de cada ativo alocado
+  (`is_cover` primeiro, depois `position`; até 100) e logo de patrocinador
+  com contrato `ativo`/`vencendo` no projeto ou cota vendida nele (até 100).
+  Do R2, foto só pelas versões, logo e vídeo pelo original, e só arquivo
+  `enviado` da área, do dono e da organização esperados. Caminho antigo do
+  Storage sai como está, em `caminho_antigo`.
+- Policy `property_media_public_read` passa a exigir `not contains_minors`:
+  o `anon` não vê mais a linha da foto marcada com menores.
+
+Suposições:
+
+- Até a BP-54.15 os caminhos antigos convivem com `r2:<id>` nas mesmas
+  colunas; a tela e as funções tratam os dois.
+- `sports_properties.public_cover_path` não tem tela que grave; ganhou o
+  gatilho para quando ganhar. O portal do patrocinador (`PortalReports`)
+  ainda lê esse caminho pelo bucket antigo.
+- O histórico do armazenamento (0057) soma todo `stored_files` como
+  `documento`: foto de projeto, de ativo e as versões entram ali, não em
+  `foto`, e cada versão conta como um objeto. Separar por tipo é uma mudança
+  da 0057, fora desta demanda.
+
+Teste em `supabase/tests/arquivos_publicos_r2.sql`.
+
+## Histórico diário do armazenamento (0057, BP-54.07)
+
+`storage_usage_daily (organization_id, dia, tipo, bytes, objetos)`, chave
+`(organization_id, dia, tipo)`, `tipo` em `video`/`foto`/`documento`. É a
+base da evolução, do crescimento no mês e do custo estimado da BP-54.08.
+
+- **Quem grava:** só `registrar_uso_de_armazenamento(_dia)`, rodada pelo job
+  `registrar-uso-de-armazenamento` do `pg_cron` às 02:55 UTC (23:55 em
+  Brasília). Não é `SECURITY DEFINER` e não é executável por `anon`,
+  `authenticated` nem `service_role` (molde da 0047). A migration já grava o
+  primeiro dia.
+- **O que conta:** a D5, igual à 0055. Vídeo e foto vêm de objetos `enviado`
+  de `edition_media_objects`, pelo `kind` da mídia; mídia arquivada conta,
+  porque continua no R2. `documento` vem de `stored_files` `enviado` (0056).
+  `objetos` conta objetos (versões), não mídias.
+- **Dia:** data de Brasília. Rodar de novo no mesmo dia sobrescreve a linha;
+  passar `_dia` grava um dia específico (uso à mão por quem opera o banco).
+- **Zeros:** toda organização ganha as três linhas do dia, mesmo sem arquivo,
+  para a série não ter buraco quando o cliente apaga tudo.
+- **Leitura:** dado da plataforma. A policy de SELECT é só do superadmin
+  (`storage_usage_daily_platform_admin_read`, padrão 9); o suporte e as telas
+  leem pelas funções `admin_*` da 0058. Sem escrita para `anon` e
+  `authenticated`, sem `billing_access_restrictive`, e na lista de exceções do
+  teste (m) de `supabase/tests/cobranca.sql`.
+- **Exclusão:** a organização apagada leva o histórico (`on delete cascade`).
+
+Testes em `supabase/tests/historico_armazenamento.sql`.
+
+Suposição: o histórico começa no dia em que a 0057 é aplicada. Não há como
+reconstruir os dias anteriores com fidelidade (objeto apagado não deixa
+rastro), então a série não é preenchida para trás.
+
+## Evolução e custo do armazenamento (0058, BP-54.08)
+
+- `storage_settings`: linha única (`id boolean` = `true`) com
+  `price_per_gb_month_cents` (centavos de real por GB-mês, 0 a 100.000; nulo =
+  não configurado). RLS ligada, nenhuma policy, tudo revogado de `anon` e
+  `authenticated`: só as funções abaixo leem e gravam. Não tem
+  `organization_id`, então não entra no teste (m) da cobrança.
+- `admin_armazenamento_definir_preco(_centavos, _comentario)`: só o
+  superadmin (`platform_admin_require()`). Nulo limpa o preço. Grava em
+  `platform_admin_audit_log` a ação `armazenamento_preco_alterado` com o antes
+  e o depois.
+- `admin_armazenamento_evolucao(_org default null, _meses default 12)`:
+  equipe da plataforma (`platform_staff_require()`); `_org` nulo é a
+  plataforma inteira; `_meses` de 1 a 36. Devolve jsonb
+  `{ meses, serie: [{ mes 'AAAA-MM', dia, bytes, video_bytes, foto_bytes,
+  documento_bytes }], atual: { dia, bytes } | null, base_do_mes: { dia, bytes }
+  | null, crescimento_mes_bytes, custo_visivel, preco_gb_mes_centavos,
+  custo_centavos }`.
+  - O mês vale o último dia registrado nele (0057). Mês sem registro vem com
+    `bytes` nulo, para o gráfico mostrar o buraco.
+  - Crescimento no mês = último registro − último registro antes do mês de
+    Brasília. Se o histórico começou neste mês, a base é o primeiro registro
+    do mês.
+  - Custo = GB atuais (10^9 bytes, D1) × preço, arredondado em centavos: o
+    custo de um mês inteiro com o volume de hoje, não rateado por dia.
+  - Custo e preço só para o superadmin. Para o suporte, `custo_visivel` é
+    `false` e os dois vêm nulos, como no faturamento.
+
+Testes em `supabase/tests/custo_armazenamento.sql`.
+
+Suposição: centavos bastam para o preço. O R2 cobra em torno de US$ 0,015 por
+GB-mês, ou poucos centavos de real; o arredondamento do preço pesa mais que o
+do custo. Se precisar de mais casas, a troca é uma coluna nova em migration.
+
+## Nomes do armazenamento com sessão de suporte (0063, BP-54.17, ADR-0020)
+
+- `admin_armazenamento_nomes(_org_id, _media_ids default '{}')`: equipe da
+  plataforma (`platform_staff_require()`) **com sessão de suporte vigente**
+  naquela organização (`sessao_suporte_vigente`, 0035). Sem sessão, recusa
+  com `42501` e hint `sessao_suporte_necessaria`, sem gravar auditoria. Até
+  200 ids por chamada (a página da lista).
+- Devolve jsonb `{ projetos: {id: nome}, pastas: [{ id, property_id, nome,
+  arquivada }], arquivos: {id: file_name}, envios_por_usuario: [{ user_id,
+  nome, arquivos, bytes, ultimo_envio_em }] }`. Projetos e pastas são todos os
+  da organização (os seletores precisam deles); arquivos, só os ids pedidos e
+  da organização. Envios por usuário agrupam `edition_media.created_by` com o
+  tamanho da 0055, os 50 maiores, com `profiles.full_name` (nunca e-mail); o
+  grupo sem autor vem com `user_id` nulo.
+- Cada chamada aceita grava `armazenamento_nomes_lidos` em
+  `platform_admin_audit_log`, com a organização, a sessão
+  (`target_type = 'platform_support_session'`) e `after = { arquivos: n }`.
+- Fora: caminho, chave do objeto, URL, legenda, etiqueta, mensagem de erro e
+  e-mail.
+
+Testes em `supabase/tests/nomes_armazenamento.sql`.
+
+Suposição: projetos e pastas vêm inteiros, sem paginação. Uma organização com
+milhares de pastas pesa na resposta; se aparecer, a troca é paginar por
+projeto.
+
+## Migração do Storage para o R2 (0064, BP-54.15, ADR-0017)
+
+Copia para o R2 os arquivos que ainda estão nos 11 buckets do Storage e troca
+a coluna de caminho para `r2:<id>`. Operação de dados, feita pela Edge
+Function `migrar-storage-r2` (runbook `docs/runbooks/migracao-storage-r2.md`).
+
+- `storage_r2_migracao_colunas()`: as 17 colunas que apontam para os buckets
+  antigos, com bucket, área e coluna do dono (as tabelas das 0059–0062). É
+  também a lista branca dos `update` dinâmicos.
+- `storage_r2_migracao`: um item por referência. Os campos:
+  - `bucket`, `caminho` e `grupo` (`<tabela>:<coluna>:<id>`; BrandTrack
+    `brandtrack:<projeto>`; objeto sem referência `-`), únicos juntos;
+  - `area` e `resource_id`, da linha que referencia;
+  - `referencias` (`[{tabela, coluna, id, valor}]`), o valor de cada linha
+    no momento do inventário;
+  - `situacao`, um de `pendente`, `copiando`, `migrado`, `descartado`, `erro`,
+    `sem_dono`, `sem_objeto`, `sem_referencia`;
+  - `stored_file_id`, com `on delete set null`;
+  - `partes` (`[{numero, etag, bytes}]`), as partes já copiadas do multipart;
+  - `tentativas` e `ultimo_erro`.
+
+  Dado da plataforma, sem `organization_id` (a organização sai do arquivo, pelo
+  dono). RLS ligada, sem policy; só `service_role` lê e atualiza.
+- `storage_r2_migracao_config`: token da chamada à Edge Function, como o
+  `r2_limpeza_config` da 0053.
+- `storage_r2_migracao_inventariar()`: reexecutável, uma execução por vez
+  (advisory lock). Cria e atualiza os itens que não começaram:
+  - Cada linha é um item com arquivo próprio. Se o logo da organização e a
+    peça do kit usavam o mesmo objeto, cada um ganha a sua cópia, porque o
+    gatilho da 0059 apaga o arquivo quando a referência muda.
+  - Exceção: a mídia do BrandTrack e as detecções do mesmo projeto e caminho
+    dividem o item, como a 0061 prevê.
+  - PDF de contrato anterior à 0060, que não tinha coluna: o mais recente de
+    cada contrato com `pdf_path` vazio, pelo segundo segmento do caminho, a
+    regra da policy da 0007.
+  - Item que perdeu a referência antes da cópia fica `descartado`.
+  - Item migrado que ganhou referência nova ao caminho antigo (backup
+    restaurado) troca na hora.
+- `storage_r2_migracao_concluir(item)`: exige o arquivo `enviado`. Troca cada
+  referência que ainda tem o valor do inventário; os gatilhos das 0059–0062
+  conferem área e dono. Se nenhuma sobrou, a cópia é apagada (vai para a fila
+  da 0053) e o item fica `descartado`.
+- `storage_r2_migracao_reabrir()` devolve à fila os itens em `erro`.
+  `storage_r2_migracao_desfazer()` volta as colunas migradas ao caminho antigo
+  e apaga as cópias. As duas são só para quem opera o banco.
+
+A Edge Function lê o Storage com a service role e só copia o que o inventário
+listou; nunca recebe bucket, caminho ou dono do corpo.
+
+- **Conferência:** o MD5 de cada pedaço tem de bater com o ETag do R2, e o
+  tamanho final (HEAD) com o do Storage.
+- **Multipart:** acima de 8 MiB, retomável entre chamadas.
+- **Versões:** foto de projeto e de ativo ganha `miniatura` e `exibicao` pelo
+  `/render/image` do Storage (imgproxy).
+- **Falhas:** depois de 5 tentativas, o item fica `erro` e a cópia incompleta
+  sai.
+
+Testes em `supabase/tests/migracao_storage_r2.sql` e
+`supabase/functions/_shared/migracao_storage_test.ts`.
+
+Suposições:
+
+- **Fica fora:** `billing-receipts`, que é dado da cobrança e não está entre
+  os 11 buckets. Objetos `sem_referencia` e `sem_dono` não são copiados; a
+  decisão é da BP-54.18, antes de apagar os buckets.
+- **Valor da coluna:** é o caminho puro do objeto. URL completa do Storage
+  (`/storage/v1/object/<tipo>/<bucket>/...`) é convertida; outro formato fica
+  `sem_objeto`.
+- **Dados copiados do Storage:** o nome do arquivo no R2 é o último segmento
+  do caminho, e `created_by` é o `owner` do objeto.
+
+## Limite de armazenamento por plano (0065, BP-54.19)
+
+Decisão do produto (2026-12-06): todo plano tem 100 GB, e passar do limite
+bloqueia o envio novo. Regras em `docs/business/armazenamento.md`, seção
+"Limite do plano".
+
+- `billing_plans.max_storage_bytes` (bigint, bytes em GB decimal; default e
+  valor de todos os planos atuais `100000000000`; nulo = sem teto, como
+  `max_properties`/`max_users`). Editado pelo superadmin na `admin-plans`
+  (1 GB a 1.000.000 GB, ou nulo).
+- `billing_armazenamento_usado(_org_id)`: soma de `size_bytes` dos objetos
+  `enviado` em `edition_media_objects` e `stored_files` da organização, com
+  versões, variantes e arquivados. Só `service_role`; o membro lê pelo
+  `billing_status`.
+- `tg_billing_limit_armazenamento()`, como `trg_zz_billing_limit` (padrão da
+  0024, depois dos gatilhos `_10_vinculos`, que preenchem a organização):
+  - `stored_files`: `before insert`, exceto versão de foto (`original_id`);
+  - `edition_media_objects`: `before insert or update of status`, só para o
+    `original` entrando em `enviando` (início ou recomeço do envio);
+  - recusa com `check_violation`, `hint = 'limite_plano:armazenamento'` e o
+    plano sugerido em `detail` (vazio enquanto todos têm o mesmo teto) quando o
+    uso já chegou ao teto ou uso + tamanho declarado passa dele;
+  - respeita `brandplay.ignorar_limites` e, sem plano, `billing_raise_without_plan()`.
+- `storage_r2_migracao_criar_arquivo(_item, _nome, _mime)`: a `migrar-storage-r2`
+  (0064) passa a criar o registro do arquivo copiado por esta função, que liga
+  `brandplay.ignorar_limites` só para esse `insert`: migrar não é envio novo.
+- `billing_status` (redefinido a partir da 0039) devolve
+  `plan.max_storage_bytes` e `usage.storage_bytes`.
+- Edge Functions: `arquivos-r2`, `midia-r2` e os geradores de PDF devolvem 409
+  com `{ error, hint, details }` quando o gatilho recusa
+  (`_shared/limite_plano.ts`); a tela reconhece pelo `parsePlanLimitError`. A
+  `manage-billing` recusa trocar para um plano cujo teto não comporta o uso.
+
+Teste: `supabase/tests/limite_armazenamento.sql`.
+
+## Alertas de armazenamento (0066, BP-54.20)
+
+- `admin_armazenamento_alertas(_percentual integer default 80)`: equipe da
+  plataforma (`platform_staff_require()`), `execute` só para `authenticated`.
+  Uma linha por organização que pede atenção: uso (`uso_bytes`, mesma conta
+  da 0065) a partir de `_percentual` do teto do plano com acesso
+  (`billing_access_plan`), ou mídia/arquivo em `erro`, ou objeto em
+  `enviando` há mais de 24 horas (mesmo critério da 0055, agora também em
+  `stored_files`). Devolve nome da organização e do plano, bytes, teto,
+  percentual e contagens; nada de nome de arquivo, projeto ou mensagem de
+  erro (D7). `_percentual` fora de 1..100 dá 22023.
+- A Visão geral do `/admin` (só superadmin) mostra os dois cartões.
+
+Teste: `supabase/tests/alertas_armazenamento.sql`.

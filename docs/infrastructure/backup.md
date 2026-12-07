@@ -12,11 +12,16 @@ Produção tem backup externo diário (ADR-0009):
 - o alerta é um ping de "estou vivo" de cada lado. Nenhum Prometheus coleta o
   backup (`docs/infrastructure/monitoring.md`, seção Backup).
 
+Os arquivos no Cloudflare R2 (ADR-0017) têm backup próprio (ADR-0019): às
+03:00, a segunda VPS espelha o bucket de produção com uma chave só leitura e
+guarda por 90 dias o que foi apagado ou substituído no R2.
+
 | Documento                          | Para                                              |
 | ---------------------------------- | ------------------------------------------------- |
 | `docs/runbooks/backup.md`          | ativar, rotina, falhas                            |
 | `docs/runbooks/restore.md`         | restaurar (erro de dado, perda da VPS, ensaio)    |
 | `docs/runbooks/vps-de-backup.md`   | provisionar e operar a VPS de backup              |
+| `docs/runbooks/backup-r2.md`       | espelho do R2: ativar, rotina, restaurar          |
 | `docker/backup/`                   | imagem e scripts                                  |
 | `docker/backup-servidor/`          | compose da VPS de backup                          |
 

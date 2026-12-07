@@ -79,6 +79,8 @@ interface Plano {
   price_cents: number | null;
   max_properties: number | null;
   max_users: number | null;
+  /** Teto de armazenamento em bytes (0065). Nulo é sem teto. */
+  max_storage_bytes: number | null;
   active: boolean;
   stripe_product_id: string | null;
   stripe_price_id: string | null;
@@ -135,6 +137,14 @@ async function exigirQueOPlanoComporte(db: SupabaseClient, orgId: string, plano:
   const usuarios = uso.users_active + uso.invites_pending;
   if (plano.max_users != null && usuarios > plano.max_users) {
     excessos.push(`${usuarios} usuários, contando convites pendentes (o plano permite ${plano.max_users})`);
+  }
+  if (plano.max_storage_bytes != null) {
+    const { data: bytes, error: erroBytes } = await db.rpc("billing_armazenamento_usado", { _org_id: orgId });
+    if (erroBytes) throw new Error(`billing_armazenamento_usado: ${erroBytes.message}`);
+    if (Number(bytes) > plano.max_storage_bytes) {
+      const gb = (n: number) => `${(n / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
+      excessos.push(`${gb(Number(bytes))} de armazenamento (o plano permite ${gb(plano.max_storage_bytes)})`);
+    }
   }
   if (excessos.length > 0) {
     throw new ErroDeNegocio(

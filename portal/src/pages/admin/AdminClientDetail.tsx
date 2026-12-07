@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AccessSourceBadge } from "@/components/admin/AccessSourceBadge";
+import { ArmazenamentoClienteCard } from "@/components/admin/ArmazenamentoClienteCard";
 import { ClientTypeAdminCard } from "@/components/admin/ClientTypeAdminCard";
 import { CommentedActionDialog } from "@/components/admin/CommentedActionDialog";
 import { DiscountDialog } from "@/components/admin/DiscountDialog";
@@ -284,7 +285,7 @@ const AdminClientDetail = () => {
 
       <ClientTypeAdminCard orgId={id} canChange={isPlatformAdmin} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Cadastro</CardTitle>
@@ -339,6 +340,8 @@ const AdminClientDetail = () => {
             </dl>
           </CardContent>
         </Card>
+
+        <ArmazenamentoClienteCard orgId={id} />
       </div>
 
       <Card>

@@ -6,6 +6,9 @@ const estado = vi.hoisted(() => ({ podeEditar: true, isAdmin: false }));
 
 // O guia da tela (BP-49) pede Router e react-query e tem testes próprios
 // (components/guia); aqui basta o cabeçalho da página.
+// As URLs das imagens vêm da arquivos-r2 por react-query (0062); este teste
+// é de permissão, sem imagem.
+vi.mock("@/hooks/useUrlsDosArquivos", () => ({ useUrlsDosArquivos: () => new Map<string, string>() }));
 vi.mock("@/components/guia/PageHeaderComGuia", async () => {
   const { PageHeader } = await import("@/components/common/PageHeader");
   return {

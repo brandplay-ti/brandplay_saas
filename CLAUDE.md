@@ -140,6 +140,8 @@ O npm roda em workspaces: os comandos do portal (`dev`, `build`, `lint`,
 - Cloudflare R2 (mídia da edição, BP-7, ADR-0015) — vídeo e foto vão direto
   entre navegador e R2 por URL pré-assinada pela Edge Function `midia-r2`;
   `R2_*` apenas em Edge Functions, um bucket e uma chave por ambiente.
+  Os demais arquivos (contrato, proposta, patrocinador, entrega, BrandTrack,
+  marca) passam pela `arquivos-r2` (0056, BP-54.10; ADR-0017).
   Localmente, MinIO no profile `midia`. Runbook:
   `docs/runbooks/armazenamento-r2.md`.
 
@@ -184,6 +186,7 @@ BACKUP_TESTE_DESTRUTIVO=sim npm run supabase:test:backup   # backup → estrago 
 npm run supabase:superadmin -- -v email=<e-mail> -v comentario=<motivo>   # concede superadmin (local)
 npm run supabase:midia         # MinIO local no lugar do R2 (profile midia) e o bucket
 npm run supabase:testar-midia  # roteiro de ponta a ponta da midia-r2 (só stack local)
+npm run supabase:testar-arquivos  # roteiro de ponta a ponta da arquivos-r2 (só stack local)
 npm run supabase:down / :reset
 npm run supabase:bundle        # migrations achatadas para o SQL Editor do Studio
 npm run supabase:checar -- <url> <anon_key> [--portal <url>]   # diagnóstico de um ambiente

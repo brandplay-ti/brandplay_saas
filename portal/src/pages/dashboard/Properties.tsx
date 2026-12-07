@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
@@ -60,7 +61,8 @@ interface AllocatedAsset {
   category: string;
   unit_value: number;
   quantity: number;
-  cover_url: string | null;
+  /** Caminho da capa: `r2:<id>` (0062) ou o antigo do bucket asset-photos. */
+  cover_path: string | null;
 }
 
 const fmtBRL = (v: number) =>
@@ -112,6 +114,7 @@ const Properties = () => {
 
   const [selected, setSelected] = useState<Property | null>(null);
   const [allocatedAssets, setAllocatedAssets] = useState<AllocatedAsset[]>([]);
+  const urlsDasCapas = useUrlsDosArquivos("asset-photos", allocatedAssets.map((a) => a.cover_path), "miniatura");
   const [loadingAssets, setLoadingAssets] = useState(false);
 
   const load = async () => {
@@ -153,16 +156,14 @@ const Properties = () => {
       const cover =
         photos.find((ph: any) => ph.is_cover) ??
         [...photos].sort((a: any, b: any) => a.position - b.position)[0];
-      const url = cover
-        ? supabase.storage.from("asset-photos").getPublicUrl(cover.storage_path).data.publicUrl
-        : null;
+      const caminho: string | null = cover?.storage_path ?? null;
       return {
         id: row.asset.id,
         name: row.asset.name,
         category: row.asset.category,
         unit_value: Number(row.asset.unit_value),
         quantity: row.asset.quantity,
-        cover_url: url,
+        cover_path: caminho,
       };
     });
     setAllocatedAssets(mapped);
@@ -509,8 +510,8 @@ const Properties = () => {
                           className="flex items-center gap-3 rounded-md border p-3 hover:bg-muted/40 transition-colors"
                         >
                           <div className="h-12 w-12 rounded-md bg-muted overflow-hidden flex items-center justify-center shrink-0">
-                            {a.cover_url ? (
-                              <img src={a.cover_url} alt={a.name} className="w-full h-full object-cover" />
+                            {urlsDasCapas.get(a.cover_path ?? "") ? (
+                              <img src={urlsDasCapas.get(a.cover_path ?? "")} alt={a.name} className="w-full h-full object-cover" />
                             ) : (
                               <Boxes className="h-5 w-5 text-muted-foreground" />
                             )}

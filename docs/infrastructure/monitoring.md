@@ -127,6 +127,8 @@ publicada nem rota no Kong:
 O alerta, por enquanto, é o ping de "estou vivo" de cada lado:
 
 - produção: `BACKUP_PING_URL`, chamado a cada backup bem-sucedido;
+- VPS de backup, espelho do R2: `ESPELHO_PING_URL`, chamado a cada espelho
+  bem-sucedido (ADR-0019);
 - VPS de backup: `VERIFICACAO_PING_URL`, chamado a cada verificação
   bem-sucedida. A verificação falha quando o último backup tem mais de 26 h.
   Por isso este ping também cobre a produção fora do ar e o profile `backup`
@@ -134,7 +136,7 @@ O alerta, por enquanto, é o ping de "estou vivo" de cada lado:
 
 Funciona com Healthchecks.io ou com o push do Uptime Kuma, configurado para
 esperar um ping a cada 24 h com tolerância de 2 h. O ping só sai no sucesso:
-container parado, VPS fora do ar e falha geram o mesmo alerta. **Sem as duas
+container parado, VPS fora do ar e falha geram o mesmo alerta. **Sem essas
 URLs configuradas, uma falha de backup passa em silêncio.**
 
 Cada container grava um arquivo de status no formato texto do Prometheus, em

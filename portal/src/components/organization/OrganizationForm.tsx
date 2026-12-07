@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlDoArquivo } from "@/hooks/useUrlsDosArquivos";
+import { descartarArquivo, enviarArquivoR2, ErroDeArquivo } from "@/lib/arquivosR2";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,7 +71,7 @@ export const OrganizationForm = () => {
   const { orgId, isAdmin, refresh } = useOrganization();
   const [values, setValues] = useState<FormValues>(empty);
   const [logoPath, setLogoPath] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const logoUrl = useUrlDoArquivo("org-logos", logoPath);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -104,10 +106,6 @@ export const OrganizationForm = () => {
           locale: data.locale ?? "pt-BR",
         });
         setLogoPath(data.logo_path);
-        if (data.logo_path) {
-          const { data: pub } = supabase.storage.from("org-logos").getPublicUrl(data.logo_path);
-          setLogoUrl(pub.publicUrl);
-        }
       }
       setLoading(false);
     })();
@@ -141,18 +139,24 @@ export const OrganizationForm = () => {
     }
     if (check.warning) toast.warning(check.warning);
     setUploading(true);
-    const ext = file.name.split(".").pop() || "png";
-    const path = `${orgId}/logo-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("org-logos").upload(path, file, { upsert: true });
-    if (error) {
-      toast.error("Falha ao enviar logo: " + error.message);
+    // Logo no R2, área `marca` (0062). O banco apaga o logo anterior do R2
+    // quando a referência muda.
+    let path: string;
+    try {
+      path = await enviarArquivoR2({ area: "marca", recursoId: orgId, arquivo: file });
+    } catch (erro) {
+      toast.error("Falha ao enviar logo: " + (erro instanceof ErroDeArquivo ? erro.message : "tente de novo."));
       setUploading(false);
       return;
     }
-    await supabase.from("organizations").update({ logo_path: path }).eq("id", orgId);
+    const { error } = await supabase.from("organizations").update({ logo_path: path }).eq("id", orgId);
+    if (error) {
+      await descartarArquivo("org-logos", path);
+      toast.error("Falha ao salvar logo: " + error.message);
+      setUploading(false);
+      return;
+    }
     setLogoPath(path);
-    const { data: pub } = supabase.storage.from("org-logos").getPublicUrl(path);
-    setLogoUrl(pub.publicUrl + `?t=${Date.now()}`);
     toast.success("Logo atualizado");
     setUploading(false);
     refresh();

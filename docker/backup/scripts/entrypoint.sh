@@ -4,9 +4,12 @@
 #   BACKUP_CRON       backup.sh    (stack do ambiente)
 #   RETENCAO_CRON     retencao.sh  (VPS de backup)
 #   VERIFICACAO_CRON  verificar.sh (VPS de backup)
+#   ESPELHO_CRON      r2-espelhar.sh (VPS de backup, ADR-0019)
 #
-# Sem RESTIC_REPOSITORY nada e agendado e o container so fica de pe — e o caso
-# de homologacao, onde o servico existe so para o ensaio de restauracao.
+# As tres primeiras dependem de RESTIC_REPOSITORY; o espelho do R2, de
+# ESPELHO_R2_BUCKET. Sem nenhum dos dois nada e agendado e o container so fica
+# de pe — e o caso de homologacao, onde o servico existe so para o ensaio de
+# restauracao.
 # `brandplay_backup_configurado 0` no arquivo de status deixa isso visivel.
 
 TAREFA=agenda
@@ -32,6 +35,11 @@ if [ -n "${RESTIC_REPOSITORY:-}" ]; then
   done
 else
   log "backup externo desativado: BACKUP_REPOSITORY vazio"
+fi
+if [ -n "${ESPELHO_R2_BUCKET:-}" ] && [ -n "${ESPELHO_CRON:-}" ]; then
+  echo "$ESPELHO_CRON . /run/backup.env; /opt/backup/r2-espelhar.sh > /proc/1/fd/1 2>&1" >> /etc/crontabs/root
+  log "agendado: r2-espelhar.sh em '$ESPELHO_CRON' (${TZ:-UTC}), bucket $ESPELHO_R2_BUCKET"
+  agendadas=$((agendadas + 1))
 fi
 
 configurado=0

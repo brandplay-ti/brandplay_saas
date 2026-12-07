@@ -37,12 +37,20 @@ vi.mock("@/integrations/supabase/client", () => {
         from: () => ({
           createSignedUrl: () => Promise.resolve({ data: { signedUrl: "https://x/foto.jpg" } }),
           remove: vi.fn(),
-          upload: () => Promise.resolve({ error: estado.uploadFalha ? { message: "sem sinal" } : null }),
         }),
       },
     },
   };
 });
+
+// O envio vai para o R2 pela `arquivos-r2` (BP-54.11); a falha de rede é simulada ali.
+vi.mock("@/lib/arquivosR2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/arquivosR2")>()),
+  enviarArquivoR2: () =>
+    estado.uploadFalha
+      ? Promise.reject(new Error("sem sinal"))
+      : Promise.resolve("r2:f0000000-0000-4000-8000-000000000001"),
+}));
 
 const auth = vi.hoisted(() => ({ user: { id: "user-1" } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));

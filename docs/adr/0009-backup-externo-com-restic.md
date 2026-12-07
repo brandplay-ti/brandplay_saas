@@ -163,7 +163,8 @@ Requisitos combinados em 2026-10-20:
   A `midia-r2` só descarta envio inacabado, nunca objeto concluído. Por isso
   as linhas restauradas encontram os objetos delas. Copiar o bucket (por exemplo, `rclone` para outro
   fornecedor) é uma decisão à parte, por causa do volume: cerca de 60 GB por
-  edição.
+  edição. **Decidida na [ADR-0019](0019-backup-do-r2-por-espelho.md)**:
+  espelho diário do bucket na VPS de backup, com chave só leitura.
 - **Ligar o backup são duas coisas no Dockploy:** `COMPOSE_PROFILES=backup` e
   as `BACKUP_*`. Com só as variáveis, o serviço não existe. O backup deixa de
   chegar e a verificação da VPS de backup falha em até 26 h.

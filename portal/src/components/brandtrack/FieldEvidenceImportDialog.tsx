@@ -18,6 +18,7 @@ import {
 import { Smartphone, Loader2, Image as ImageIcon, Video, Package, Building2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { descartarArquivo, enviarArquivoR2, urlDoArquivo } from "@/lib/arquivosR2";
 
 type FieldAttachment = {
   id: string;
@@ -146,21 +147,20 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
       const att = items.find((a) => a.id === id);
       if (!att) continue;
       try {
-        const { data: signed, error: signErr } = await supabase.storage
-          .from("delivery-evidence")
-          .createSignedUrl(att.storage_path, 3600);
-        if (signErr || !signed?.signedUrl) throw new Error(signErr?.message ?? "Falha ao ler arquivo de campo");
+        const url = await urlDoArquivo({ bucket: "delivery-evidence", caminho: att.storage_path, validade: 3600 });
+        if (!url) throw new Error("Falha ao ler arquivo de campo");
 
-        const blob = await (await fetch(signed.signedUrl)).blob();
+        const blob = await (await fetch(url)).blob();
         const isImage = (att.kind ?? "") === "image" || blob.type.startsWith("image/");
         const contentType = att.mime_type || blob.type || (isImage ? "image/jpeg" : "video/mp4");
-        const ext = att.storage_path.split(".").pop() || (isImage ? "jpg" : "mp4");
-        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-
-        const { error: upErr } = await supabase.storage
-          .from("brandtrack-media")
-          .upload(path, blob, { contentType });
-        if (upErr) throw upErr;
+        // Cópia no R2, como arquivo do projeto do BrandTrack (0061, BP-54.14).
+        const path = await enviarArquivoR2({
+          area: "brandtrack",
+          recursoId: eventId,
+          arquivo: blob,
+          nome: att.file_name,
+          mime: contentType,
+        });
 
         const linked = assetOf(att);
         const origin = linked?.name || att.delivery?.title;
@@ -182,7 +182,10 @@ const FieldEvidenceImportDialog = ({ eventId, organizationId, excludedIds = [], 
           } as any)
           .select()
           .single();
-        if (insErr) throw insErr;
+        if (insErr) {
+          await descartarArquivo("brandtrack-media", path);
+          throw insErr;
+        }
 
         onImported(media.id, new File([blob], att.file_name, { type: contentType }), isImage, att.id);
         ok += 1;

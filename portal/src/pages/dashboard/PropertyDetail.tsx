@@ -87,6 +87,7 @@ import {
 } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 import { dataLocal } from "@/lib/datas";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -171,7 +172,8 @@ interface AllocatedAsset {
   unit_value: number;
   quantity: number;
   status: string;
-  cover_url: string | null;
+  /** `r2:<id>` (0062) ou o caminho antigo do bucket asset-photos. */
+  cover_path: string | null;
   in_tier?: boolean;
   sold?: boolean;
   is_exclusive?: boolean;
@@ -224,7 +226,8 @@ interface ContractRow {
 interface ActiveSponsor {
   id: string;
   name: string;
-  logo_url: string | null;
+  /** `r2:<id>` (0062) ou o caminho antigo do bucket sponsor-logos. */
+  logo_path: string | null;
   segment: string | null;
   contracts_count: number;
   total_value: number;
@@ -534,6 +537,11 @@ export default function PropertyDetail() {
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [activeSponsors, setActiveSponsors] = useState<ActiveSponsor[]>([]);
+  // Imagens no R2 (0062) ou ainda no bucket público antigo (até a BP-54.15).
+  const urlsDasCapas = useUrlsDosArquivos("asset-photos", assets.map((a) => a.cover_path), "miniatura");
+  const capaDoAtivo = (a: AllocatedAsset) => (a.cover_path ? urlsDasCapas.get(a.cover_path) ?? null : null);
+  const urlsDosLogos = useUrlsDosArquivos("sponsor-logos", activeSponsors.map((sp) => sp.logo_path));
+  const logoDoPatrocinador = (sp: ActiveSponsor) => (sp.logo_path ? urlsDosLogos.get(sp.logo_path) ?? null : null);
   const [checklistItems, setChecklistItems] = useState<
     { id: string; status: string; due_date: string | null; title: string }[]
   >([]);
@@ -665,9 +673,7 @@ export default function PropertyDetail() {
       const cover =
         photos.find((ph: any) => ph.is_cover) ??
         [...photos].sort((a: any, b: any) => a.position - b.position)[0];
-      const url = cover
-        ? supabase.storage.from("asset-photos").getPublicUrl(cover.storage_path).data.publicUrl
-        : null;
+      const caminho: string | null = cover?.storage_path ?? null;
       return {
         id: row.asset.id,
         name: row.asset.name,
@@ -675,7 +681,7 @@ export default function PropertyDetail() {
         unit_value: Number(row.asset.unit_value),
         quantity: row.asset.quantity,
         status: row.asset.status,
-        cover_url: url,
+        cover_path: caminho,
         in_tier: tieredAssetIds.has(row.asset.id),
         sold: soldAssetIds.has(row.asset.id),
         is_exclusive: Boolean(row.asset.is_exclusive),
@@ -718,9 +724,7 @@ export default function PropertyDetail() {
         return {
           id: sp.id,
           name: sp.name,
-          logo_url: sp.logo_path
-            ? supabase.storage.from("sponsor-logos").getPublicUrl(sp.logo_path).data.publicUrl
-            : null,
+          logo_path: sp.logo_path ?? null,
           segment: sp.segment,
           contracts_count: sContracts.length,
           total_value: sContracts.reduce((sum, c) => sum + Number(c.total_value || 0), 0),
@@ -2235,9 +2239,9 @@ export default function PropertyDetail() {
                             } hover:shadow-md transition ${FOCO_CLICAVEL}`}
                           >
                             <div className="aspect-video bg-muted overflow-hidden">
-                              {a.cover_url ? (
+                              {capaDoAtivo(a) ? (
                                 <img
-                                  src={a.cover_url}
+                                  src={capaDoAtivo(a)!}
                                   alt={a.name}
                                   className="w-full h-full object-cover"
                                 />
@@ -2290,8 +2294,8 @@ export default function PropertyDetail() {
                       {list.map((a) => (
                         <div key={a.id} {...clicavel(() => openMapAssetEditor(a))} title="Clique para editar o ativo e as quantidades por cota" className={`flex items-center gap-3 p-2.5 cursor-pointer hover:bg-muted/50 transition ${a.sold ? "opacity-60" : ""} ${a.is_exclusive ? "bg-warning/[0.06] border-l-2 border-l-amber-500" : ""} ${FOCO_CLICAVEL}`}>
                           <div className="h-10 w-14 rounded bg-muted overflow-hidden shrink-0">
-                            {a.cover_url ? (
-                              <img src={a.cover_url} alt={a.name} className="w-full h-full object-cover" />
+                            {capaDoAtivo(a) ? (
+                              <img src={capaDoAtivo(a)!} alt={a.name} className="w-full h-full object-cover" />
                             ) : (
                               <div className="flex items-center justify-center h-full">
                                 <Boxes className="h-4 w-4 text-muted-foreground" />
@@ -2750,7 +2754,7 @@ export default function PropertyDetail() {
                   {...clicavel(() => navigate("/dashboard/patrocinadores"))}>
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
-                      <LogoFrame src={sp.logo_url} alt={sp.name} size="md" fallback={<Building2 className={`${logoFrameIconClass("md")} text-muted-foreground`} />} />
+                      <LogoFrame src={logoDoPatrocinador(sp)} alt={sp.name} size="md" fallback={<Building2 className={`${logoFrameIconClass("md")} text-muted-foreground`} />} />
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold truncate">{sp.name}</p>
                         {sp.segment && <p className="text-xs text-muted-foreground truncate">{sp.segment}</p>}

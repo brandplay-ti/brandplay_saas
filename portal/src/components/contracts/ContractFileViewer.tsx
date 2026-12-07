@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import DOMPurify from "dompurify";
-import { supabase } from "@/integrations/supabase/client";
+import { urlDoArquivo } from "@/lib/arquivosR2";
 import { Card } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 
@@ -28,15 +28,13 @@ export function ContractFileViewer({ filePath, fileName }: Props) {
 
     const load = async () => {
       try {
-        const { data, error: signErr } = await supabase.storage
-          .from("contracts")
-          .createSignedUrl(filePath, 60 * 10);
-        if (signErr || !data?.signedUrl) throw signErr ?? new Error("URL inválida");
+        const url = await urlDoArquivo({ bucket: "contracts", caminho: filePath, validade: 60 * 10 });
+        if (!url) throw new Error("Não foi possível abrir o arquivo.");
 
         if (isPdf) {
-          if (!cancelled) setPdfUrl(data.signedUrl);
+          if (!cancelled) setPdfUrl(url);
         } else if (isDocx) {
-          const res = await fetch(data.signedUrl);
+          const res = await fetch(url);
           const buffer = await res.arrayBuffer();
           // mammoth só é usado para .docx: carregado sob demanda.
           const { default: mammoth } = await import("mammoth");

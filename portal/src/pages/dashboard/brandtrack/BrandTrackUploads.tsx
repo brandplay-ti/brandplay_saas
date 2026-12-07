@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, urlsDosArquivos } from "@/lib/arquivosR2";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -263,13 +264,12 @@ const BrandTrackUploads = () => {
         toast.error(`${file.name}: tipo não suportado`);
         continue;
       }
-      const ext = file.name.split(".").pop() ?? "bin";
-      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("brandtrack-media")
-        .upload(path, file, { contentType: file.type });
-      if (upErr) {
-        toast.error(`${file.name}: ${upErr.message}`);
+      // No R2, como arquivo do projeto do BrandTrack (0061, BP-54.14).
+      let path: string;
+      try {
+        path = await enviarArquivoR2({ area: "brandtrack", recursoId: eventId, arquivo: file });
+      } catch (erro) {
+        toast.error(`${file.name}: ${erro instanceof Error ? erro.message : "envio falhou"}`);
         continue;
       }
       const { data: media, error: insErr } = await supabase
@@ -288,6 +288,7 @@ const BrandTrackUploads = () => {
         .select()
         .single();
       if (insErr) {
+        await descartarArquivo("brandtrack-media", path);
         toast.error(insErr.message);
         continue;
       }
@@ -339,7 +340,8 @@ const BrandTrackUploads = () => {
       destructive: true,
     });
     if (!confirmado) return;
-    if (path) await supabase.storage.from("brandtrack-media").remove([path]);
+    // O arquivo no R2 sai com a linha (0061); o antigo, do Storage, a tela apaga.
+    await apagarArquivoAntigo("brandtrack-media", path);
     await supabase.from("brandtrack_media").delete().eq("id", id);
     toast.success("Removido");
     void load();
@@ -390,7 +392,7 @@ const BrandTrackUploads = () => {
     if (!confirmado) return;
     setBulkBusy(true);
     const paths = medias.filter((m) => selectedIds.includes(m.id) && m.storage_path).map((m) => m.storage_path as string);
-    if (paths.length > 0) await supabase.storage.from("brandtrack-media").remove(paths);
+    await Promise.all(paths.map((p) => apagarArquivoAntigo("brandtrack-media", p)));
     const { error } = await supabase.from("brandtrack_media").delete().in("id", selectedIds);
     setBulkBusy(false);
     if (error) {
@@ -462,12 +464,8 @@ const BrandTrackUploads = () => {
     if (!next) return;
     const missing = (media.detections ?? []).filter((d) => d.evidence_path && !evidenceUrls[d.id]);
     if (missing.length === 0) return;
-    const entries = await Promise.all(
-      missing.map(async (d) => {
-        const { data } = await supabase.storage.from("brandtrack-media").createSignedUrl(d.evidence_path!, 3600);
-        return [d.id, data?.signedUrl ?? ""] as const;
-      })
-    );
+    const urls = await urlsDosArquivos("brandtrack-media", missing.map((d) => d.evidence_path as string), 3600);
+    const entries = missing.map((d, i) => [d.id, urls[i] ?? ""] as const);
     setEvidenceUrls((current) => ({ ...current, ...Object.fromEntries(entries.filter(([, url]) => Boolean(url))) }));
   };
 

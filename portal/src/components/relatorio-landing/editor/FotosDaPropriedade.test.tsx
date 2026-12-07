@@ -13,6 +13,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://galeria/${path}` } }) }) },
   },
 }));
+// Foto no R2 passa pela arquivos-r2 (0062); aqui as fotos são do bucket antigo.
+vi.mock("@/hooks/useUrlsDosArquivos", () => ({ useUrlsDosArquivos: () => new Map<string, string>() }));
 vi.mock("@/hooks/useRelatorios", () => ({
   useFotosDaPropriedade: () => ({
     data: [

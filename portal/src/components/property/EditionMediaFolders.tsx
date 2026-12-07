@@ -70,7 +70,7 @@ import {
   maeArquivada,
   subarvore,
 } from "@/lib/pastasDaEdicao";
-import { formatarBytes } from "@/lib/armazenamento";
+import { formatarTamanho } from "@/lib/armazenamento";
 import { BotaoEnviarMaterial, ListaDeEnvios } from "@/components/property/EnviosDaEdicao";
 
 const RAIZ = "__raiz__";
@@ -414,7 +414,7 @@ const EditionMediaFolders = ({ propertyId, trilha, podeEditar }: EditionMediaFol
                   <Icone className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{midia.file_name}</span>
                   <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                    {formatarBytes(midia.declared_size_bytes)}
+                    {formatarTamanho(midia.declared_size_bytes)}
                   </span>
                   <Badge variant="outline">{STATUS_DA_MIDIA[midia.status] ?? midia.status}</Badge>
                   {midia.archived_at && <Badge variant="secondary">Arquivado</Badge>}

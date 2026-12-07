@@ -20,11 +20,14 @@ import {
   type FotoDoR2,
 } from "@/hooks/useRelatorios";
 import { cn } from "@/lib/utils";
+import { ehArquivoR2 } from "@/lib/arquivosR2";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
 
 const NENHUM = "nenhum";
 const MAX_MB = 15;
 
-const urlDaFoto = (path: string) =>
+/** Foto antiga do bucket público: miniatura pelo imgproxy, como antes. */
+const urlDaFotoAntiga = (path: string) =>
   supabase.storage.from("property-media").getPublicUrl(path, { transform: { width: 480, quality: 70 } }).data.publicUrl;
 
 const etiquetasDe = (texto: string) =>
@@ -207,6 +210,13 @@ export function FotosDaPropriedade({ propertyId, userId, patrocinadores, momento
   const salvarFotoDoR2 = useSalvarFotoDoR2(propertyId);
   const enviar = useEnviarFotos(propertyId, userId);
   const opcoes = { patrocinadores, momentos, podeEditar };
+  // Foto no R2 (0062): a versão miniatura, assinada pela arquivos-r2.
+  const urlsDoR2 = useUrlsDosArquivos(
+    "property-media",
+    (fotos ?? []).map((f) => f.storage_path).filter(ehArquivoR2),
+    "miniatura",
+  );
+  const urlDaFoto = (path: string) => (ehArquivoR2(path) ? urlsDoR2.get(path) ?? null : urlDaFotoAntiga(path));
 
   const aoFalhar = (erro: unknown) =>
     toast.error("Não foi possível salvar a foto", { description: mensagemDeErroDeGravacao(erro, MODULOS_DO_RELATORIO) });

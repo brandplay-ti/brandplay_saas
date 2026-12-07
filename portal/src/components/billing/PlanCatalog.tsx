@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { BillingPlan } from "@/hooks/useBilling";
+import { formatarTamanho } from "@/lib/armazenamento";
 import { formatCents, type BillingStatus } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +35,9 @@ function limites(plano: BillingPlan): string {
     plano.max_users == null
       ? "usuários ilimitados"
       : `${plano.max_users} ${plano.max_users === 1 ? "usuário" : "usuários"}`;
-  return `${propriedades} · ${usuarios}`;
+  const armazenamento =
+    plano.max_storage_bytes == null ? "armazenamento ilimitado" : `${formatarTamanho(plano.max_storage_bytes)} de armazenamento`;
+  return `${propriedades} · ${usuarios} · ${armazenamento}`;
 }
 
 export const PlanCatalog = ({ plans, status, canManage, pendingPlanId, onSubscribe, onChangePlan }: Props) => {

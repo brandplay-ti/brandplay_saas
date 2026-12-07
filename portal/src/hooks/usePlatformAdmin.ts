@@ -151,7 +151,7 @@ export class AdminActionError extends Error {
 
 export type PlanFields = Pick<
   BillingPlan,
-  "name" | "description" | "price_cents" | "max_properties" | "max_users" | "features" | "highlight" | "active" | "sort_order"
+  "name" | "description" | "price_cents" | "max_properties" | "max_users" | "max_storage_bytes" | "features" | "highlight" | "active" | "sort_order"
 >;
 
 export type SavePlanInput =

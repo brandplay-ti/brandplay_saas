@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { urlsDosArquivos } from "@/lib/arquivosR2";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useFiltroSalvo } from "@/hooks/useFiltroSalvo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,15 +78,17 @@ const BrandTrackEvidence = () => {
     const draftCorrections: Record<string, { brand: string; type: string }> = {};
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const d of (data ?? []) as any[]) {
-      const mediaPath = d.media?.storage_path;
-      const evidencePath = d.evidence_path || (d.media?.media_type === "image" ? mediaPath : null);
-      let url: string | undefined;
+    const linhas = (data ?? []) as any[];
+    const evidencias: Array<string | null> = linhas.map(
+      (d) => d.evidence_path || (d.media?.media_type === "image" ? d.media?.storage_path : null) || null,
+    );
+    const caminhos = [...new Set(evidencias.filter((c): c is string => Boolean(c)))];
+    const assinadas = await urlsDosArquivos("brandtrack-media", caminhos, 3600);
+    const urlDe = new Map(caminhos.map((c, i) => [c, assinadas[i] ?? undefined]));
 
-      if (evidencePath) {
-        const { data: signed } = await supabase.storage.from("brandtrack-media").createSignedUrl(evidencePath, 3600);
-        url = signed?.signedUrl;
-      }
+    for (const [i, d] of linhas.entries()) {
+      const evidencePath = evidencias[i];
+      const url: string | undefined = evidencePath ? urlDe.get(evidencePath) : undefined;
 
       draftNotes[d.id] = d.review_notes ?? "";
       draftCorrections[d.id] = { brand: d.corrected_brand_name || d.brand_name, type: d.corrected_exposure_type || d.exposure_type };

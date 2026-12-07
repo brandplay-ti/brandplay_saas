@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUrlsDosArquivos } from "@/hooks/useUrlsDosArquivos";
+import { apagarArquivoAntigo, descartarArquivo, enviarArquivoR2, ErroDeArquivo } from "@/lib/arquivosR2";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useMarca } from "@/hooks/useMarca";
 import { Button } from "@/components/ui/button";
@@ -17,9 +19,6 @@ import {
   hexValido,
   type PecaDeLogo,
 } from "@/lib/marca";
-
-const urlPublica = (path: string | null | undefined) =>
-  path ? supabase.storage.from("org-logos").getPublicUrl(path).data.publicUrl : null;
 
 type Props = {
   /**
@@ -46,6 +45,9 @@ export const BrandKitCard = ({ organizationId, podeEditar, aoSalvarCores, rotulo
   const [enviando, setEnviando] = useState<PecaDeLogo | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const pecaAlvo = useRef<PecaDeLogo>("horizontal");
+  // Peça no R2 (0062) ou ainda no bucket público antigo (até a BP-54.15).
+  const urlsDasPecas = useUrlsDosArquivos("org-logos", Object.values(logos));
+  const urlPublica = (path: string | null | undefined) => (path ? urlsDasPecas.get(path) ?? null : null);
 
   useEffect(() => {
     setPrimaria(marca.primaria);
@@ -82,12 +84,15 @@ export const BrandKitCard = ({ organizationId, podeEditar, aoSalvarCores, rotulo
     }
     if (check.warning) toast.warning(check.warning);
     setEnviando(kind);
-    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-    const path = `${orgId}/marca/${kind}.${ext}`;
-    const { error: uploadError } = await supabase.storage.from("org-logos").upload(path, file, { upsert: true });
-    if (uploadError) {
+    // Peça no R2, área `marca` (0062). Trocar a peça apaga a anterior do R2
+    // pelo banco; a antiga do Storage sai aqui.
+    const anterior = logos[kind];
+    let path: string;
+    try {
+      path = await enviarArquivoR2({ area: "marca", recursoId: orgId, arquivo: file });
+    } catch (erro) {
       setEnviando(null);
-      toast.error("Falha ao enviar o arquivo.");
+      toast.error(erro instanceof ErroDeArquivo ? erro.message : "Falha ao enviar o arquivo.");
       return;
     }
     const { error } = await supabase.from("organization_brand_assets").upsert(
@@ -96,9 +101,13 @@ export const BrandKitCard = ({ organizationId, podeEditar, aoSalvarCores, rotulo
     );
     setEnviando(null);
     if (error) {
+      await descartarArquivo("org-logos", path);
       toast.error("O arquivo subiu, mas o cadastro da peça falhou.");
       return;
     }
+    // O caminho antigo era fixo por peça (`<org>/marca/<peça>.<ext>`): sem
+    // ninguém mais apontando para ele, sai do bucket.
+    if (anterior && anterior !== path) await apagarArquivoAntigo("org-logos", anterior);
     toast.success("Logo atualizado.");
     setLogos((atual) => ({ ...atual, [kind]: path }));
   };

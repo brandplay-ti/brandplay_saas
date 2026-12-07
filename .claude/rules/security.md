@@ -69,7 +69,11 @@ estender esse fluxo.
   de lead). Qualquer alteração nessa página ou nas policies `*_public_read`
   precisa considerar que é acessível sem login, por qualquer visitante da
   internet — nunca exponha ali um campo que não esteja explicitamente
-  destinado a ser público.
+  destinado a ser público. As imagens vêm da Edge Function `media-kit`
+  (ADR-0018, 0062), sem login: só o slug na entrada, a lista de
+  `media_kit_arquivos` (só `service_role`, nada com menores, foto só pelas
+  versões) e URL do R2 em janela fixa. Nunca assine ali caminho, chave ou id
+  vindo do pedido.
 - **Relatório em landing page** (`/r/:slug`, `report-view`, ADR-0011) — sem
   login e sem policy `anon`: a função usa service role e só devolve os campos
   de `report_landing_data` (0040). Nunca acrescente ali valor de contrato,
@@ -84,6 +88,19 @@ estender esse fluxo.
   para o relatório (`report_landing_fotos_r2`, 0052), com as regras da galeria
   (D10, D11). Nunca o original nem caminho vindo do corpo.
   `R2_SECRET_ACCESS_KEY` só no serviço `functions`, nunca com `VITE_`.
+  A `migrar-storage-r2` (0064) se autentica pelo token do banco, não por
+  usuário, e só copia o que o inventário listou: nunca aceita bucket, caminho
+  ou dono do corpo.
+- **Demais arquivos no R2** (`arquivos-r2`, 0056) — o arquivo herda a
+  permissão da linha dona (`area` + `resource_id`): leitura pela RLS dela,
+  escrita por `arquivo_pode_escrever` (policies de UPDATE dela, via
+  `FOR UPDATE`). Área nova entra no `check`, nas duas funções, no gatilho de
+  vínculos, num gatilho de exclusão na tabela dona e em `REGRAS_DA_AREA`.
+  Nunca policy de escrita em `stored_files` para `authenticated`. Coluna
+  de caminho com `r2:<id>` (0059) só aponta arquivo da área e do dono da
+  linha; tabela nova que guarde referência ganha os dois gatilhos
+  `tg_referencia_de_arquivo_r2`. Na `report-view`, evidência do R2 só da
+  própria entrega e da organização do relatório.
   **`limpar-r2-orfaos`** (0053) — sem usuário: só o token de
   `r2_limpeza_config` (chamada do `pg_cron`/`pg_net`); apaga só o que está na
   fila `r2_orphan_objects` e só chave no formato da 0049, nunca chave vinda do
@@ -99,7 +116,9 @@ estender esse fluxo.
   `ai_credential_events`; resposta, aviso e log só com `key_hint`.
 - **Suporte da plataforma** (`platform_admins.role = 'suporte'`, 0046) — lê
   pela `is_platform_staff()`/`platform_staff_require()` só o que a demanda deu
-  a ele (clientes, ficha, desconto, baixa, sessão de suporte). Função ou Edge
+  a ele (clientes, ficha, desconto, baixa, sessão de suporte, métricas do
+  armazenamento). Nome de dado do cliente no `/admin` só com sessão de suporte
+  vigente e leitura auditada (ADR-0020, `admin_armazenamento_nomes`). Função ou Edge
   Function administrativa nova é do superadmin (`platform_admin_require()`,
   `role = 'superadmin'`) a menos que a regra de negócio diga o contrário.
   Nenhuma função de `authenticated` grava, rebaixa ou revoga superadmin.

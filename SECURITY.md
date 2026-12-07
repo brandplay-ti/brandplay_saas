@@ -95,7 +95,11 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   (0045, tela `/admin/logs-falhas`): trazem mensagens internas do banco e o SQL
   das policies, e não aparecem para cliente nenhum. Toda ação administrativa vai para
   `platform_admin_audit_log`, imutável pela API. Ao estender essa área, mantenha
-  as duas coisas: leitura mínima e registro de quem fez.
+  as duas coisas: leitura mínima e registro de quem fez. O armazenamento do
+  `/admin` mostra só métricas e ids; nomes de projeto, edição, pasta e arquivo e
+  os envios por usuário saem só com sessão de suporte vigente naquela
+  organização, e cada leitura vai para a auditoria
+  (`admin_armazenamento_nomes`, 0063, ADR-0020).
 - **IA por organização** (ADR-0010, `/admin/ia`, `admin-ai`). Tabelas
   `ai_credentials`, `ai_org_settings`, `ai_usage_events`, `ai_model_prices`:
   `authenticated` não lê cifra nem escreve credenciais; owner/admin lê só
@@ -121,6 +125,15 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   menores e de patrocinador. A `report-view` assina cada uma por uma hora;
   teste em `supabase/tests/fotos_r2_relatorio.sql`.
   Embeds de redes sociais são montados pelo id validado, nunca pela URL crua.
+- **Arquivos do media kit** (Edge Function `media-kit`, 0062, ADR-0018).
+  Terceira superfície sem login. Recebe só o slug (formato validado);
+  projeto inexistente e não publicado dão o mesmo 404. A lista sai de
+  `media_kit_arquivos`, só `service_role`: o que a página mostra e nada
+  marcado com menores; do R2, foto só pelas versões `miniatura`/`exibicao`,
+  nunca o original. A função não aceita caminho, chave nem id de arquivo do
+  pedido e loga só o `code`. As URLs do R2 são assinadas em janela fixa
+  (início da hora, 2 horas), então despublicar encerra o acesso em até 2
+  horas. Teste em `supabase/tests/arquivos_publicos_r2.sql`.
 - **Mídia da edição no R2** (Edge Function `midia-r2`, ADR-0015). Assina URLs
   de envio e leitura do Cloudflare R2. Antes de assinar, lê a mídia com o
   token do usuário (sem linha visível pela RLS da 0049, sem URL), exige escrita
@@ -128,6 +141,31 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   banco. O tamanho gravado é o do HEAD no R2. `R2_SECRET_ACCESS_KEY` só no
   serviço `functions`, chave restrita ao bucket do ambiente. Roteiro de
   isolamento: `supabase/tools/testar-midia-r2.mjs` (só stack local).
+- **Demais arquivos no R2** (Edge Function `arquivos-r2`, 0056, BP-54.10,
+  ADR-0017). Cada arquivo de `stored_files` tem uma linha dona (contrato,
+  proposta, patrocinador, oportunidade, entrega, item de checklist, evento do
+  BrandTrack ou a organização). Ler exige ver a linha do arquivo com o token
+  do usuário, e a RLS só a mostra a membro que vê a linha dona (o portal do
+  patrocinador não lê). Enviar, continuar o envio e apagar exigem
+  `arquivo_pode_escrever` com o token do usuário: `SELECT ... FOR UPDATE`
+  na linha dona, que aplica as policies de UPDATE dela sem alterar nada.
+  Organização e caminho vêm da linha dona por gatilho; o tamanho é o do HEAD
+  no R2, e o que passa do limite da área é apagado. Só o servidor grava
+  `stored_files`. Teste em `supabase/tests/arquivos_r2.sql`; roteiro de
+  isolamento `supabase/tools/testar-arquivos-r2.mjs` (só stack local).
+  As tabelas donas guardam `r2:<id>` na coluna de caminho (0059, BP-54.11);
+  o gatilho só aceita arquivo da mesma área e do mesmo dono da linha, para
+  ninguém apontar (e depois apagar) o arquivo de outro registro. A
+  `report-view` assina evidência do R2 só da área `entregas`, da organização
+  do relatório e da própria entrega. `ler_varios` devolve só os ids que a RLS
+  mostra a quem chama. Os PDFs gerados (`generate-contract-pdf`,
+  `generate-proposal-pdf`, 0060) só são gravados depois de a função ler o
+  contrato ou a proposta com o token do usuário; o arquivo e o `pdf_path`
+  são gravados pela service role, com o id da linha lida, nunca do corpo.
+  Na `brandtrack-detect-image` (0061), a mídia do R2 é lida pela linha de
+  `stored_files` que a RLS do usuário mostra, e o quadro de evidência só é
+  gravado depois de `arquivo_pode_escrever` no projeto da mídia, com o token
+  do usuário.
 - **Limpeza de órfãos no R2** (Edge Function `limpar-r2-orfaos`, 0053). Sem
   usuário: aceita só o token de `r2_limpeza_config` (gerado no banco, lido
   pelo `service_role`, comparado sem atalho), e qualquer outra chamada leva

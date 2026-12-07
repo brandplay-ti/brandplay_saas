@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { SomenteLeitura } from "@/components/SomenteLeitura";
 import { mensagemDeErroDeGravacao } from "@/lib/permissoes";
+import { descartarArquivo, enviarArquivoR2, urlDoArquivo } from "@/lib/arquivosR2";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -125,12 +126,7 @@ export function SponsorTimeline({ sponsorId }: Props) {
     try {
       let attachment_url: string | null = null;
       if (file) {
-        const ext = file.name.split(".").pop();
-        const path = `${sponsorId}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("sponsor-interactions").upload(path, file);
-        if (upErr) throw upErr;
-        attachment_url = path;
+        attachment_url = await enviarArquivoR2({ area: "patrocinadores", recursoId: sponsorId, arquivo: file });
       }
 
       const { error } = await supabase.from("sponsor_interactions").insert({
@@ -147,7 +143,10 @@ export function SponsorTimeline({ sponsorId }: Props) {
         next_action_at: form.next_action_at
           ? new Date(form.next_action_at).toISOString() : null,
       });
-      if (error) throw error;
+      if (error) {
+        await descartarArquivo("sponsor-interactions", attachment_url);
+        throw error;
+      }
 
       toast.success("Interação registrada");
       setOpen(false);
@@ -175,9 +174,9 @@ export function SponsorTimeline({ sponsorId }: Props) {
   };
 
   const getAttachUrl = async (path: string) => {
-    const { data } = await supabase.storage.from("sponsor-interactions")
-      .createSignedUrl(path, 3600);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+    const url = await urlDoArquivo({ bucket: "sponsor-interactions", caminho: path, validade: 3600 });
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+    else toast.error("Não foi possível abrir o anexo");
   };
 
   const filtered = items.filter((i) =>

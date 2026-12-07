@@ -9,8 +9,8 @@ export function slugValido(valor: unknown): valor is string {
   return typeof valor === "string" && valor.length >= 3 && valor.length <= 80 && SLUG_RELATORIO.test(valor);
 }
 
-/** Buckets cujo arquivo a página pode mostrar por URL pública. */
-export const BUCKETS_PUBLICOS = ["property-media", "sponsor-logos", "org-logos"] as const;
+/** Buckets públicos do Storage antigo (até a BP-54.15): relatório e media kit. */
+export const BUCKETS_PUBLICOS = ["property-media", "sponsor-logos", "org-logos", "asset-photos"] as const;
 export type BucketPublico = (typeof BUCKETS_PUBLICOS)[number];
 
 function caminhoCodificado(path: string): string {

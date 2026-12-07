@@ -13,7 +13,9 @@
 #   manutencao   a mesma imagem do servico `backup` do stack, com outras
 #                tarefas: retencao (a unica coisa que apaga) e verificacao
 #                diaria. Le o repositorio direto do volume, sem passar pelo
-#                rest-server — e por isso precisa da senha de cifra.
+#                rest-server — e por isso precisa da senha de cifra. Tambem
+#                espelha o bucket de producao do Cloudflare R2 (ADR-0019),
+#                puxando com chave so leitura para o volume `espelho-r2`.
 
 name: ${COMPOSE_PROJECT_NAME:-brandplay-backup}
 
@@ -42,6 +44,7 @@ services:
     volumes:
       - repositorios:/repositorios
       - manutencao-estado:/estado
+      - espelho-r2:/espelho
     environment:
       TZ: ${BACKUP_TZ:-America/Sao_Paulo}
       # Caminho no volume = /<usuario do rest-server>/<repositorio>, o mesmo do
@@ -59,7 +62,17 @@ services:
       VERIFICACAO_IDADE_MAXIMA_HORAS: ${VERIFICACAO_IDADE_MAXIMA_HORAS:-26}
       VERIFICACAO_AMOSTRA: ${VERIFICACAO_AMOSTRA:-5%}
       VERIFICACAO_PING_URL: ${VERIFICACAO_PING_URL:-}
+      # Espelho do R2. Sem ESPELHO_R2_BUCKET, nada e agendado.
+      ESPELHO_R2_BUCKET: ${ESPELHO_R2_BUCKET:-}
+      ESPELHO_R2_ACCOUNT_ID: ${ESPELHO_R2_ACCOUNT_ID:-}
+      ESPELHO_R2_ACCESS_KEY_ID: ${ESPELHO_R2_ACCESS_KEY_ID:-}
+      ESPELHO_R2_SECRET_ACCESS_KEY: ${ESPELHO_R2_SECRET_ACCESS_KEY:-}
+      ESPELHO_CRON: ${ESPELHO_CRON:-0 3 * * *}
+      ESPELHO_RETENCAO_DIAS: ${ESPELHO_RETENCAO_DIAS:-90}
+      ESPELHO_MAX_APAGAR: ${ESPELHO_MAX_APAGAR:-1000}
+      ESPELHO_PING_URL: ${ESPELHO_PING_URL:-}
 
 volumes:
   repositorios: # os snapshots — e o que esta VPS existe para guardar
   manutencao-estado:
+  espelho-r2: # copia dos objetos do R2 de producao e as versoes antigas

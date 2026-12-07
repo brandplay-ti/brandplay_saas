@@ -9,10 +9,15 @@
 //   - usuário do portal do patrocinador do relatório, se publicado;
 //   - qualquer pessoa, se publicado no modo público. Aí a página sai sem foto
 //     marcada com menores e sem evidência de entrega (D10).
-// Fotos de duas origens (BP-7.16): a galeria do projeto, por URL pública, e as
-// fotos da edição no R2 marcadas para o relatório, por URL pré-assinada de uma
-// hora (`report_landing_fotos_r2`, 0052). O patrocinador só recebe URL de mídia
+// Fotos de duas origens (BP-7.16): a galeria do projeto e as fotos da edição
+// no R2 marcadas para o relatório, por URL pré-assinada de uma hora
+// (`report_landing_fotos_r2`, 0052). O patrocinador só recebe URL de mídia
 // do R2 por aqui, num relatório publicado da marca dele (D11).
+// Logos, capa e galeria do projeto que já estão no R2 (`r2:<id>`, 0062,
+// BP-54.13) saem por URL assinada em janela fixa (ADR-0018), só quando o
+// arquivo é da área e do dono esperados; a foto, só pelas versões
+// `exibicao` e `miniatura`, nunca pelo original. Os ainda no Storage antigo,
+// pela URL pública do bucket, até a migração (BP-54.15).
 // Relatório excluído responde 410 com a mensagem de indisponível. O resto,
 // 404, sem dizer se o endereço existe.
 //
@@ -25,9 +30,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.3";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.103.3/cors";
 import { logContexto } from "../_shared/observabilidade.ts";
 import { atualizarMetricasYoutube } from "../_shared/metricas_youtube.ts";
-import { comOrigemPublica, slugValido, urlPublica } from "../_shared/relatorio.ts";
-import { configDoAmbiente } from "../_shared/s3.ts";
+import { comOrigemPublica, slugValido, urlPublica, type BucketPublico } from "../_shared/relatorio.ts";
+import { configDoAmbiente, urlAssinada } from "../_shared/s3.ts";
+import { idDeArquivoR2 } from "../_shared/arquivos_r2.ts";
 import { assinarFotosDoR2, juntarFotos, lerFotosDoR2 } from "../_shared/fotos_do_relatorio.ts";
+import { assinarNaJanela, carregarIndice, idsDoR2, type LeitorDeArquivos } from "../_shared/arquivos_publicos.ts";
+import type { Area } from "../_shared/arquivos_r2.ts";
 
 const MENSAGEM_EXCLUIDO =
   "Este relatório não está mais disponível. Entre em contato com o responsável pela conta.";
@@ -58,6 +66,7 @@ interface Foto {
 }
 
 interface Contrapartida {
+  id: string;
   evidencias: { path: string; registrado_em: string | null }[];
   [campo: string]: unknown;
 }
@@ -175,56 +184,137 @@ Deno.serve(async (req) => {
     const fotosAssinadasDoR2 = cfgR2 ? await assinarFotosDoR2(cfgR2, fotosDoR2) : [];
 
     // Evidência de entrega mora em bucket privado: URL assinada de uma hora.
-    const evidencias = dados.contrapartidas.flatMap((c) => c.evidencias.map((e) => e.path));
+    // A do R2 (`r2:<id>`, 0059) só é assinada se o arquivo for da própria
+    // entrega listada, já enviado; a do Storage antigo, como antes.
     const assinadas = new Map<string, string>();
-    if (!publico && evidencias.length > 0) {
-      const { data: urls } = await admin.storage.from("delivery-evidence").createSignedUrls(evidencias, 3600);
-      for (const u of urls ?? []) {
-        if (u.path && u.signedUrl) assinadas.set(u.path, comOrigemPublica(u.signedUrl, base));
+    if (!publico) {
+      const doStorage: string[] = [];
+      const doR2 = new Map<string, string>();
+      for (const c of dados.contrapartidas) {
+        for (const e of c.evidencias) {
+          const id = idDeArquivoR2(e.path);
+          if (id) doR2.set(id, c.id);
+          else doStorage.push(e.path);
+        }
+      }
+      if (doStorage.length > 0) {
+        const { data: urls } = await admin.storage.from("delivery-evidence").createSignedUrls(doStorage, 3600);
+        for (const u of urls ?? []) {
+          if (u.path && u.signedUrl) assinadas.set(u.path, comOrigemPublica(u.signedUrl, base));
+        }
+      }
+      const cfgArquivos = doR2.size > 0 ? (cfgR2 ?? configDoAmbiente((nome) => Deno.env.get(nome))) : null;
+      if (cfgArquivos) {
+        const { data: arquivos } = await admin
+          .from("stored_files")
+          .select("id, resource_id, object_key")
+          .in("id", [...doR2.keys()])
+          .eq("area", "entregas")
+          .eq("organization_id", acesso.organization_id)
+          .eq("status", "enviado");
+        for (const f of (arquivos ?? []) as Array<{ id: string; resource_id: string; object_key: string }>) {
+          if (doR2.get(f.id) !== f.resource_id) continue;
+          const url = await urlAssinada(cfgArquivos, { metodo: "GET", chave: f.object_key, expiraEmSegundos: 3600, publica: true });
+          assinadas.set(`r2:${f.id}`, url);
+        }
       }
     }
 
+    // Logos, capa e galeria: R2 (0062) ou Storage antigo.
     const org = dados.organizacao;
+    const idsPublicos = idsDoR2([
+      org?.logo_path,
+      ...Object.values(org?.logos ?? {}),
+      dados.propriedade?.capa_path,
+      dados.patrocinador?.logo_path,
+      ...dados.patrocinadores.map((p) => p.logo_path),
+      ...dados.fotos.map((f) => f.path),
+    ]);
+    const cfgPublicos = idsPublicos.length > 0 ? (cfgR2 ?? configDoAmbiente((nome) => Deno.env.get(nome))) : null;
+    if (idsPublicos.length > 0 && !cfgPublicos) {
+      console.error("report-view: armazenamento não configurado; logos e fotos do R2 fora da página");
+    }
+    // Adaptador explícito: comparar o cliente do supabase-js 2.103 com o tipo
+    // estreito do `_shared` estoura a profundidade do TypeScript (TS2589).
+    const leitor: LeitorDeArquivos = {
+      from: (tabela) => ({
+        select: (colunas) => ({
+          in: (coluna, valores) => ({
+            eq: (c1, v1) => ({
+              eq: async (c2, v2) => {
+                const { data, error } = await admin.from(tabela).select(colunas).in(coluna, valores).eq(c1, v1).eq(c2, v2);
+                return { data: data as unknown[] | null, error };
+              },
+            }),
+          }),
+        }),
+      }),
+    };
+    const indice = await carregarIndice(leitor, acesso.organization_id, cfgPublicos ? idsPublicos : []);
+    const agora = new Date();
+    const assinar = (chave: string) => assinarNaJanela(cfgPublicos!, chave, agora);
+
+    /** Logo: o arquivo inteiro. */
+    const logo = async (path: string | null, area: Area, dono: string | null, bucket: BucketPublico) => {
+      if (!path) return null;
+      if (!path.startsWith("r2:")) return urlPublica(base, bucket, path);
+      const chaves = indice.chaves(path, area, dono);
+      return chaves ? await assinar(chaves.original) : null;
+    };
+    /** Foto: só as versões (a exibição na URL, a miniatura na miniatura). */
+    const foto = async (path: string | null) => {
+      if (!path) return null;
+      if (!path.startsWith("r2:")) {
+        return { url: urlPublica(base, "property-media", path, 1920), miniatura: urlPublica(base, "property-media", path, 720) };
+      }
+      const chaves = indice.chaves(path, "projetos", acesso.property_id);
+      const exibicao = chaves?.exibicao ?? chaves?.miniatura;
+      if (!exibicao) return null;
+      return { url: await assinar(exibicao), miniatura: await assinar(chaves?.miniatura ?? exibicao) };
+    };
+
+    const logosDaOrganizacao: Record<string, string> = {};
+    for (const [kind, path] of Object.entries(org?.logos ?? {})) {
+      const url = await logo(path, "marca", acesso.organization_id, "org-logos");
+      if (url) logosDaOrganizacao[kind] = url;
+    }
+    const fotosDaGaleria = [];
+    for (const { path, ...f } of dados.fotos) {
+      const urls = await foto(path);
+      if (urls) fotosDaGaleria.push({ ...f, ...urls });
+    }
+    const patrocinadores = [];
+    for (const p of dados.patrocinadores) {
+      patrocinadores.push({
+        id: p.id,
+        nome: p.nome,
+        cota: p.cota,
+        nivel: p.nivel,
+        logo_url: await logo(p.logo_path, "patrocinadores", p.id, "sponsor-logos"),
+      });
+    }
+
     const pagina = {
       relatorio: dados.relatorio,
       organizacao: org && {
         nome: org.nome,
         primaria: org.primaria,
         secundaria: org.secundaria,
-        logo_url: org.logo_path ? urlPublica(base, "org-logos", org.logo_path) : null,
-        logos: Object.fromEntries(
-          Object.entries(org.logos ?? {}).map(([kind, path]) => [kind, urlPublica(base, "org-logos", path)]),
-        ),
+        logo_url: await logo(org.logo_path, "marca", acesso.organization_id, "org-logos"),
+        logos: logosDaOrganizacao,
       },
       propriedade: dados.propriedade && {
         ...Object.fromEntries(Object.entries(dados.propriedade).filter(([k]) => k !== "capa_path")),
-        capa_url: dados.propriedade.capa_path
-          ? urlPublica(base, "property-media", dados.propriedade.capa_path, 1920)
-          : null,
+        capa_url: (await foto(dados.propriedade.capa_path))?.url ?? null,
       },
       patrocinador: dados.patrocinador && {
         id: dados.patrocinador.id,
         nome: dados.patrocinador.nome,
-        logo_url: dados.patrocinador.logo_path
-          ? urlPublica(base, "sponsor-logos", dados.patrocinador.logo_path)
-          : null,
+        logo_url: await logo(dados.patrocinador.logo_path, "patrocinadores", dados.patrocinador.id, "sponsor-logos"),
       },
-      patrocinadores: dados.patrocinadores.map((p) => ({
-        id: p.id,
-        nome: p.nome,
-        cota: p.cota,
-        nivel: p.nivel,
-        logo_url: p.logo_path ? urlPublica(base, "sponsor-logos", p.logo_path) : null,
-      })),
+      patrocinadores,
       momentos: dados.momentos,
-      fotos: juntarFotos(
-        dados.fotos.map(({ path, ...f }) => ({
-          ...f,
-          url: urlPublica(base, "property-media", path, 1920),
-          miniatura: urlPublica(base, "property-media", path, 720),
-        })),
-        fotosAssinadasDoR2,
-      ),
+      fotos: juntarFotos(fotosDaGaleria, fotosAssinadasDoR2),
       posts: dados.posts,
       indicadores: dados.indicadores,
       contrapartidas: dados.contrapartidas.map((c) => ({

@@ -24,7 +24,7 @@ conta segue os passos 1 a 4 nela e depois a seção
 | ----------- | -------------------------- | ------------------------------- | ---------------------------------------- |
 | local       | `brandplay-midia-dev`      | `http://localhost:8080`         | `docker/supabase/.env.r2-dev` (fora do Git) |
 | homologação | `brandplay-midia-hml`      | `https://teste.brandplay.com.br` | Dockploy, Compose do Supabase de hml     |
-| produção    | `brandplay-midia-producao` | `https://brandplay.com.br`      | Dockploy, Compose do Supabase de produção |
+| produção    | `brandplay-midia-prd`      | `https://brandplay.com.br`      | Dockploy, Compose do Supabase de produção |
 
 Um bucket e uma chave por ambiente. A chave de um ambiente nunca abre o bucket
 de outro, e o material de teste nunca se mistura com o de cliente. Dentro do
@@ -66,7 +66,9 @@ Depois de criar, em **Settings** do bucket:
 
 ### 3. CORS (repita por bucket)
 
-**Settings → CORS policy**, com a origem do ambiente da tabela:
+**Settings → CORS policy**, com a origem do ambiente da tabela. É o endereço
+do **portal** (`teste.brandplay.com.br`), não o da API do Supabase
+(`db.teste...`): quem fala com o R2 pela URL assinada é o navegador.
 
 ```json
 [
@@ -259,6 +261,63 @@ No fim apaga o que criou no banco (o objeto no armazenamento fica). Só roda
 contra `localhost`: ele usa a service role
 do `.env` local.
 
+Os demais arquivos (contrato, proposta, patrocinador, entrega, checklist,
+BrandTrack e marca, 0056) passam pela Edge Function `arquivos-r2`, com o mesmo
+bucket, as mesmas variáveis `R2_*` e o mesmo CORS. O roteiro dela é o mesmo
+molde, com os mesmos `--env` e `--api`:
+
+```bash
+npm run supabase:testar-arquivos
+```
+
+Ele envia um arquivo de patrocinador em 2 partes, lê, baixa, recusa um logo
+da marca maior que o limite pelo tamanho real, aborta, exclui (a chave vai para
+a fila de órfãos) e confere que um não membro, um financeiro e um comercial
+só fazem o que a linha dona deixa. Confere também a leitura em lote
+(`ler_varios`) e a referência `r2:<id>` gravada num documento do
+patrocinador (0059): aceita para o próprio patrocinador, recusada (409) para
+outro, e o arquivo apagado junto com o documento.
+
+Desde a BP-54.11, contrato, documento e interação do patrocinador, anexo de
+oportunidade, anexo da entrega e evidência do checklist sobem para o R2. A
+coluna de caminho guarda `r2:<id>`; caminho antigo continua lido do
+Supabase Storage até a migração (BP-54.15). Para saber de onde um arquivo vem,
+veja o prefixo da coluna.
+
+Desde a BP-54.12, os PDFs de contrato e de proposta também vão para o R2
+(`contracts.pdf_path`, `proposals.pdf_path`), e só o último de cada um fica
+guardado. Sem as `R2_*` no serviço `functions`, as duas funções de PDF
+respondem 503 ("armazenamento não configurado"): configure o R2 do ambiente
+antes de publicar.
+
+Desde a BP-54.14, a mídia do BrandTrack e os quadros de evidência de vídeo
+também vão para o R2 (área `brandtrack`, dono = projeto do BrandTrack). Mídia
+antiga continua lida do bucket `brandtrack-media` até a migração.
+
+Desde a BP-54.13 (ADR-0018), foto e vídeo do projeto, foto de ativo, logos
+(organização, patrocinador, marca do BrandTrack) e peças do kit de marca vão
+para o R2. O bucket continua **privado**: o media kit `/p/:slug` recebe as
+URLs da Edge Function pública `media-kit`, e a `report-view` assina logos,
+capa e galeria. Foto de projeto e de ativo sobe com as versões `miniatura`
+(720 px) e `exibicao` (1.920 px), geradas no navegador; a página pública só
+recebe as versões. As URLs de imagem são assinadas no início da hora, com
+validade de 2 horas, e o objeto é gravado com
+`Cache-Control: private, max-age=3600`. Os buckets antigos
+(`property-media`, `asset-photos`, `sponsor-logos`, `org-logos`) seguem lidos
+até a migração.
+
+Para conferir num ambiente, com um projeto publicado que tenha foto nova:
+
+```bash
+curl -s -X POST <API>/functions/v1/media-kit -H "Content-Type: application/json" -d '{"slug":"<slug>"}'
+curl -s -D - -o /dev/null "<uma url da resposta>" | grep -i cache-control
+```
+
+A resposta traz `galeria`, `ativos`, `patrocinadores` e `capa` com URLs do
+bucket do ambiente; o `GET` deve devolver o `Cache-Control` acima (no MinIO
+local já devolve; no R2 de verdade ainda não foi conferido, ver ADR-0018).
+Projeto despublicado dá 404.
+
 ### Envio pelo navegador (E2E)
 
 O envio da aba Material (BP-7.07) tem E2E próprio, que só roda com o MinIO de
@@ -354,9 +413,10 @@ nem muda a configuração do bucket):
   `functions` apontando para o bucket, passou nos 3 cenários: vídeo de 70 MiB
   em duas partes, foto com a versão de relatório e retomada depois de
   recarregar.
-- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem a política, o R2
-  responde 403 com `CORS not configured for this bucket`, e o envio pelo
-  navegador falha mesmo com a função assinando certo:
+- **CORS em outro bucket**: para ver se está valendo, faça um preflight. Sem
+  a política **ou com a origem fora dela**, o R2 responde 403 com a mesma
+  mensagem, `CORS not configured for this bucket`, e o envio pelo navegador
+  falha mesmo com a função assinando certo:
 
   ```bash
   curl -si -X OPTIONS -H "Origin: http://localhost:8080" \
@@ -364,11 +424,36 @@ nem muda a configuração do bucket):
     "https://<ACCOUNT_ID>.r2.cloudflarestorage.com/brandplay-midia-dev/x" | head -1
   ```
 
-- Os buckets e as chaves de `-hml` e `-producao` ficam para quando esses
-  ambientes forem ligados. O teste da chave de dev num bucket
-  `brandplay-midia-producao` deu 404, porque o bucket ainda não existe. Por
-  isso a restrição da chave a um único bucket não foi provada: confira quando
-  os outros buckets existirem.
+- Os buckets `brandplay-midia-hml` e `brandplay-midia-prd` foram criados em
+  2026-12-01. A **restrição da chave** foi conferida com a chave de dev:
+  PUT, GET e HEAD dão 200 no `-dev` e **403** no `-hml` e no `-prd`. A
+  primeira chave de dev, criada com escopo "All buckets", abria os três
+  buckets. Foi trocada e apagada.
+- CORS conferido por preflight em 2026-12-01: o `-hml` libera só
+  `https://teste.brandplay.com.br`, e o `-prd` só `https://brandplay.com.br`
+  e `https://www.brandplay.com.br`, com `GET`, `PUT` e `HEAD`. `localhost`,
+  o outro ambiente e uma origem qualquer recebem 403. O `ETag` exposto não
+  aparece no preflight (só na resposta do PUT, que exige a chave do bucket);
+  a política salva o inclui.
+- **A origem é a do portal, não a da API.** A primeira política dos dois
+  buckets usava `db.teste.brandplay.com.br` e `db.brandplay.com.br`, o
+  endereço do Supabase. Quem envia as partes ao R2 e lê o `ETag` é o
+  navegador, na página do portal; a `midia-r2` fala com o R2 de servidor para
+  servidor, sem CORS.
+- Falta conferir no painel o lifecycle do `-hml` e do `-prd` ("Abort
+  incomplete multipart uploads after 7 days").
+
+**Conferir a restrição de uma chave nova:** com a chave de um ambiente, um
+PUT assinado em outro bucket tem de dar **403**. 404 quer dizer que o bucket
+não existe, e 200 quer dizer que a chave não está restrita: troque-a na hora
+(seção "Trocar uma chave"), porque ela abre o material dos outros ambientes.
+
+## Backup
+
+O bucket de produção é espelhado todo dia na VPS de backup, com uma chave
+**Object Read only** só dele (ADR-0019). Criar essa chave, ligar o espelho e
+restaurar objetos: `docs/runbooks/backup-r2.md`. Ao trocar a chave do espelho,
+siga a seção abaixo trocando as `ESPELHO_R2_*` no Dockploy da VPS de backup.
 
 ## Trocar uma chave
 
@@ -380,6 +465,13 @@ nem muda a configuração do bucket):
 
 URLs já emitidas com a chave antiga param de valer quando ela é apagada. Por
 isso a troca é feita fora do horário de envio de material.
+
+## Migração dos arquivos antigos do Storage (BP-54.15)
+
+Os arquivos enviados antes das 0059–0062 saem dos buckets do Storage para o R2
+pela Edge Function `migrar-storage-r2`, operada pelo
+`supabase/tools/migrar-storage-r2.mjs`. Passo a passo, conferência e como
+desfazer: [migracao-storage-r2.md](migracao-storage-r2.md).
 
 ## Limpeza de objetos órfãos (BP-7.20)
 

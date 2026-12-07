@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ehArquivoR2 } from "@/lib/arquivosR2";
 import { useSponsorAccess } from "@/hooks/useSponsorAccess";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +22,11 @@ interface Property {
   public_cover_path: string | null;
 }
 
+// Capa ainda no bucket antigo abre pela URL pública. Depois da migração
+// (BP-54.15) a coluna tem `r2:<id>`, e o patrocinador não lê `stored_files`
+// (0056): o cartão fica sem capa, como um projeto que nunca teve.
 const coverUrl = (p: string | null) =>
-  p ? supabase.storage.from("property-media").getPublicUrl(p).data.publicUrl : null;
+  p && !ehArquivoR2(p) ? supabase.storage.from("property-media").getPublicUrl(p).data.publicUrl : null;
 
 /**
  * Relatórios de resultado publicados para os patrocinadores do usuário. A RLS

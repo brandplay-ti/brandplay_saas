@@ -23,6 +23,13 @@ describe("tituloDaPagina", () => {
     expect(tituloDaPagina("/dashboard/brandtrack/marcas-esperadas")).toBe("Marcas esperadas · BrandTrack · Brandplay");
   });
 
+  it("dá título às telas de armazenamento do admin", () => {
+    expect(tituloDaPagina("/admin/armazenamento")).toBe("Armazenamento · Admin da plataforma · Brandplay");
+    expect(tituloDaPagina("/admin/armazenamento/abc-123")).toBe(
+      "Armazenamento do cliente · Admin da plataforma · Brandplay",
+    );
+  });
+
   it("deixa o media kit público definir o próprio título", () => {
     expect(tituloDaPagina("/p/clube-x")).toBeNull();
   });
