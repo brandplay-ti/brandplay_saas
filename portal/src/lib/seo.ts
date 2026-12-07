@@ -100,7 +100,7 @@ export function lerSiteUrl(valor: string | undefined): string | null {
  */
 const AMBIENTES_PUBLICADOS = new Map<string, { nome: string; siteUrl: string | null }>([
   ["db.brandplay.com.br", { nome: "produção", siteUrl: "https://brandplay.com.br" }],
-  ["teste.db.brandplay.com.br", { nome: "homologação", siteUrl: null }],
+  ["db.teste.brandplay.com.br", { nome: "homologação", siteUrl: null }],
 ]);
 
 export function conferirAmbiente(supabaseUrl: string | undefined, siteUrl: string | null): void {

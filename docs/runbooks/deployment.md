@@ -7,7 +7,7 @@
 4. Faça o merge. O Dockploy publica o ambiente da branch (watch + autodeploy);
    ou dispare **Deploy (VPS)** no GitHub Actions.
 5. Health check (homologação: `teste.brandplay.com.br` e
-   `teste.db.brandplay.com.br`): `curl -fsS https://brandplay.com.br` e
+   `db.teste.brandplay.com.br`): `curl -fsS https://brandplay.com.br` e
    `curl -fsS https://db.brandplay.com.br/functions/v1/saude`.
    SEO (`docs/architecture/deployment.md`, "SEO"): em produção,
    `curl -fsS https://brandplay.com.br/robots.txt` termina em

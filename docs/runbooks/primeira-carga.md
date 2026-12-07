@@ -48,7 +48,7 @@ select to_regclass('storage.buckets') is not null as storage_pronto; -- esperado
 ## Caminho A — SQL Editor do Studio (sem SSH)
 
 O Studio de cada ambiente responde no domínio do Supabase
-(`https://db.brandplay.com.br`, `https://teste.db.brandplay.com.br`) atrás do basic
+(`https://db.brandplay.com.br`, `https://db.teste.brandplay.com.br`) atrás do basic
 auth do dashboard. O editor não executa shell, então gere a versão achatada:
 
 ```bash
@@ -184,7 +184,7 @@ E, de fora:
 npm run supabase:checar -- https://db.brandplay.com.br <ANON_KEY> --portal https://brandplay.com.br
 ```
 
-(Em homologação, `teste.db.brandplay.com.br` e `teste.brandplay.com.br`.)
+(Em homologação, `db.teste.brandplay.com.br` e `teste.brandplay.com.br`.)
 
 ## Depois da carga
 

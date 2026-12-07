@@ -47,7 +47,7 @@ Preencha o que for usar. Dá para rodar só a API, só o SSH ou só o Dockploy.
 
 ### API
 
-`SUPABASE_URL` é o `https://teste.db.brandplay.com.br` (o rótulo `teste` no
+`SUPABASE_URL` é o `https://db.teste.brandplay.com.br` (o rótulo `teste` no
 nome é o que o comando reconhece como homologação). `SUPABASE_ANON_KEY` é a
 chave pública daquele ambiente. Os nomes do Vite também valem:
 `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. Sem a linha

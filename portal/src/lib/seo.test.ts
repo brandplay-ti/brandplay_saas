@@ -29,7 +29,7 @@ describe("lerSiteUrl", () => {
 
 describe("conferirAmbiente", () => {
   const PRODUCAO = "https://db.brandplay.com.br";
-  const HOMOLOGACAO = "https://teste.db.brandplay.com.br";
+  const HOMOLOGACAO = "https://db.teste.brandplay.com.br";
 
   it("aceita produção com a URL de produção", () => {
     expect(() => conferirAmbiente(PRODUCAO, "https://brandplay.com.br")).not.toThrow();

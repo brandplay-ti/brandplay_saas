@@ -21,7 +21,7 @@ modo live. Nunca reaproveite chaves entre ambientes.
    do ambiente, variável `STRIPE_SECRET_KEY`.
 3. **Webhook**: Developers → Webhooks → Add endpoint:
    - URL: `https://db.brandplay.com.br/functions/v1/billing-webhook`
-     (homologação: `https://teste.db.brandplay.com.br/...`)
+     (homologação: `https://db.teste.brandplay.com.br/...`)
    - Eventos (mínimo):
 
      | Evento                                                   | Para quê                                        |
