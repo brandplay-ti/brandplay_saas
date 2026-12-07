@@ -75,6 +75,25 @@ function youtube(html: string, jsonNum: (key: string) => number | null): Stat {
   return out;
 }
 
+/**
+ * O X já entregou os números como JSON (`"followers_count"`). Hoje vêm num
+ * objeto JavaScript do perfil, sem aspas nas chaves
+ * (`followers:2400439,following:1201,...,tweets:106026`). Os posts são
+ * procurados no mesmo objeto, logo depois dos seguidores.
+ */
+function x(html: string, desc: string, jsonNum: (key: string) => number | null): Stat {
+  const out: Stat = {
+    followers: jsonNum('followers_count') ?? parseCount(desc.match(/([\d.,kmbKMB]+)\s*(?:followers|seguidores)/i)?.[1] ?? ''),
+    posts: jsonNum('statuses_count'),
+  };
+  const perfil = /[{,]followers:(\d+),following:\d+/.exec(html);
+  if (!perfil) return out;
+  out.followers ??= Number(perfil[1]);
+  const tweets = html.slice(perfil.index, perfil.index + 1500).match(/[{,]tweets:(\d+)[,}]/)?.[1];
+  out.posts ??= tweets ? Number(tweets) : null;
+  return out;
+}
+
 export function extract(network: Network, html: string): Stat {
   const desc = meta(html, 'og:description') || meta(html, 'description');
   let out: Stat = {};
@@ -104,8 +123,7 @@ export function extract(network: Network, html: string): Stat {
       (html.match(/([\d.,kmbKMB]+)\s*(?:followers|seguidores)/i)?.[1] ?? desc.match(/([\d.,kmbKMB]+)\s*(?:followers|seguidores)/i)?.[1]) ?? '',
     );
   } else if (network === 'x') {
-    out.followers = jsonNum('followers_count') ?? parseCount(desc.match(/([\d.,kmbKMB]+)\s*(?:followers|seguidores)/i)?.[1] ?? '');
-    out.posts = jsonNum('statuses_count');
+    out = x(html, desc, jsonNum);
   }
 
   if (out.followers == null) delete out.followers;

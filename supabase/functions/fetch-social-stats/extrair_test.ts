@@ -56,6 +56,23 @@ Deno.test('youtube: título de vídeo longe dos inscritos não conta como vídeo
   assertEquals(extract('youtube', html), { followers: 2_000 });
 });
 
+Deno.test('x: objeto do perfil sem aspas nas chaves', () => {
+  const html =
+    '$R[6]={affiliateLabelDescription:null,description:"Acharam que a zueira tinha acabado...",' +
+    'followers:2400439,following:1201,hasHighlights:!0,isBlueVerified:!0,name:"desimpedidos",' +
+    'screenName:"desimpedidos",tweets:106026,verifiedType:null}';
+  assertEquals(extract('x', html), { followers: 2_400_439, posts: 106_026 });
+});
+
+Deno.test('x: formato JSON antigo continua lido', () => {
+  assertEquals(extract('x', '{"followers_count":1234,"statuses_count":56}'), { followers: 1_234, posts: 56 });
+});
+
+Deno.test('linkedin: seguidores da og:description', () => {
+  const html = '<meta property="og:description" content="Google | 42.833.744 seguidores no LinkedIn. A problem...">';
+  assertEquals(extract('linkedin', html), { followers: 42_833_744 });
+});
+
 Deno.test('instagram: página de login, sem números', () => {
   assertEquals(extract('instagram', '<html><head><title>Instagram</title></head></html>'), {});
 });
