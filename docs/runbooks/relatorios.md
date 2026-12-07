@@ -17,6 +17,10 @@ Decisão: [ADR-0011](../adr/0011-relatorio-em-landing-page.md). Regras:
 
 Sem ela, tudo funciona; as métricas dos vídeos ficam só as digitadas.
 
+A mesma chave alimenta os inscritos e vídeos do canal no cadastro de
+patrocinador e de projeto (`fetch-social-stats`, `channels.list`). Sem ela, a
+função lê a página do canal, que o YouTube muda de formato sem aviso.
+
 1. No Google Cloud Console, crie (ou escolha) um projeto **por ambiente**.
 2. Ative a **YouTube Data API v3**.
 3. Credenciais → Criar chave de API. Em "Restrições da API", limite a chave à
@@ -33,8 +37,9 @@ Cota: a cota padrão é de 10.000 unidades por dia. Cada chamada
 `videos.list` custa 1 unidade e cobre até 50 vídeos; cada post é buscado no
 máximo uma vez por hora (`metrics_checked_at`). Um projeto com 200 vídeos
 visitada o dia todo gasta menos de 100 unidades por dia.
+Cada busca de canal no cadastro (`channels.list`) custa mais 1 unidade.
 
-A chave nunca vai para o portal nem para log: a função registra só o status
+A chave nunca vai para o portal nem para log: as funções registram só o status
 HTTP da resposta do Google.
 
 ## Instagram, Facebook e TikTok (ainda não ligados)

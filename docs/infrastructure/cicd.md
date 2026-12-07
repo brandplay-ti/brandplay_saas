@@ -52,7 +52,8 @@ testes uma única vez, com o Deno fixado na `v2.1.4` (a mesma da imagem
 `denoland/deno` usada localmente). Cobre a camada de IA (`_shared/ai/`), a cifra das chaves
 (`_shared/ai-crypto.ts`), a função `admin-ai`, as regras do prompt e da
 resposta do `estimate-activation-values` (`contexto.ts`) e as regras de busca de URL
-externa do `fetch-social-stats` (`busca.ts`), sem rede de
+externa, a leitura dos números da página (`extrair.ts`) e a consulta à API
+do YouTube (`youtube.ts`) do `fetch-social-stats`, sem rede de
 fornecedor nem banco. Bloqueante. As pastas são listadas uma a uma: o
 `create-organization/organization_rls_test.ts` precisa de stack e
 credenciais. Sem Deno instalado, rode localmente pela imagem:
