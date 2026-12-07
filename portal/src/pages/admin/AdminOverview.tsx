@@ -5,8 +5,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AccessSourceBadge } from "@/components/admin/AccessSourceBadge";
 import { StatTile } from "@/components/admin/StatTile";
 import { useAdminIaConsumo } from "@/hooks/useAdminAi";
+import { useAlertasDeArmazenamento } from "@/hooks/useArmazenamentoAdmin";
 import { useAdminClients, useAdminProjection, useAdminRevenue } from "@/hooks/usePlatformAdmin";
 import { formatBrl } from "@/lib/adminAi";
+import {
+  PERCENTUAL_DE_ALERTA,
+  rotuloDoUso,
+  rotuloDosProblemas,
+  separarAlertas,
+  type AlertaDeArmazenamento,
+} from "@/lib/armazenamentoAdmin";
 import { formatCents, formatDate, SUBSCRIPTION_STATUS_LABEL } from "@/lib/billing";
 import { summarizeClients, type AdminClient } from "@/lib/platformAdmin";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -37,6 +45,88 @@ const ListaDeClientes = ({ clientes, vazio, detalhe }: {
       ))}
     </ul>
   );
+
+const ListaDeAlertas = ({ alertas, vazio, detalhe }: {
+  alertas: AlertaDeArmazenamento[];
+  vazio: string;
+  detalhe: (a: AlertaDeArmazenamento) => string;
+}) =>
+  alertas.length === 0 ? (
+    <p className="py-4 text-sm text-muted-foreground">{vazio}</p>
+  ) : (
+    <ul className="divide-y">
+      {alertas.map((a) => (
+        <li key={a.organization_id}>
+          <Link
+            to={`/admin/armazenamento/${a.organization_id}`}
+            className="flex items-center justify-between gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{a.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{a.plan_name ?? "Sem plano"}</span>
+            </span>
+            <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{detalhe(a)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+
+/** Alertas de armazenamento (BP-54.20). Carregam à parte: um erro aqui não derruba a visão geral. */
+const AlertasDeArmazenamento = () => {
+  const alertas = useAlertasDeArmazenamento();
+
+  const conteudo = (lista: (s: ReturnType<typeof separarAlertas>) => JSX.Element) =>
+    alertas.isLoading ? (
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando alertas de armazenamento" />
+    ) : alertas.isError || !alertas.data ? (
+      <p className="py-4 text-sm text-destructive">Não foi possível carregar os alertas de armazenamento.</p>
+    ) : (
+      lista(separarAlertas(alertas.data))
+    );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-2">
+          <div>
+            <CardTitle className="text-base">Perto do limite de armazenamento</CardTitle>
+            <CardDescription>
+              A partir de {PERCENTUAL_DE_ALERTA}% do plano. No limite, novos envios ficam bloqueados.
+            </CardDescription>
+          </div>
+          <Link to="/admin/armazenamento" className="text-sm font-medium text-primary hover:underline shrink-0">
+            Ver armazenamento
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {conteudo((s) => (
+            <ListaDeAlertas
+              alertas={s.pertoDoLimite}
+              vazio={`Nenhum cliente acima de ${PERCENTUAL_DE_ALERTA}% do limite.`}
+              detalhe={rotuloDoUso}
+            />
+          ))}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Envios com erro</CardTitle>
+          <CardDescription>Arquivos com erro ou envios parados há mais de 24 horas.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {conteudo((s) => (
+            <ListaDeAlertas
+              alertas={s.comProblema}
+              vazio="Nenhum envio com erro ou parado."
+              detalhe={rotuloDosProblemas}
+            />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
 
 const AdminOverview = () => {
   const clientes = useAdminClients();
@@ -131,6 +221,8 @@ const AdminOverview = () => {
           icon={Wallet}
         />
       </div>
+
+      <AlertasDeArmazenamento />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-3">

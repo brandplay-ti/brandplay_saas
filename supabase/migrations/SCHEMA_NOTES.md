@@ -1787,3 +1787,18 @@ bloqueia o envio novo. Regras em `docs/business/armazenamento.md`, seção
   `manage-billing` recusa trocar para um plano cujo teto não comporta o uso.
 
 Teste: `supabase/tests/limite_armazenamento.sql`.
+
+## Alertas de armazenamento (0066, BP-54.20)
+
+- `admin_armazenamento_alertas(_percentual integer default 80)`: equipe da
+  plataforma (`platform_staff_require()`), `execute` só para `authenticated`.
+  Uma linha por organização que pede atenção: uso (`uso_bytes`, mesma conta
+  da 0065) a partir de `_percentual` do teto do plano com acesso
+  (`billing_access_plan`), ou mídia/arquivo em `erro`, ou objeto em
+  `enviando` há mais de 24 horas (mesmo critério da 0055, agora também em
+  `stored_files`). Devolve nome da organização e do plano, bytes, teto,
+  percentual e contagens; nada de nome de arquivo, projeto ou mensagem de
+  erro (D7). `_percentual` fora de 1..100 dá 22023.
+- A Visão geral do `/admin` (só superadmin) mostra os dois cartões.
+
+Teste: `supabase/tests/alertas_armazenamento.sql`.
