@@ -84,3 +84,55 @@ export const MOTIVO_DO_PLANO_B: Record<Exclude<Destino, { onde: "navegador" }>["
   sem_medicao: "Não foi possível medir a velocidade desta máquina com o arquivo.",
   tamanho: "Sozinho, o arquivo passa do que a máquina processa em 2 horas.",
 };
+
+/** Um vídeo escolhido, já medido, na ordem em que a pessoa quer enviar. */
+export type ItemParaPlanejar = {
+  chave: string;
+  destino: Destino;
+  /** Tempo de processamento na máquina (só para destino navegador). */
+  segundosEstimados: number | null;
+};
+
+export type PlanoDoEnvio = {
+  /** Processados nesta máquina agora: cabem juntos nas 2 horas (D5c). */
+  agora: string[];
+  /** Ficam para o próximo envio: passariam das 2 horas somados aos de cima. */
+  proximaVez: string[];
+  /** Sobem só o original; o processamento fica para o servidor (D5b). */
+  servidor: string[];
+  segundosAgora: number;
+};
+
+/**
+ * Quais vídeos esta máquina processa agora (BP-7.06, RF13). Na ordem dada,
+ * entra quem cabe no tempo que sobra das 2 horas; quem não cabe fica para o
+ * próximo envio, sem impedir que um menor, mais adiante, entre. Os que vão
+ * para o servidor não gastam tempo da máquina e sobem agora.
+ */
+export function planejarEnvio(itens: ItemParaPlanejar[], limiteSegundos = HORAS_POR_VEZ * 3600): PlanoDoEnvio {
+  const plano: PlanoDoEnvio = { agora: [], proximaVez: [], servidor: [], segundosAgora: 0 };
+  for (const item of itens) {
+    if (item.destino.onde !== "navegador" || item.segundosEstimados === null) {
+      plano.servidor.push(item.chave);
+      continue;
+    }
+    if (plano.segundosAgora + item.segundosEstimados <= limiteSegundos) {
+      plano.agora.push(item.chave);
+      plano.segundosAgora += item.segundosEstimados;
+    } else {
+      plano.proximaVez.push(item.chave);
+    }
+  }
+  return plano;
+}
+
+/** Duração para a tela: "1 h 5 min", "2 min 30 s", "40 s"; "—" sem valor. */
+export function formatarDuracao(segundos: number | null | undefined): string {
+  if (segundos === null || segundos === undefined || !Number.isFinite(segundos)) return "—";
+  const s = Math.round(segundos);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min ${s % 60} s`;
+  return `${s} s`;
+}

@@ -251,16 +251,34 @@ export type ResultadoDaSelecao = {
 };
 
 /**
- * A versão de relatório não é escolhida pela pessoa: nasce do original. A
- * impressão dela é a do original com este sufixo, para que escolher o
- * original de novo também retome a versão de relatório.
+ * Versões que não são escolhidas pela pessoa: nascem do original no navegador
+ * (relatório da foto, BP-7.09; análise, miniatura e sinais do vídeo, BP-7.08).
+ * A impressão delas é a do original com o sufixo da variante, para que
+ * escolher o original de novo também retome as versões geradas.
  */
+export const VARIANTES_GERADAS = ["relatorio", "analise", "miniatura", "sinais"] as const;
+export type VarianteGerada = (typeof VARIANTES_GERADAS)[number];
+
+export const impressaoDaVariante = (impressaoDoOriginal: string, variante: VarianteGerada) => `${impressaoDoOriginal}::${variante}`;
+
 export const SUFIXO_DO_RELATORIO = "::relatorio";
 
 /** Impressão do arquivo que a pessoa escolheu, para qualquer variante gerada dele. */
 export function impressaoBase(impressao: string): string {
-  return impressao.endsWith(SUFIXO_DO_RELATORIO) ? impressao.slice(0, -SUFIXO_DO_RELATORIO.length) : impressao;
+  for (const v of VARIANTES_GERADAS) {
+    const sufixo = `::${v}`;
+    if (impressao.endsWith(sufixo)) return impressao.slice(0, -sufixo.length);
+  }
+  return impressao;
 }
+
+/** Rótulo da variante para a tela; `null` no original. */
+export const ROTULO_DA_VARIANTE: Record<string, string> = {
+  relatorio: "versão do relatório",
+  analise: "versão de análise",
+  miniatura: "miniatura",
+  sinais: "sinais do vídeo",
+};
 
 /** Resumo da seleção para o aviso na tela. `null` quando não há o que dizer. */
 export function mensagemDaSelecao(r: ResultadoDaSelecao): { tipo: "sucesso" | "erro"; texto: string } | null {

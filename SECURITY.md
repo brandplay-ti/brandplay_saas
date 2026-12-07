@@ -138,7 +138,12 @@ pública. Descreva o cenário, os passos para reproduzir e o impacto potencial
   de envio e leitura do Cloudflare R2. Antes de assinar, lê a mídia com o
   token do usuário (sem linha visível pela RLS da 0049, sem URL), exige escrita
   no módulo `crm` ou `operacional` para enviar e usa só o caminho gravado no
-  banco. O tamanho gravado é o do HEAD no R2. `R2_SECRET_ACCESS_KEY` só no
+  banco. O tamanho gravado é o do HEAD no R2. As versões geradas no navegador
+  (análise, miniatura e sinais do vídeo, BP-7.08; relatório da foto) são
+  entrada não confiável (RNF5): só o tipo aceito para a variante e até o teto
+  de tamanho dela (`TETO_DA_VARIANTE` em `_shared/midia_r2.ts`), conferido no
+  HEAD ao concluir; acima disso o objeto é descartado. O conteúdo do `sinais`
+  (JSON) é validado por quem o lê, a análise da BP-7.12. `R2_SECRET_ACCESS_KEY` só no
   serviço `functions`, chave restrita ao bucket do ambiente. Roteiro de
   isolamento: `supabase/tools/testar-midia-r2.mjs` (só stack local).
 - **Demais arquivos no R2** (Edge Function `arquivos-r2`, 0056, BP-54.10,

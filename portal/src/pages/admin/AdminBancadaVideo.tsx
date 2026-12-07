@@ -10,17 +10,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { toast } from "sonner";
 import { formatarTamanho } from "@/lib/armazenamento";
 import { infoDaMaquina, medirArquivo, type InfoDaMaquina, type Medicao, type ResultadoDaBancada } from "@/lib/bancadaDeVideo";
-import { HORAS_POR_VEZ, MOTIVO_DO_PLANO_B } from "@/lib/capacidadeDeVideo";
-
-function duracao(segundos: number | null | undefined): string {
-  if (segundos === null || segundos === undefined || !Number.isFinite(segundos)) return "—";
-  const s = Math.round(segundos);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h} h ${m} min`;
-  if (m > 0) return `${m} min ${s % 60} s`;
-  return `${s} s`;
-}
+import { formatarDuracao as duracao, HORAS_POR_VEZ, MOTIVO_DO_PLANO_B } from "@/lib/capacidadeDeVideo";
 
 function fator(m: Medicao | null): string {
   if (!m) return "não medido";

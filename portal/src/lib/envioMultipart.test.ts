@@ -10,6 +10,7 @@ import {
   erroNoNomeDoArquivo,
   fatiar,
   impressaoBase,
+  impressaoDaVariante,
   impressaoDoArquivo,
   mensagemDaSelecao,
   mimeAceito,
@@ -268,6 +269,14 @@ describe("validações do arquivo", () => {
   it("a versão de relatório aponta para a impressão do original", () => {
     expect(impressaoBase(`capa.jpg::10::5${SUFIXO_DO_RELATORIO}`)).toBe("capa.jpg::10::5");
     expect(impressaoBase("capa.jpg::10::5")).toBe("capa.jpg::10::5");
+  });
+
+  it("vale para as versões geradas do vídeo (BP-7.08)", () => {
+    for (const v of ["analise", "miniatura", "sinais"] as const) {
+      expect(impressaoBase(impressaoDaVariante("gol.mp4::10::5", v))).toBe("gol.mp4::10::5");
+    }
+    // Um nome com "::" no meio não é sufixo de variante.
+    expect(impressaoBase("a::b.mp4::10::5")).toBe("a::b.mp4::10::5");
   });
 });
 

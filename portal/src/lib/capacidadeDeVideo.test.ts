@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinoDoArquivo, fatorDeVelocidade, limitePorVez, tempoEstimado } from "./capacidadeDeVideo";
+import { destinoDoArquivo, fatorDeVelocidade, formatarDuracao, limitePorVez, planejarEnvio, tempoEstimado } from "./capacidadeDeVideo";
 
 const GB = 1024 ** 3;
 
@@ -68,5 +68,57 @@ describe("destinoDoArquivo", () => {
   it("arquivo que sozinho passa do limite por vez vai para o plano B", () => {
     expect(destinoDoArquivo({ ...arquivo, tamanhoBytes: 50 * GB }, maquina)).toEqual({ onde: "plano_b", motivo: "tamanho" });
     expect(destinoDoArquivo({ ...arquivo, tamanhoBytes: 40 * GB }, maquina)).toEqual({ onde: "navegador" });
+  });
+});
+
+describe("planejarEnvio (BP-7.06, RF13)", () => {
+  const navegador = { onde: "navegador" } as const;
+  const servidor = { onde: "plano_b", motivo: "formato" } as const;
+
+  it("entra na ordem dada enquanto cabe nas 2 horas", () => {
+    const plano = planejarEnvio([
+      { chave: "a", destino: navegador, segundosEstimados: 3600 },
+      { chave: "b", destino: navegador, segundosEstimados: 3000 },
+      { chave: "c", destino: navegador, segundosEstimados: 1200 },
+    ]);
+    expect(plano.agora).toEqual(["a", "b"]);
+    expect(plano.proximaVez).toEqual(["c"]);
+    expect(plano.segundosAgora).toBe(6600);
+  });
+
+  it("um maior que não cabe não impede um menor, mais adiante, de entrar", () => {
+    const plano = planejarEnvio(
+      [
+        { chave: "a", destino: navegador, segundosEstimados: 50 },
+        { chave: "b", destino: navegador, segundosEstimados: 60 },
+        { chave: "c", destino: navegador, segundosEstimados: 40 },
+      ],
+      100,
+    );
+    expect(plano.agora).toEqual(["a", "c"]);
+    expect(plano.proximaVez).toEqual(["b"]);
+  });
+
+  it("os do servidor sobem agora e não gastam o tempo da máquina", () => {
+    const plano = planejarEnvio(
+      [
+        { chave: "a", destino: servidor, segundosEstimados: null },
+        { chave: "b", destino: navegador, segundosEstimados: 100 },
+        { chave: "c", destino: navegador, segundosEstimados: null },
+      ],
+      100,
+    );
+    expect(plano.servidor).toEqual(["a", "c"]);
+    expect(plano.agora).toEqual(["b"]);
+    expect(plano.proximaVez).toEqual([]);
+  });
+});
+
+describe("formatarDuracao", () => {
+  it("horas, minutos e segundos sem casas", () => {
+    expect(formatarDuracao(3_900)).toBe("1 h 5 min");
+    expect(formatarDuracao(150.4)).toBe("2 min 30 s");
+    expect(formatarDuracao(40)).toBe("40 s");
+    expect(formatarDuracao(null)).toBe("—");
   });
 });

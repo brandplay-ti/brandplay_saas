@@ -37,6 +37,7 @@ import {
   mimeDoObjeto,
   PedidoInvalido,
   statusDaMidiaAposEnvio,
+  tetoDaVariante,
   VALIDADE_ENVIO,
   VALIDADE_LEITURA,
   VALIDADE_SERVIDOR,
@@ -286,6 +287,14 @@ Deno.serve(async (req) => {
       const tamanho = Number(cabeca.headers.get("content-length"));
       if (!cabeca.ok || !Number.isSafeInteger(tamanho) || tamanho < 0) {
         throw new Falha(502, "Envio concluído, mas o armazenamento não informou o tamanho. Tente concluir de novo.");
+      }
+      // Versão gerada no navegador maior que o teto (RNF5): não fica. Apagar a
+      // linha põe a chave na fila de órfãos (0053), o único caminho que apaga
+      // objeto do R2; o navegador pode gerar e enviar de novo.
+      const teto = tetoDaVariante(objeto.variant);
+      if (teto !== null && tamanho > teto) {
+        await servidor.from("edition_media_objects").delete().eq("id", objeto.id);
+        throw new Falha(422, "A versão gerada passou do tamanho permitido e foi descartada.");
       }
 
       const { error } = await servidor

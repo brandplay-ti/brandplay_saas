@@ -43,11 +43,13 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useEnvioDeMidia", () => ({
   useEnvioDeMidia: () => ({
     envios: [],
+    preparos: [],
     adicionar: vi.fn(),
     pausar: vi.fn(),
     continuar: vi.fn(),
     cancelar: vi.fn(),
     remover: vi.fn(),
+    cancelarPreparo: vi.fn(),
     emAndamento: false,
   }),
 }));
