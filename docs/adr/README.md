@@ -21,6 +21,7 @@
 - 0019 Backup do Cloudflare R2 por espelho na VPS de backup (chave só leitura, versões por 90 dias; complementa a 0009)
 - 0020 Nomes do armazenamento no /admin só com sessão de suporte, cada leitura auditada (revisa o escopo da 0008)
 - 0021 Segunda cópia do backup do banco no Cloudflare R2 (repositório restic próprio, trava de 30 dias sem o índice; complementa a 0009)
+- 0022 Números das redes sociais no cadastro (YouTube pela API oficial, Instagram e Facebook por app da Meta, TikTok manual)
 
 Use `NNNN-titulo-curto.md`. Status possíveis: Proposed, Accepted, Superseded,
 Deprecated. Não apague decisões históricas; supersede-as com uma ADR nova que

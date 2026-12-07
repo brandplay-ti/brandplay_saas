@@ -1,7 +1,8 @@
 // Le seguidores e posts da pagina publica de uma rede social, para o
-// cadastro de patrocinador (`SponsorProfileFields`). YouTube vem da API
-// oficial quando ha `YOUTUBE_API_KEY` (`youtube.ts`); o resto, e o YouTube
-// sem chave, da pagina (`extrair.ts`).
+// cadastro de patrocinador e de projeto (`SponsorProfileFields`). YouTube vem
+// da API oficial quando ha `YOUTUBE_API_KEY` (`youtube.ts`); X, LinkedIn e o
+// YouTube sem chave, da pagina (`extrair.ts`). O que cada rede permite esta
+// na ADR-0022.
 //
 // Exige usuario logado e so busca URLs das proprias redes — ver `busca.ts`
 // para o porque (SSRF dentro da rede Docker do Supabase).
@@ -11,6 +12,10 @@ import { corsHeaders } from 'https://esm.sh/@supabase/supabase-js@2.103.3/cors';
 import { buscarPagina, isNetwork, type Network, urlPermitida } from './busca.ts';
 import { extract, type Stat } from './extrair.ts';
 import { buscarCanalYoutube } from './youtube.ts';
+
+// TikTok: sem API oficial para os números de um perfil qualquer, e a página
+// devolve um desafio anti-robô. Preenchimento manual (ADR-0022).
+const SO_MANUAL: ReadonlySet<Network> = new Set(['tiktok']);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -54,6 +59,10 @@ Deno.serve(async (req) => {
     const buscas: Promise<void>[] = [];
     for (const [k, v] of Object.entries(links as Record<string, unknown>)) {
       if (!isNetwork(k) || typeof v !== 'string') continue;
+      if (SO_MANUAL.has(k)) {
+        stats[k] = { error: 'sem busca automática para esta rede' };
+        continue;
+      }
       const url = urlPermitida(k, v.trim(), { aceitarHttp: true });
       if (!url) {
         stats[k] = { error: 'URL não permitida para esta rede' };
