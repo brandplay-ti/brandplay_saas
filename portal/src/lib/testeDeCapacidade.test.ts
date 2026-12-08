@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { InfoDoArquivo } from "./bancadaDeVideo";
-import { assinaturaDoFormato, descreverFormato, gravarMedicao, lerMedicoes, VALIDADE_DA_MEDICAO_DIAS } from "./testeDeCapacidade";
+import {
+  assinaturaDoFormato,
+  CHAVE_DAS_MEDICOES,
+  CHAVES_ANTIGAS,
+  descreverFormato,
+  gravarMedicao,
+  lerMedicoes,
+  VALIDADE_DA_MEDICAO_DIAS,
+} from "./testeDeCapacidade";
 
 const info = (extra: Partial<InfoDoArquivo> = {}): InfoDoArquivo => ({
   nome: "IMG_1.MOV",
@@ -59,5 +67,12 @@ describe("descreverFormato", () => {
 
   it("arquivo que não abre diz isso", () => {
     expect(descreverFormato(info({ video: null, erroDeLeitura: "x" }))).toBe("Arquivo que o navegador não abre");
+  });
+});
+
+describe("chave das medições", () => {
+  it("a chave nova descarta as medições feitas com o ícone girando (2026-12-08)", () => {
+    expect(CHAVE_DAS_MEDICOES).not.toBe("brandplay:capacidade-video");
+    expect(CHAVES_ANTIGAS).toContain("brandplay:capacidade-video");
   });
 });

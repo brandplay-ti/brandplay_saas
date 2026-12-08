@@ -329,7 +329,15 @@ E2E_MIDIA=1 E2E_SUPABASE_ANON_KEY=<ANON_KEY do .env> npm run test:e2e -- e2e/env
 
 Ele envia um arquivo de 70 MiB (duas partes), confere o tamanho gravado no
 banco, recarrega a página no meio de outro envio (aviso de saída) e retoma
-com o mesmo arquivo sem reenviar a parte que já subiu. Se o Node recusar
+com o mesmo arquivo sem reenviar a parte que já subiu. Com um vídeo de
+verdade de 6 s (`e2e/fixtures/jogo-curto.mp4`), confere também o caminho do
+navegador (BP-7.06, BP-7.08): o teste de capacidade manda processar nesta
+máquina, a mídia fica `pronto` com análise, miniatura e sinais, e os sinais
+gravados têm a troca de cena aos 3 s.
+
+Para medir um vídeo longo (memória, OPFS e tempo), há o
+`e2e/video-longo.spec.ts`, que só roda com `E2E_VIDEO_LONGO=<arquivo>`
+(procedimento em `docs/runbooks/bancada-de-video.md`). Se o Node recusar
 conexão em `localhost` (ECONNRESET), use `127.0.0.1` em `E2E_SUPABASE_URL` e
 em `VITE_PUBLIC_SUPABASE_URL`.
 

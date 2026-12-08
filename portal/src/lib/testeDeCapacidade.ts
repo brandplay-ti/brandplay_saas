@@ -19,7 +19,10 @@ import {
 } from "@/lib/bancadaDeVideo";
 import { destinoDoArquivo, formatarDuracao, limitePorVez, tempoEstimado, type Destino } from "@/lib/capacidadeDeVideo";
 
-export const CHAVE_DAS_MEDICOES = "brandplay:capacidade-video";
+// `:v2` (2026-12-08): as medições feitas com o ícone girando no diálogo
+// saíram até 3× mais lentas que a máquina; as da chave anterior são apagadas.
+export const CHAVE_DAS_MEDICOES = "brandplay:capacidade-video:v2";
+export const CHAVES_ANTIGAS = ["brandplay:capacidade-video"];
 
 /** Medição velha deixa de valer: a máquina e o navegador mudam. */
 export const VALIDADE_DA_MEDICAO_DIAS = 30;
@@ -75,6 +78,7 @@ function lerDoNavegador(): string | null {
 
 function gravarNoNavegador(valor: string) {
   try {
+    for (const antiga of CHAVES_ANTIGAS) localStorage.removeItem(antiga);
     localStorage.setItem(CHAVE_DAS_MEDICOES, valor);
   } catch {
     // Sem storage: mede de novo no próximo envio.
