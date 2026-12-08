@@ -44,6 +44,7 @@ import { BotaoDoGuiaDaTela, PainelDoGuiaDaTela } from "@/components/guia/PainelD
 import { useGuiaDaTela } from "@/hooks/useGuiaDaTela";
 import { AdicionarAtivoNaCota } from "@/components/property/AdicionarAtivoNaCota";
 import EditionMediaFolders from "@/components/property/EditionMediaFolders";
+import ExposicaoDeMarcaDaEdicao from "@/components/property/ExposicaoDeMarcaDaEdicao";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -2804,6 +2805,8 @@ export default function PropertyDetail() {
             podeEditar={podeEditarMaterial}
             acervo={raizComEdicoes ? "editar" : undefined}
           />
+          {/* BP-7.15: no projeto com edições, o material é acervo (sem jogo para medir). */}
+          {!raizComEdicoes && <ExposicaoDeMarcaDaEdicao propertyId={property.id} podeAnalisar={canWrite("operacional")} />}
           {property.parent_property_id && (
             <EditionMediaFolders
               propertyId={property.parent_property_id}

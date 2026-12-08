@@ -111,7 +111,10 @@ estender esse fluxo.
 - **Edge Functions de IA** (`ai-assistant`, `score-leads`, etc.) — usam a
   camada `_shared/ai/` (ADR-0010), não API de fornecedor direta. Confirme
   `organization_id` derivado do JWT/`organization_members`, nunca do body;
-  nunca logue prompt, resposta ou chave. **`admin-ai`** — só superadmin ativo;
+  nunca logue prompt, resposta ou chave. **`brandtrack-detect-image`**
+  (`acao: "estimar"`, BP-7.15) — escolhe a chave sem decifrar
+  (`chaveQueSeraUsada`) e devolve só escopo e fornecedor; o custo é lido de
+  `ai_usage_events` com o token do usuário (só owner/admin veem). **`admin-ai`** — só superadmin ativo;
   auditar em `platform_admin_audit_log`; resposta e auditoria só com `key_hint`.
   **`ia-chave-propria`** (ADR-0016) — só owner/admin ativo da organização,
   conferido com o token do usuário (o `organization_id` do corpo só escolhe);

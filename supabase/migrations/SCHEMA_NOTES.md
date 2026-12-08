@@ -1849,3 +1849,37 @@ Teste: `supabase/tests/alertas_armazenamento.sql`.
 - `admin_armazenamento_arquivos` (0055) é redefinida só para o filtro `tipo`
   aceitar `arquivo`; o resto do corpo é o mesmo. Os totais da 0055 e o uso da
   0065 já somavam tudo de `edition_media_objects`.
+
+## BrandTrack nos vídeos da edição (0068, BP-7.15)
+
+O vídeo da edição (0049) é analisado pelo BrandTrack sobre a versão de análise,
+sem tabela nova. Regras de negócio e suposições de amostragem em
+`docs/business/brandtrack-video.md`.
+
+- `brandtrack_media.edition_media_id` (FK `on delete set null`, índice único
+  parcial): uma linha de BrandTrack por vídeo da edição, no projeto do
+  BrandTrack da própria edição (`brandtrack_events.property_id`). Analisar de
+  novo reaproveita a linha e refaz as detecções.
+- `brandtrack_media.analyzed_until_seconds` (`>= 0`): até onde o vídeo já foi
+  analisado. A `brandtrack-detect-image` grava a cada quadro e zera no quadro
+  0; a tela retoma daqui.
+- Gatilho `trg_brandtrack_media_zz_edicao` (`security invoker`, depois do
+  `trg_brandtrack_media_org` da 0016): a mídia da edição precisa existir e
+  estar visível pela RLS da 0049 para quem grava (senão `23503`), ser `video`
+  e ser da mesma organização e edição do projeto do BrandTrack (`22023`).
+  A organização da linha vem da mídia; `media_type` vira `video`. Mídia de
+  BrandTrack sem `edition_media_id` segue como antes.
+- RLS sem mudança: padrão 1 (0005). Analisar exige o módulo operacional na
+  função.
+- A duração de cada detecção de vídeo passa a ser a que o navegador manda
+  (`duracao`, entrada não confiável presa a 0,5–30 s). Sem ela continua 2 s,
+  como no envio avulso do BrandTrack.
+
+Suposições:
+
+- Mídia da edição arquivada continua com a análise. Ela só sai da lista de
+  vídeos a analisar. A exposição já medida continua na soma da edição.
+- O vídeo apagado da edição (não há `DELETE` pela tela) deixa a linha do
+  BrandTrack com `edition_media_id` nulo, como mídia avulsa.
+
+Teste: `supabase/tests/brandtrack_video.sql`.

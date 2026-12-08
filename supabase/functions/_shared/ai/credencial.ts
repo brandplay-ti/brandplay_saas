@@ -32,6 +32,7 @@ import {
   exigeVisao,
   FORNECEDORES,
   type Fornecedor,
+  type Nivel,
   type PedidoDeIA,
   type RespostaDeIA,
 } from "./tipos.ts";
@@ -140,15 +141,17 @@ export interface DependenciasDaResolucao {
   lerAmbiente?: (nome: string) => string | undefined;
 }
 
-/** Escolhe a credencial e o modelo para o pedido da organização. */
-export async function resolverCredencial(
+/** Credencial escolhida, ainda sem decifrar a chave. */
+type Escolha =
+  | { origem: "linha"; linha: LinhaDeCredencial; dono: string | null; modelo: string; escopo: EscopoDaCredencial }
+  | { origem: "semente"; fornecedor: Fornecedor; chave: string; modelo: string; escopo: EscopoDaCredencial };
+
+async function escolherCredencial(
   organizacaoId: string,
-  pedido: PedidoDeIA,
-  deps: DependenciasDaResolucao,
-): Promise<CredencialResolvida> {
-  const chaves = deps.chavesMestras ?? (() => chavesMestrasDoAmbiente());
+  nivel: Nivel,
+  deps: Pick<DependenciasDaResolucao, "repositorio" | "lerAmbiente">,
+): Promise<Escolha> {
   const ler = deps.lerAmbiente ?? ((nome: string) => Deno.env.get(nome));
-  const nivel = exigeVisao(pedido) ? "visao" : pedido.nivel;
 
   const exclusiva = await deps.repositorio.ativaDaOrganizacao(organizacaoId);
   // Defesa em profundidade: a consulta já filtra, a cifra também amarra.
@@ -158,16 +161,7 @@ export async function resolverCredencial(
   let escopoDaPadrao: EscopoDaCredencial = "padrao";
   if (exclusiva) {
     const modelo = modeloDoNivel(modelosDaLinha(exclusiva), nivel);
-    if (modelo) {
-      return {
-        fornecedor: exclusiva.provider,
-        chave: await chaveDaLinha(exclusiva, organizacaoId, chaves),
-        modelo,
-        escopo: "exclusiva",
-        credencialId: exclusiva.id,
-        ultimoErro: exclusiva.last_error,
-      };
-    }
+    if (modelo) return { origem: "linha", linha: exclusiva, dono: organizacaoId, modelo, escopo: "exclusiva" };
     // Decisão Q4: falta a capacidade na exclusiva → esta chamada vai pela padrão.
     escopoDaPadrao = "via_padrao";
   }
@@ -179,14 +173,7 @@ export async function resolverCredencial(
     }
     const modelo = modeloDoNivel(modelosDaLinha(padrao), nivel);
     if (!modelo) throw new ErroDeIA("indisponivel", `chave padrão sem modelo para o nível ${nivel}`, false, "plataforma");
-    return {
-      fornecedor: padrao.provider,
-      chave: await chaveDaLinha(padrao, null, chaves),
-      modelo,
-      escopo: escopoDaPadrao,
-      credencialId: padrao.id,
-      ultimoErro: padrao.last_error,
-    };
+    return { origem: "linha", linha: padrao, dono: null, modelo, escopo: escopoDaPadrao };
   }
 
   const semente = sementeDoAmbiente(ler);
@@ -194,17 +181,69 @@ export async function resolverCredencial(
     const modelo = modeloDoNivel(semente.modelos, nivel);
     if (!modelo) throw new ErroDeIA("indisponivel", `semente sem modelo para o nível ${nivel}`, false, "plataforma");
     return {
+      origem: "semente",
       fornecedor: semente.fornecedor,
       chave: semente.chave,
       modelo,
       // A passagem da Q4 continua marcada como tal, mesmo vinda da semente.
       escopo: escopoDaPadrao === "via_padrao" ? "via_padrao" : "semente",
-      credencialId: null,
-      ultimoErro: null,
     };
   }
 
   throw new ErroDeIA("indisponivel", "nenhuma credencial de IA configurada (banco nem ambiente)", false, "plataforma");
+}
+
+/** Escolhe a credencial e o modelo para o pedido da organização. */
+export async function resolverCredencial(
+  organizacaoId: string,
+  pedido: PedidoDeIA,
+  deps: DependenciasDaResolucao,
+): Promise<CredencialResolvida> {
+  const chaves = deps.chavesMestras ?? (() => chavesMestrasDoAmbiente());
+  const nivel = exigeVisao(pedido) ? "visao" : pedido.nivel;
+  const escolha = await escolherCredencial(organizacaoId, nivel, deps);
+  if (escolha.origem === "semente") {
+    return {
+      fornecedor: escolha.fornecedor,
+      chave: escolha.chave,
+      modelo: escolha.modelo,
+      escopo: escolha.escopo,
+      credencialId: null,
+      ultimoErro: null,
+    };
+  }
+  return {
+    fornecedor: escolha.linha.provider,
+    chave: await chaveDaLinha(escolha.linha, escolha.dono, chaves),
+    modelo: escolha.modelo,
+    escopo: escolha.escopo,
+    credencialId: escolha.linha.id,
+    ultimoErro: escolha.linha.last_error,
+  };
+}
+
+/** Qual chave e modelo uma chamada usaria, sem decifrar nada (BP-7.15, RF14). */
+export interface ChaveQueSeraUsada {
+  escopo: EscopoDaCredencial;
+  fornecedor: Fornecedor;
+  modelo: string;
+}
+
+/**
+ * Para mostrar antes de começar uma análise. Mesma escolha da
+ * `resolverCredencial`, mas a chave não é decifrada nem devolvida.
+ */
+export async function chaveQueSeraUsada(
+  organizacaoId: string,
+  nivel: Nivel,
+  deps: Pick<DependenciasDaResolucao, "repositorio" | "lerAmbiente">,
+): Promise<ChaveQueSeraUsada> {
+  const escolha = await escolherCredencial(organizacaoId, nivel, deps);
+  return {
+    escopo: escolha.escopo,
+    fornecedor: escolha.origem === "semente" ? escolha.fornecedor : escolha.linha.provider,
+    modelo: escolha.modelo,
+  };
 }
 
 // ─── Chamada com nova tentativa ──────────────────────────────────────

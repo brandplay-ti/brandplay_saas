@@ -7,6 +7,7 @@ import { assert, assertEquals, assertRejects } from "https://deno.land/std@0.224
 import { type ChavesMestras, cifrarChave } from "../ai-crypto.ts";
 import {
   chamarComCredencial,
+  chaveQueSeraUsada,
   type CredencialResolvida,
   ESPERAS_ENTRE_TENTATIVAS,
   type LinhaDeCredencial,
@@ -138,6 +139,30 @@ Deno.test("Q4: exclusiva sem modelo de visão → só a chamada com imagem vai p
   // Padrão também sem visão: não há quem atenda.
   const nenhum = new RepositorioFalso({ [ORG_A]: exclusiva }, await linha(null, CHAVE_PADRAO, { model_visao: null }));
   assertEquals((await erroDe(resolver(nenhum, ORG_A, comImagem))).codigo, "indisponivel");
+});
+
+Deno.test("chaveQueSeraUsada: mesma escolha da resolução, sem decifrar nem devolver a chave (BP-7.15)", async () => {
+  const semVisao = await linha(ORG_A, CHAVE_A, { provider: "anthropic", model_visao: null });
+  const comVisao = await linha(ORG_A, CHAVE_A, { provider: "gemini" });
+  const padrao = await linha(null, CHAVE_PADRAO);
+
+  // Exclusiva com visão: a da organização.
+  const exclusiva = await chaveQueSeraUsada(ORG_A, "visao", { repositorio: new RepositorioFalso({ [ORG_A]: comVisao }, padrao), lerAmbiente: semAmbiente() });
+  assertEquals(exclusiva, { escopo: "exclusiva", fornecedor: "gemini", modelo: "m-visao" });
+  assert(!JSON.stringify(exclusiva).includes(CHAVE_A));
+
+  // Exclusiva sem visão: a padrão, marcada via_padrao (Q4).
+  const q4 = await chaveQueSeraUsada(ORG_A, "visao", { repositorio: new RepositorioFalso({ [ORG_A]: semVisao }, padrao), lerAmbiente: semAmbiente() });
+  assertEquals(q4, { escopo: "via_padrao", fornecedor: "openai", modelo: "m-visao" });
+
+  // Linha que não decifra não importa aqui: nada é decifrado.
+  const copiada = await linha(ORG_A, CHAVE_A, {}, ORG_B);
+  const semDecifrar = await chaveQueSeraUsada(ORG_A, "visao", { repositorio: new RepositorioFalso({ [ORG_A]: copiada }, null), lerAmbiente: semAmbiente() });
+  assertEquals(semDecifrar.escopo, "exclusiva");
+
+  // Sem nada configurado: o mesmo erro da resolução.
+  const vazio = new RepositorioFalso({}, null);
+  assertEquals((await erroDe(chaveQueSeraUsada(ORG_A, "visao", { repositorio: vazio, lerAmbiente: semAmbiente() }))).codigo, "indisponivel");
 });
 
 Deno.test("credencial de um cliente nunca serve para outro, e falha da exclusiva não cai na padrão", async () => {
