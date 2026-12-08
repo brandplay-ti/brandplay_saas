@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Cpu, Gauge, Loader2, Video } from "lucide-react";
+import { Copy, Cpu, Gauge, Video } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -156,7 +156,9 @@ const AdminBancadaVideo = () => {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void medir()} disabled={arquivos.length === 0 || etapa !== null}>
-              {etapa ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Video className="mr-2 h-4 w-4" aria-hidden />}
+              {/* Sem animação durante a medição: ícone girando disputa a GPU
+                  com o codificador e falseia a velocidade (TesteDeCapacidade). */}
+              {etapa ? <Gauge className="mr-2 h-4 w-4" aria-hidden /> : <Video className="mr-2 h-4 w-4" aria-hidden />}
               Medir {arquivos.length > 0 ? `${arquivos.length} arquivo(s)` : ""}
             </Button>
             <Button variant="outline" onClick={() => void copiar()} disabled={resultados.length === 0}>

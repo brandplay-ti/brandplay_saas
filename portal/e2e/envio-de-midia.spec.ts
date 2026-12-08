@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { anonKey, apagarProjeto, criarProjeto, entrar, lerTabela, sessaoDoOwner, type Sessao } from "./helpers/midiaDaEdicao";
+import { anonKey, apagarProjeto, criarProjeto, entrar, lerTabela, sessaoDoOwner, supabaseUrl, type Sessao } from "./helpers/midiaDaEdicao";
 
 // Envio do material da edição pelo navegador (BP-7.07) contra o Supabase local
 // com o MinIO no papel do R2 (`npm run supabase:midia`, ADR-0015). Sem o
@@ -10,6 +11,8 @@ import { anonKey, apagarProjeto, criarProjeto, entrar, lerTabela, sessaoDoOwner,
 const MiB = 1024 * 1024;
 // 70 MiB: duas partes (64 MiB + 6 MiB), o menor arquivo que exercita o multipart.
 const TAMANHO = 70 * MiB;
+// Vídeo curto de verdade, gerado com o ffmpeg (ver e2e/fixtures/README.md).
+const VIDEO_CURTO = fileURLToPath(new URL("./fixtures/jogo-curto.mp4", import.meta.url));
 
 test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
   test.skip(!anonKey, "precisa de E2E_SUPABASE_ANON_KEY (ou VITE_PUBLIC_SUPABASE_ANON_KEY) do stack local");
@@ -82,6 +85,64 @@ test.describe("Material da edição — envio pelo navegador (BP-7.07)", () => {
 
     await envios.getByRole("button", { name: "Limpar enviados" }).click();
     await expect(envios).toBeHidden();
+  });
+
+  // Vídeo de verdade (BP-7.06, BP-7.08): H.264 640x360 de 6 s, com uma troca
+  // de cena em 3 s (azul liso → padrão de teste) e um tom de 440 Hz. O
+  // navegador decodifica, então o teste de capacidade manda processar aqui, e
+  // a mídia só fica pronta com análise, miniatura e sinais no armazenamento.
+  test("vídeo processado nesta máquina sobe com análise, miniatura e sinais (BP-7.06, BP-7.08)", async ({ page, request }) => {
+    await entrar(page);
+    const card = await abrirMaterial(page);
+
+    await card.getByLabel("Escolher arquivos para enviar").setInputFiles(VIDEO_CURTO);
+    const dialogo = page.getByRole("dialog", { name: "Teste dos vídeos nesta máquina" });
+    await expect(dialogo.getByText(/Processa nesta máquina, cerca de/)).toBeVisible({ timeout: 30_000 });
+    await dialogo.getByRole("button", { name: "Enviar 1 arquivo" }).click();
+    await expect(dialogo).toBeHidden();
+
+    await expect(card.getByRole("listitem").filter({ hasText: "jogo-curto.mp4" }).getByText("Pronto", { exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+
+    const [midia] = await lerTabela<{ id: string; status: string }>(request, sessao, "edition_media", {
+      select: "id,status",
+      property_id: `eq.${edicao}`,
+    });
+    expect(midia.status).toBe("pronto");
+    const objetos = await lerTabela<{ variant: string; status: string; mime_type: string; size_bytes: number }>(
+      request,
+      sessao,
+      "edition_media_objects",
+      { select: "variant,status,mime_type,size_bytes", media_id: `eq.${midia.id}`, order: "variant" },
+    );
+    expect(objetos.map((o) => `${o.variant}:${o.status}:${o.mime_type}`)).toEqual([
+      "analise:enviado:video/mp4",
+      "miniatura:enviado:image/jpeg",
+      "original:enviado:video/mp4",
+      "sinais:enviado:application/json",
+    ]);
+    expect(objetos.every((o) => o.size_bytes > 0)).toBe(true);
+
+    // Os sinais gravados no armazenamento: duração, a troca de cena perto de
+    // 3 s e a energia do áudio por segundo.
+    const leitura = await request.post(`${supabaseUrl}/functions/v1/midia-r2`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${sessao.token}` },
+      data: { acao: "ler", media_id: midia.id, variante: "sinais" },
+    });
+    expect(leitura.ok(), `ler sinais: ${await leitura.text()}`).toBeTruthy();
+    const { url } = (await leitura.json()) as { url: string };
+    const sinais = (await (await request.get(url)).json()) as {
+      versao: number;
+      origem: string;
+      duracaoSegundos: number;
+      cenas: { trocas: Array<{ t: number }> };
+      audio: { dbfs: number[] } | null;
+    };
+    expect(sinais).toMatchObject({ versao: 1, origem: "navegador" });
+    expect(sinais.duracaoSegundos).toBeCloseTo(6, 0);
+    expect(sinais.cenas.trocas.some((troca) => Math.abs(troca.t - 3) <= 0.5)).toBe(true);
+    expect(sinais.audio?.dbfs.length).toBeGreaterThanOrEqual(5);
   });
 
   test("foto sobe com a versão de relatório e fica pronta (BP-7.09)", async ({ page, request }) => {

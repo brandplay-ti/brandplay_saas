@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cpu, Loader2, Server, Timer } from "lucide-react";
+import { Cpu, Gauge, Server, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -136,7 +136,11 @@ export const DialogoDeCapacidade = ({ videos, outros, aoConfirmar, aoCancelar }:
                     <p className="flex items-center gap-1.5 text-sm" data-testid="destino-do-video">
                       {!r ? (
                         <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Testando…
+                          {/* Sem animação: um ícone girando sobre o fundo do diálogo
+                              faz o navegador redesenhar a tela a cada quadro e
+                              disputa a GPU com o codificador. Medido em 2026-12-08:
+                              a medição caía de ~6× para ~1,8× o tempo real. */}
+                          <Gauge className="h-3.5 w-3.5" aria-hidden /> Testando…
                         </>
                       ) : !linha.marcado ? (
                         <span className="text-muted-foreground">Não vai neste envio</span>

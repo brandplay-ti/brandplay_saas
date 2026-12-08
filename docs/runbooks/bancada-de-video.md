@@ -77,6 +77,10 @@ Leitura com cuidado:
   decodificação variar de 14× a 22×. O gargalo parece ser a codificação H.264
   em 480p, não a leitura. Isso precisa ser confirmado com as amostras reais e
   em outras máquinas antes de calibrar a BP-7.06.
+- **Revisto em 2026-12-08:** essa medição foi feita com o ícone do botão
+  girando, e a animação deixa a versão de análise até 3× mais lenta (ver
+  "Animação durante a medição"). Os ~2,5× desta tabela estão subestimados e
+  precisam ser refeitos.
 
 ## Primeira pasta real de cliente (2026-12-06)
 
@@ -94,7 +98,7 @@ máquina"):
 
 - cada vídeo é inspecionado e, para cada formato novo (contêiner, codec,
   resolução, quadros por segundo), mede ~10 s da versão de análise. A medição
-  fica no `localStorage` (`brandplay:capacidade-video`) por 30 dias e por
+  fica no `localStorage` (`brandplay:capacidade-video:v2`) por 30 dias e por
   navegador;
 - o diálogo mostra onde cada vídeo será processado: nesta máquina (com o tempo
   estimado), no servidor (com o motivo de `MOTIVO_DO_PLANO_B`) ou no próximo
@@ -130,8 +134,56 @@ Achado corrigido: a versão de análise fixava a altura em 480, e o vídeo em p�
 saía 270×480. Agora o lado menor fica em 480 (`tamanhoDaAnalise`), e a
 bancada mede com o mesmo tamanho.
 
-Falta conferir com um arquivo longo (dezenas de minutos), para ver a memória
-e o OPFS em arquivo grande.
+### Vídeo longo (2026-12-08)
+
+Arquivo sintético gerado com o ffmpeg, fora do repositório: MP4, 1,5 GB,
+40 min, H.264 1080p a 30 fps, ~5 Mbps, com mudança de cor a cada 45 s e o
+volume do áudio alternando a cada 30 s. Medido pelo `e2e/video-longo.spec.ts`
+(Chrome instalado, com janela, Windows com 12 núcleos e 16 GB), contra o stack
+local com o MinIO:
+
+| | |
+| --- | --- |
+| Teste de capacidade | 4 s; destino "nesta máquina"; estimativa de 7 min 24 s |
+| Preparo até `pronto` | 6 min 31 s (o original de 1,5 GB subiu ao MinIO local no primeiro minuto) |
+| Memória JS | entre 48 e 124 MB durante o preparo; pico de 291 MB no começo do envio da versão de análise (as partes de 64 MiB passam pela memória), e não cresce com a duração |
+| OPFS | cresce até 68 MB (a versão de análise) e volta a 0 depois do envio |
+| Versão de análise | 68 MB (22× menor que o original) |
+| Miniatura e sinais | 14 KB e 16 KB; 53 trocas de cena (as 53 mudanças de cor) e 2.401 s de energia do áudio |
+
+Para repetir com outro arquivo (um `IMG_####.MOV` real, por exemplo):
+
+```bash
+E2E_MIDIA=1 E2E_VIDEO_LONGO=/caminho/do/video.mp4 E2E_CANAL=chrome   E2E_SUPABASE_ANON_KEY=<ANON_KEY do .env>   npx playwright test e2e/video-longo.spec.ts --project=chromium --headed
+```
+
+A medição sai no terminal e no anexo `medicao.json` do teste.
+
+### Animação durante a medição (2026-12-08)
+
+Na primeira rodada do vídeo longo, o diálogo estimou **42 min** para um
+preparo que levou 6 min 31 s. A medição de 10 s rodava com o ícone de
+"Testando…" girando, e, na mesma página e no mesmo arquivo:
+
+| Onde a medição rodou | Fator (vídeo / tempo) |
+| --- | --- |
+| Diálogo, com o ícone girando | 1,8× |
+| Diálogo, com o ícone parado | 5,7× |
+| Fora do diálogo, com e sem o diálogo aberto | 5,5× a 6,4× |
+| Preparo inteiro do arquivo (análise, miniatura e sinais) | 6,1× |
+
+A thread principal ficou ociosa durante a medição lenta: o gargalo é a GPU.
+Uma animação contínua por cima do fundo do diálogo obriga o navegador a
+redesenhar a tela a cada quadro, disputando a GPU com o codificador e com o
+redimensionamento do vídeo. Por isso:
+
+- nada anima no diálogo nem na bancada (`/admin/bancada-video`) enquanto a
+  medição roda; um teste do `TesteDeCapacidade` falha se voltar a ter
+  `animate-*`;
+- as medições salvas antes da correção foram descartadas (chave
+  `brandplay:capacidade-video:v2`);
+- a tabela da primeira medição (2026-11-30) foi feita com o botão girando e
+  precisa ser refeita.
 
 ## O que falta para fechar a BP-7.02
 
@@ -139,6 +191,7 @@ e o OPFS em arquivo grande.
   de peça pronta), e amostras de outros clientes, se houver câmera
   profissional (D14).
 - Medição nas três máquinas, com os JSONs guardados.
+- Refazer os sintéticos de 2026-11-30, agora sem animação na bancada.
 - ProRes e MXF: o Mediabunny lê ProRes em MOV (a decodificação depende do
   navegador ou de uma extensão em WASM, avaliada à parte) e não lê MXF. Com a
   bancada, isso fica medido em vez de suposto.
