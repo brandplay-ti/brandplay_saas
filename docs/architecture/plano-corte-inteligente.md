@@ -94,9 +94,17 @@ categoria válida conta como "não marcou nada".
   versão precisa levar áudio mono de baixa taxa.
 - **Preço não está no banco.** `ai_model_prices` é cadastrada pelo
   superadmin; o spike lê o preço do ambiente para não fixar valor no código.
-- O material real do SCP 2026 é de celular, vertical, HEVC 4K; a maior parte
-  do vídeo da pasta é peça pronta (comercial de patrocinador, LED), não jogo
-  (`docs/business/material-do-evento.md`). Peça pronta não é caso de corte.
+- O material real do SCP 2026 é de celular, vertical, HEVC (1080p e 4K); a
+  maior parte do vídeo da pasta é peça pronta (comercial de patrocinador,
+  LED, publicação), não jogo (`docs/business/material-do-evento.md`). Peça
+  pronta não é caso de corte. O bruto que existe está nos briefings: clipes
+  curtos (12 a 64 s) de comemoração, jogo, torcida, vestiário e entrevista.
+- **Clipe de celular é um plano só.** Nos 8 clipes da amostra houve uma
+  troca de cena no total: o trecho sai só do teto de 30 s, e a troca de cena
+  quase não ajuda a cortar nem a pontuar. No bruto de celular, quem separa os
+  momentos é o áudio e o próprio arquivo (cada clipe já é um momento). O
+  spike mede se trechos de até 30 s são finos o bastante; se não, a BP-7.12
+  precisa cortar por pico de áudio ou por janela menor.
 
 ## Patente US 11,025,985
 
@@ -129,8 +137,10 @@ por advogado de patentes.
 
 ## O que falta medir
 
-- [ ] Rótulo da equipe em vídeo de jogo do SCP 2026 (futebol). A pasta tem
-      pouco bruto de jogo; a escolha dos vídeos está no card do Plane.
+- [ ] Rótulo da equipe na amostra do SCP 2026 (futebol): 8 clipes de
+      celular dos briefings, 5 min 11 s, 14 trechos (`IMG_0114`, `3353`,
+      `5958`, `6187`, `7318`, `7499`, `9018`, `9978`), escolhidos pela
+      miniatura para cobrir as categorias.
 - [ ] Um segundo esporte, antes de fechar o spike (decisão do usuário em
       2026-12-08: começar só com o SCP 2026).
 - [ ] Chave do Gemini em `AVALIAR_IA_GEMINI_KEY` no `docker/supabase/.env`

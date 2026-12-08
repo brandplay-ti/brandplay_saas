@@ -38,9 +38,10 @@ P=supabase/tools/corte-inteligente/saida/<vídeo>
 # 1. Versão de análise, sinais, trechos e a página de rótulo
 npx vite-node supabase/tools/corte-inteligente/preparar.ts -- <video>
 
-# 2. A equipe abre "$P"/rotular.html no navegador, escolhe o mesmo
-#    vídeo no computador (ele não sai da máquina), marca as categorias de cada
-#    trecho e baixa o CSV para a mesma pasta.
+# 2. A equipe abre saida/indice.html (link para a página de cada vídeo) ou
+#    "$P"/rotular.html, escolhe o mesmo vídeo no computador (ele não sai da
+#    máquina; se o original HEVC não tocar, o analise.mp4 da pasta), marca as
+#    categorias de cada trecho e baixa o CSV para a pasta do vídeo.
 
 # 3. Classificação pelo modelo (retoma de onde parou)
 npx vite-node supabase/tools/corte-inteligente/classificar.ts -- "$P" --esporte futebol --marcas "Marca A,Marca B"
@@ -49,6 +50,8 @@ npx vite-node supabase/tools/corte-inteligente/classificar.ts -- "$P" --sem-audi
 
 # 4. Relatório por classificação: relatorio-*.md na pasta
 npx vite-node supabase/tools/corte-inteligente/avaliar.ts -- "$P"
+# Vários vídeos de uma edição, somados (relatório em saida/):
+npx vite-node supabase/tools/corte-inteligente/avaliar.ts -- supabase/tools/corte-inteligente/saida/IMG_*
 ```
 
 Com `--todos`, o relatório traz dois cenários: só os candidatos dos sinais

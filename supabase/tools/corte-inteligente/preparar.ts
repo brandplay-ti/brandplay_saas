@@ -13,7 +13,7 @@
 // versão de análise leva o áudio, para o spike medir o modelo com e sem som
 // (a do produto é sem áudio).
 
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   AMOSTRAS_POR_SEGUNDO,
@@ -23,8 +23,8 @@ import {
   montarSinais,
 } from "../../../portal/src/lib/sinaisDeVideo.ts";
 import { pontuarTrechos, trechosDoVideo } from "../../functions/_shared/corte/candidatos.ts";
-import { emBlocos, gravarJson, pastaDoVideo, rodar, sondar } from "./comum.ts";
-import { paginaDeRotulo } from "./pagina-de-rotulo.ts";
+import { emBlocos, gravarJson, lerJson, pastaDoVideo, rodar, SAIDA, sondar } from "./comum.ts";
+import { indiceDasPaginas, paginaDeRotulo } from "./pagina-de-rotulo.ts";
 
 const LARGURA_DO_QUADRO_DE_CENA = 64;
 const TAXA_DO_AUDIO = 16_000;
@@ -79,6 +79,15 @@ async function principal() {
 
   console.log(`${detector.trocas.length} trocas de cena, ${trechos.length} trechos, ${Math.round((Date.now() - inicio) / 1000)} s no total`);
   console.log(`rotular: ${path.join(pasta, "rotular.html")}`);
+
+  // Índice de todos os vídeos já preparados, para a equipe abrir de um lugar só.
+  const videos = readdirSync(SAIDA)
+    .filter((p) => existsSync(path.join(SAIDA, p, "trechos.json")))
+    .map((p) => {
+      const t = lerJson<{ video: string; duracao: number; trechos: unknown[] }>(path.join(SAIDA, p, "trechos.json"));
+      return { pasta: p, video: t.video, duracao: t.duracao, trechos: t.trechos.length };
+    });
+  writeFileSync(path.join(SAIDA, "indice.html"), indiceDasPaginas(videos));
 }
 
 principal().catch((e) => {

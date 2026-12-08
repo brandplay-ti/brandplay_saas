@@ -49,7 +49,8 @@ export function paginaDeRotulo(video: string, trechos: TrechoDaPagina[]): string
 <body>
 <main>
   <h1 style="font-size:18px;margin:0 0 8px">Rótulo dos trechos: ${escaparHtml(video)}</h1>
-  <p class="dica">Escolha o arquivo do vídeo (ele não sai deste computador). Para cada trecho, marque <strong>todas</strong> as categorias que valem.
+  <p class="dica">Escolha o arquivo do vídeo (ele não sai deste computador). Se o original não tocar no navegador
+  (vídeo HEVC de iPhone), escolha o <code>analise.mp4</code> desta mesma pasta: é o mesmo vídeo, menor. Para cada trecho, marque <strong>todas</strong> as categorias que valem.
   "Descartável" não se combina com outra. Teclas: 1–8 marcam, <kbd>Espaço</kbd> toca de novo, <kbd>Enter</kbd> vai ao próximo.</p>
   <p><input type="file" id="arquivo" accept="video/*" aria-label="Escolher o arquivo do vídeo"></p>
   <video id="player" controls></video>
@@ -147,7 +148,7 @@ document.getElementById("baixar").onclick = () => {
   const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
   const linhas = ["id,inicio,fim,categorias,observacao"].concat(DADOS.trechos.map((t) => {
     const r = rotulos[t.id] || { categorias: [], obs: "" };
-    return [t.id, t.inicio, t.fim, q(r.categorias.join("|")), q(r.obs || "")].join(",");
+    return [t.id, t.inicio, t.fim, q(r.categorias.join("|")), q((r.obs || "").trim())].join(",");
   }));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([linhas.join("\\n") + "\\n"], { type: "text/csv" }));
@@ -156,6 +157,37 @@ document.getElementById("baixar").onclick = () => {
 };
 mostrar();
 </script>
+</body>
+</html>
+`;
+}
+
+export interface VideoDoIndice {
+  /** Nome da pasta em `saida/`. */
+  pasta: string;
+  video: string;
+  duracao: number;
+  trechos: number;
+}
+
+/** Página `saida/indice.html` com o link para a página de rótulo de cada vídeo. */
+export function indiceDasPaginas(videos: VideoDoIndice[]): string {
+  const total = videos.reduce((s, v) => s + v.trechos, 0);
+  const linhas = videos
+    .map((v) => `<li><a href="${encodeURIComponent(v.pasta)}/rotular.html">${escaparHtml(v.video)}</a> — ${Math.round(v.duracao)} s, ${v.trechos} trechos</li>`)
+    .join("\n");
+  return `<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Rótulo dos trechos — índice</title>
+<style>body { font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; } li { margin: 4px 0; }</style>
+</head>
+<body>
+<h1 style="font-size:20px">Rótulo dos trechos (BP-7.11)</h1>
+<p>${videos.length} vídeos, ${total} trechos. Abra cada página, marque as categorias de todos os trechos e use
+"Baixar CSV". Salve o CSV na pasta do próprio vídeo (a mesma da página), com o nome que o navegador sugere.</p>
+<ol>
+${linhas}
+</ol>
 </body>
 </html>
 `;
