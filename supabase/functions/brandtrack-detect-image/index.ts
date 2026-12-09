@@ -11,6 +11,17 @@
 // client do usuário (RLS e policies do bucket); a service role fica só com a
 // camada. A falha só marca a mídia depois de o acesso ser confirmado, e a
 // mensagem gravada é a do usuário, nunca o corpo do erro do fornecedor.
+//
+// BP-7.15 (vídeo da edição sobre a versão de análise):
+//   - `duracao`: quanto tempo de vídeo o quadro representa (o intervalo até o
+//     próximo quadro amostrado), para o tempo em tela somar certo. Entrada não
+//     confiável, presa a 0,5–30 s; sem ela, os 2 s de antes;
+//   - cada quadro de vídeo grava `analyzed_until_seconds`, de onde a análise
+//     retoma depois de recarregar a página;
+//   - `acao: "estimar"`: antes de começar (RF14), qual chave será usada (da
+//     organização ou da plataforma) e o custo médio por quadro das últimas
+//     chamadas. O custo é lido com o token do usuário: `ai_usage_events` é
+//     de owner/admin (0031), e para os demais ele volta nulo.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { idDeArquivoR2 } from "../_shared/arquivos_r2.ts";
@@ -18,6 +29,15 @@ import { gravarPdfNoR2, registroEmStoredFiles } from "../_shared/pdf_no_r2.ts";
 import { configDoAmbiente, urlAssinada } from "../_shared/s3.ts";
 import { urlDoLogoParaServidor } from "../_shared/arquivos_publicos.ts";
 import { gerar } from "../_shared/ai/camada.ts";
+import { logContexto } from "../_shared/observabilidade.ts";
+import { chaveQueSeraUsada, repositorioSupabase } from "../_shared/ai/credencial.ts";
+import {
+  AMOSTRA_DE_CUSTO,
+  chaveDaAnalise,
+  custoMedioPorQuadro,
+  duracaoDoQuadro,
+  quadrosDaEstimativa,
+} from "../_shared/brandtrack_video.ts";
 import { ErroDeIA } from "../_shared/ai/erros.ts";
 import {
   autenticar,
@@ -273,6 +293,7 @@ Deno.serve(async (req) => {
     const frameIndex = Math.max(0, Math.round(Number(corpo?.frame_index) || 0));
     const totalFrames = Math.max(1, Math.round(Number(corpo?.total_frames) || 1));
     const finalize = corpo?.finalize !== false;
+    const duracao = duracaoDoQuadro(corpo?.duracao);
     const frame = typeof corpo?.frame_data_url === "string" && corpo.frame_data_url ? corpo.frame_data_url : null;
     if (frame && (frame.length > MAX_FRAME || !FRAME_VALIDO.test(frame))) {
       throw new ErroDaRequisicao(400, "frame_data_url inválido");
@@ -286,6 +307,37 @@ Deno.serve(async (req) => {
     if (!media?.organization_id) throw new ErroDaRequisicao(404, "Mídia não encontrada");
     const org: string = media.organization_id;
     await exigirModulo(cliente, usuario.id, org, "operacional");
+    logContexto(req, {
+      user_id: usuario.id,
+      organization_id: org,
+      code: corpo?.acao === "estimar" ? "brandtrack_estimar" : "brandtrack_quadro",
+    });
+
+    if (corpo?.acao === "estimar") {
+      const quadros = quadrosDaEstimativa(corpo?.quadros);
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const chave = await chaveQueSeraUsada(org, "visao", { repositorio: repositorioSupabase(admin) });
+      const { data: usos } = await cliente
+        .from("ai_usage_events")
+        .select("estimated_cost_brl")
+        .eq("organization_id", org)
+        .eq("feature", FUNCIONALIDADE)
+        .eq("status", "sucesso")
+        .not("estimated_cost_brl", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(AMOSTRA_DE_CUSTO);
+      const porQuadro = custoMedioPorQuadro(usos ?? []);
+      return json({
+        quadros,
+        chave: chaveDaAnalise(chave.escopo),
+        fornecedor: chave.fornecedor,
+        custo_por_quadro_brl: porQuadro,
+        custo_estimado_brl: porQuadro === null ? null : Math.round(porQuadro * quadros * 100) / 100,
+      });
+    }
+
     falhaEm = { cliente, mediaId, org };
 
     const atualizarMidia = async (campos: Record<string, unknown>) => {
@@ -297,6 +349,7 @@ Deno.serve(async (req) => {
 
     if (frameIndex === 0) {
       await cliente.from("brandtrack_detections").delete().eq("media_id", mediaId).eq("organization_id", org);
+      if (media.media_type === "video") await atualizarMidia({ analyzed_until_seconds: 0 });
     }
 
     let dataUrl = frame;
@@ -469,8 +522,8 @@ Deno.serve(async (req) => {
         brand_name: officialName,
         exposure_type: d.exposure_type,
         start_time: timestamp,
-        end_time: media.media_type === "video" ? timestamp + 2 : 1,
-        duration: media.media_type === "video" ? 2 : 1,
+        end_time: media.media_type === "video" ? timestamp + duracao : 1,
+        duration: media.media_type === "video" ? duracao : 1,
         screen_percentage: screenPercentage,
         position_x: clamp(d.position_x),
         position_y: clamp(d.position_y),
@@ -493,9 +546,11 @@ Deno.serve(async (req) => {
       if (error) throw new Error(`brandtrack_detections: gravação falhou (${error.code ?? "?"})`);
     }
 
+    if (media.media_type === "video") await atualizarMidia({ analyzed_until_seconds: timestamp + duracao });
+
     if (finalize) {
       const finalDuration = media.media_type === "video"
-        ? Math.max(timestamp + 2, media.duration_seconds ?? 0)
+        ? Math.max(Math.round(timestamp + duracao), media.duration_seconds ?? 0)
         : media.duration_seconds;
       await atualizarMidia({
         status: "completed",

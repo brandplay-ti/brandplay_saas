@@ -1315,8 +1315,10 @@ export type Database = {
       }
       brandtrack_media: {
         Row: {
+          analyzed_until_seconds: number | null
           created_at: string
           duration_seconds: number | null
+          edition_media_id: string | null
           error_message: string | null
           event_id: string | null
           external_url: string | null
@@ -1335,8 +1337,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          analyzed_until_seconds?: number | null
           created_at?: string
           duration_seconds?: number | null
+          edition_media_id?: string | null
           error_message?: string | null
           event_id?: string | null
           external_url?: string | null
@@ -1355,8 +1359,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          analyzed_until_seconds?: number | null
           created_at?: string
           duration_seconds?: number | null
+          edition_media_id?: string | null
           error_message?: string | null
           event_id?: string | null
           external_url?: string | null
@@ -1375,6 +1381,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "brandtrack_media_edition_media_id_fkey"
+            columns: ["edition_media_id"]
+            isOneToOne: false
+            referencedRelation: "edition_media"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "brandtrack_media_event_id_fkey"
             columns: ["event_id"]
